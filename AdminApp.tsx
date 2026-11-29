@@ -186,11 +186,9 @@ export const AdminApp: React.FC = () => {
   }, [adminToken, authEmail]);
 
   const adminFetch = async (url: string, options: any = {}) => {
-    const headers = {
-      ...options.headers,
-      Authorization: `Bearer ${adminToken}`,
-      "x-admin-email": authEmail,
-    };
+    // Authorization is attached by the global fetch interceptor (index.tsx),
+    // which always uses a fresh Firebase ID token.
+    const headers = { ...options.headers };
     return fetch(url, { ...options, headers });
   };
 

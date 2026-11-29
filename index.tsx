@@ -17,22 +17,55 @@ import './index.css';
 import './i18n';
 
 import { HelmetProvider } from 'react-helmet-async';
+import { auth } from './firebase';
 
-// Global API interceptor for decoupled backend deployment (Vercel serverless / proxy)
+// Global API interceptor:
+//  1. Routes /api/* to VITE_API_URL when the backend is deployed separately.
+//  2. Attaches the signed-in user's Firebase ID token so the server can verify
+//     identity (the server ignores any client-supplied email).
 const apiBase = (((import.meta as any).env?.VITE_API_URL as string) || '').replace(/\/+$/, '');
-if (apiBase && typeof window !== 'undefined' && window.fetch) {
+if (typeof window !== 'undefined' && window.fetch) {
     const originalFetch = window.fetch.bind(window);
-    window.fetch = function (input: RequestInfo | URL, init?: RequestInit) {
-        if (typeof input === 'string' && input.startsWith('/api/')) {
-            return originalFetch(`${apiBase}${input}`, init);
+
+    const getApiPath = (input: RequestInfo | URL): string | null => {
+        if (typeof input === 'string') return input.startsWith('/api/') ? input : null;
+        const url = input instanceof URL ? input : input instanceof Request ? new URL(input.url) : null;
+        if (url && url.origin === window.location.origin && url.pathname.startsWith('/api/')) {
+            return `${url.pathname}${url.search}`;
         }
-        if (input instanceof URL && input.pathname.startsWith('/api/')) {
-            return originalFetch(`${apiBase}${input.pathname}${input.search}`, init);
+        return null;
+    };
+
+    const getAuthHeader = async (): Promise<string | null> => {
+        const user = auth.currentUser;
+        if (!user) return null;
+        try {
+            return `Bearer ${await user.getIdToken()}`;
+        } catch {
+            return null;
         }
-        if (input instanceof Request && input.url.startsWith('/api/')) {
-            return originalFetch(new Request(`${apiBase}${input.url}`, input));
+    };
+
+    window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
+        const apiPath = getApiPath(input);
+        if (!apiPath) return originalFetch(input, init);
+        const target = `${apiBase}${apiPath}`;
+
+        if (input instanceof Request) {
+            const req = new Request(target, input);
+            if (!req.headers.has('Authorization')) {
+                const authHeader = await getAuthHeader();
+                if (authHeader) req.headers.set('Authorization', authHeader);
+            }
+            return originalFetch(req, init);
         }
-        return originalFetch(input, init);
+
+        const headers = new Headers(init?.headers);
+        if (!headers.has('Authorization')) {
+            const authHeader = await getAuthHeader();
+            if (authHeader) headers.set('Authorization', authHeader);
+        }
+        return originalFetch(target, { ...init, headers });
     };
 }
 

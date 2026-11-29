@@ -656,7 +656,7 @@ const App: React.FC = () => {
       const res = await fetch('/api/gemini/speech', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-gemini-key': geminiKey },
-        body: JSON.stringify({ text, voiceName, userEmail: currentUser?.email || (localStorage.getItem('ADMIN_LOGGED_IN') === 'true' ? 'abglco@protonmail.com' : undefined) })
+        body: JSON.stringify({ text, voiceName, userEmail: currentUser?.email })
       });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
@@ -755,7 +755,7 @@ const App: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-gemini-key': geminiKey },
         body: JSON.stringify({
-          userEmail: currentUser?.email || (localStorage.getItem('ADMIN_LOGGED_IN') === 'true' ? 'abglco@protonmail.com' : undefined),
+          userEmail: currentUser?.email,
           history: relevantHistory,
           hero: heroRef.current,
           friendInstruction,
@@ -817,7 +817,7 @@ const App: React.FC = () => {
       const response = await fetch('/api/gemini/persona', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-gemini-key': geminiKey },
-        body: JSON.stringify({ desc, selectedGenre, userEmail: currentUser?.email || (localStorage.getItem('ADMIN_LOGGED_IN') === 'true' ? 'abglco@protonmail.com' : undefined) })
+        body: JSON.stringify({ desc, selectedGenre, userEmail: currentUser?.email })
       });
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
@@ -881,7 +881,7 @@ const App: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-gemini-key': geminiKey },
         body: JSON.stringify({
-          userEmail: currentUser?.email || (localStorage.getItem('ADMIN_LOGGED_IN') === 'true' ? 'abglco@protonmail.com' : undefined),
+          userEmail: currentUser?.email,
           beat, // Keep beat for context if needed by backend
           type,
           styleEra,

@@ -10,10 +10,8 @@ export default defineConfig(({ mode }) => {
         host: '0.0.0.0',
       },
       plugins: [react()],
-      define: {
-        'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-        'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
-      },
+      // NOTE: never `define` server secrets (e.g. GEMINI_API_KEY) here — anything
+      // defined is inlined into the public client bundle. AI calls go through the API.
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),

@@ -24,7 +24,7 @@ export const AIAssistButton: React.FC<AIAssistButtonProps> = ({ mode, targetFiel
                     fieldName: targetField,
                     currentValue,
                     genre: mode === 'editorial' ? 'Editorial' : 'Comic Book',
-                    userEmail: localStorage.getItem('ADMIN_LOGGED_IN') === 'true' ? 'abglco@protonmail.com' : undefined
+                    userEmail: undefined // server derives identity from the verified Authorization token
                 })
             });
 

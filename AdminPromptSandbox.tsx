@@ -36,12 +36,8 @@ export const AdminPromptSandbox: React.FC = () => {
     
     React.useEffect(() => {
         const fetchGlobalChars = async () => {
-            const authEmail = localStorage.getItem('admin_email');
-            if (!authEmail) return;
             try {
-                const res = await fetch('/api/admin/characters/global', {
-                    headers: { 'x-admin-email': authEmail }
-                });
+                const res = await fetch('/api/admin/characters/global');
                 if (res.ok) {
                     const data = await res.json();
                     setGlobalCharacters(data);
@@ -54,15 +50,13 @@ export const AdminPromptSandbox: React.FC = () => {
     }, []);
 
     const mintCharacter = async (role: string, desc: string, visuals: string, base64: string) => {
-        const authEmail = localStorage.getItem('admin_email');
-        if (!authEmail) return;
         const name = prompt(`Enter a name for this ${role}:`);
         if (!name) return;
         
         try {
             await fetch('/api/admin/characters/global', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'x-admin-email': authEmail },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     character_name: name,
                     role_type: role,
@@ -73,7 +67,7 @@ export const AdminPromptSandbox: React.FC = () => {
                 })
             });
             alert(`${name} minted successfully!`);
-            const res = await fetch('/api/admin/characters/global', { headers: { 'x-admin-email': authEmail } });
+            const res = await fetch('/api/admin/characters/global');
             if (res.ok) setGlobalCharacters(await res.json());
         } catch (err) {
             console.error("Failed to mint", err);

@@ -1794,7 +1794,7 @@ async function configureApp(app: express.Express): Promise<express.Express> {
         },
         credentials: true,
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-email', 'x-user-id']
+        allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id']
     }));
 
     app.use(express.json({
@@ -1817,48 +1817,85 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     app.use(logger.requestMiddleware);
 
     
-    const requireAdmin = async (req: any, res: any, next: any) => {
-    try {
-        const authHeader = req.headers.authorization;
-        
-        let isCustomAdmin = false;
-        let email = '';
+    /**
+     * Resolve a Bearer token to a verified identity.
+     * Accepts either a custom admin session token or a Firebase ID token.
+     * Returns null when the token is missing or invalid.
+     */
+    const resolveBearerIdentity = async (authHeader: unknown): Promise<{ email: string; isCustomAdmin: boolean } | null> => {
+        if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) return null;
+        const token = authHeader.slice('Bearer '.length).trim();
+        if (!token) return null;
 
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-            const token = authHeader.split('Bearer ')[1];
-
-            // 1. Check custom admin session first
+        // 1. Custom admin session
+        try {
             if (isDatabaseConnected()) {
                 const pool = getDbPool();
                 if (pool) {
                     const sessionCheck = await pool.query('SELECT username FROM admin_sessions WHERE token = $1 AND expires_at > NOW()', [token]);
                     if (sessionCheck.rows.length > 0) {
-                        isCustomAdmin = true;
-                        email = sessionCheck.rows[0].username;
+                        return { email: sessionCheck.rows[0].username, isCustomAdmin: true };
                     }
                 }
             } else {
-                 const session = memoryDb.admin_sessions?.find((s: any) => s.token === token);
-                 if (session && new Date(session.expires_at) > new Date()) {
-                     isCustomAdmin = true;
-                     email = session.username;
-                 }
-            }
-
-            // 2. Fallback to Firebase JWT
-            if (!isCustomAdmin) {
-                try {
-                    const decoded = await getAuth().verifyIdToken(token);
-                    email = decoded.email || '';
-                } catch (e: any) {
-                    // TASK 1.1: Removed x-admin-email header fallback — was a privilege escalation vector.
-                    // In production, invalid tokens are always rejected.
-                    return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+                const session = memoryDb.admin_sessions?.find((s: any) => s.token === token);
+                if (session && new Date(session.expires_at) > new Date()) {
+                    return { email: session.username, isCustomAdmin: true };
                 }
             }
-        } else {
+        } catch (e: any) {
+            console.warn('[auth] admin session lookup failed:', e.message);
+        }
+
+        // 2. Firebase ID token
+        try {
+            const decoded = await getAuth().verifyIdToken(token);
+            return decoded.email ? { email: decoded.email, isCustomAdmin: false } : null;
+        } catch {
+            return null;
+        }
+    };
+
+    /**
+     * Attach the verified caller identity to every API request and make sure
+     * no handler can act on a client-supplied identity. Any `userEmail` sent in
+     * the request body is replaced with the verified email (or removed).
+     */
+    const attachVerifiedIdentity = async (req: any, _res: any, next: any) => {
+        req.verifiedEmail = '';
+        try {
+            const identity = await resolveBearerIdentity(req.headers.authorization);
+            if (identity) req.verifiedEmail = identity.email;
+        } catch (e: any) {
+            console.warn('[auth] identity resolution failed:', e.message);
+        }
+        if (req.body && typeof req.body === 'object' && 'userEmail' in req.body) {
+            req.body.userEmail = req.verifiedEmail || undefined;
+        }
+        next();
+    };
+
+    // /api/v1 uses its own API-key Bearer scheme; webhooks are signature-verified.
+    app.use('/api/', (req: any, res: any, next: any) => {
+        if (req.path.startsWith('/v1/') || req.path.startsWith('/webhooks/')) return next();
+        return attachVerifiedIdentity(req, res, next);
+    });
+
+    const requireUser = (req: any, res: any, next: any) => {
+        if (!req.verifiedEmail) return res.status(401).json({ error: 'Authentication required' });
+        next();
+    };
+
+    const requireAdmin = async (req: any, res: any, next: any) => {
+    try {
+        if (!req.headers.authorization || !String(req.headers.authorization).startsWith('Bearer ')) {
             return res.status(401).json({ error: 'Unauthorized: No token provided' });
         }
+        const identity = await resolveBearerIdentity(req.headers.authorization);
+        if (!identity) {
+            return res.status(401).json({ error: 'Unauthorized: Invalid token' });
+        }
+        const { email, isCustomAdmin } = identity;
 
         // 3. Custom admin session — trusted, grant access
         if (isCustomAdmin) {
@@ -3492,11 +3529,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     /**
      * 1. CREATE USER / CREATOR PROFILE
      */
-    app.post('/api/users', async (req, res): Promise<any> => {
-        const { email } = req.body;
-        if (!email) {
-            return res.status(400).json({ error: 'Email parameter is required' });
-        }
+    app.post('/api/users', requireUser, async (req: any, res): Promise<any> => {
+        const email = req.verifiedEmail;
 
         const pool = getDbPool();
         if (pool) {
@@ -3531,7 +3565,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     /**
      * FETCH REGISTERED CREATORS list (for administrative dropdowns)
      */
-    app.get('/api/users', async (req, res) => {
+    app.get('/api/users', requireAdmin, async (req, res) => {
         const pool = getDbPool();
         if (pool) {
             try {
@@ -3550,11 +3584,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     /**
      * FETCH SECURE TOKEN BALANCE
      */
-    app.get('/api/user/tokens', async (req, res) => {
-        const { email } = req.query;
-        if (!email) {
-            return res.status(400).json({ error: 'Missing email parameter' });
-        }
+    app.get('/api/user/tokens', requireUser, async (req: any, res) => {
+        // Always the authenticated caller; any ?email= is ignored.
+        const email = req.verifiedEmail;
 
         try {
             const db = getFirestore();
@@ -3576,11 +3608,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     /**
      * GET /api/user/export — Export all user data as JSON (GDPR Art. 20)
      */
-    app.get('/api/user/export', async (req, res): Promise<any> => {
-        const { email } = req.query;
-        if (!email || typeof email !== 'string') {
-            return res.status(400).json({ error: 'Email parameter required' });
-        }
+    app.get('/api/user/export', requireUser, async (req: any, res): Promise<any> => {
+        // Users may only export their own data; any ?email= is ignored.
+        const email: string = req.verifiedEmail;
         const userData: any = { email, exportedAt: new Date().toISOString(), collections: {} };
         try {
             const db = getFirestore();
@@ -3606,9 +3636,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     /**
      * POST /api/user/delete-request — Request account deletion (GDPR Art. 17)
      */
-    app.post('/api/user/delete-request', async (req, res): Promise<any> => {
-        const { email, reason } = req.body;
-        if (!email) return res.status(400).json({ error: 'Email required' });
+    app.post('/api/user/delete-request', requireUser, async (req: any, res): Promise<any> => {
+        const email: string = req.verifiedEmail;
+        const { reason } = req.body || {};
         try {
             const db = getFirestore();
             await db.collection('deletion_requests').add({

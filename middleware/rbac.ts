@@ -27,11 +27,13 @@ export function hasRole(userRole: string | undefined, requiredRole: Role): boole
 /**
  * Express middleware that enforces minimum role requirement.
  * Reads role from Firestore users collection.
- * Usage: app.get('/api/admin/users', requireRole('moderator'), handler)
+ * Must run AFTER requireAdmin, which sets req.adminEmail from a verified token.
+ * Usage: app.get("/api/admin/users", requireAdmin, requireRole("moderator"), handler)
  */
 export function requireRole(minimumRole: Role) {
     return async (req: any, res: any, next: any) => {
-        const email = req.adminEmail || req.headers['x-admin-email'] || req.query?.email;
+        // Only trust identity set by verified auth (requireAdmin). Never read it from headers/query.
+        const email = req.adminEmail;
         if (!email) {
             return res.status(401).json({ error: 'Authentication required' });
         }
@@ -75,7 +77,8 @@ export function requireRole(minimumRole: Role) {
  */
 export function requireExactRole(exactRole: Role) {
     return async (req: any, res: any, next: any) => {
-        const email = req.adminEmail || req.headers['x-admin-email'] || req.query?.email;
+        // Only trust identity set by verified auth (requireAdmin). Never read it from headers/query.
+        const email = req.adminEmail;
         if (!email) return res.status(401).json({ error: 'Authentication required' });
 
         try {

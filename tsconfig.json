@@ -29,8 +29,6 @@
   "exclude": [
     "node_modules",
     "dist",
-    "test_*.ts",
-    "firebase.ts",
-    "storageFirestore.ts"
+    "test_*.ts"
   ]
 }

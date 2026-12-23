@@ -1,10 +1,12 @@
 /**
  * Screen Name: Backend Server Controller
  * Purpose: Central API backend, Gemini LLM integrations, provider-agnostic AI routing, and system orchestrator
- * Version: 2.3.0
- * Date: 2026-09-04
+ * Version: 2.3.1
+ * Date: 2026-12-23
  * Phase: Phase 6 - Production Launch Stability
  * What changed in this revision:
+ *   - Removed the public route that returned the database connection string
+ *   - Character vault list and delete now need sign-in and only reach the caller's own characters
  *   - Configured rawBody capture in express.json verify callback for authentic Stripe webhook signature verification
  *   - Fixed prompt_templates seed JSON serialization for Neon PostgreSQL JSONB columns
  *   - Confirmed story_goals importance column compatibility with string values
@@ -2225,15 +2227,6 @@ Sitemap: https://storymenu.app/sitemap.xml`
                 error: err.message || 'Error occurred during forced database re-connection.'
             });
         }
-    });
-
-    /**
-     * RETRIEVE CURRENT DATABASE CONFIGURATION URL (UNMASKED FOR DIAGNOSTIC LOADER)
-     */
-    app.get('/api/get-raw-database-url', (req, res) => {
-        res.json({
-            url: process.env.DATABASE_URL || ''
-        });
     });
 
     /**
@@ -5078,22 +5071,30 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
 
     /**
-     * 2. SEARCH & LIST CHARACTER VAULT
+     * Resolve the vault owner id for the verified caller. Null when the caller
+     * has no user row yet; client-supplied ids are never trusted.
      */
-    app.get('/api/characters', async (req, res) => {
-        const { userId } = req.query;
+    const findVaultOwnerId = async (pool: any, email: string): Promise<string | null> => {
+        if (pool) {
+            const result = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+            return result.rows[0]?.id || null;
+        }
+        return memoryDb.users.find(u => u.email === email)?.id || null;
+    };
+
+    /**
+     * 2. LIST CHARACTER VAULT (the caller's own characters plus global ones)
+     */
+    app.get('/api/characters', requireUser, async (req: any, res): Promise<any> => {
         const pool = getDbPool();
 
         if (pool) {
             try {
-                let query = 'SELECT * FROM character_vault';
-                const params: any[] = [];
-                if (userId && isValidUuid(String(userId))) {
-                    query += " WHERE user_id = $1 OR is_global = true";
-                    params.push(userId);
-                }
-                query += ' ORDER BY created_at DESC';
-                const result = await pool.query(query, params);
+                const ownerId = await findVaultOwnerId(pool, req.verifiedEmail);
+                const result = await pool.query(
+                    'SELECT * FROM character_vault WHERE user_id = $1 OR is_global = true ORDER BY created_at DESC',
+                    [ownerId]
+                );
                 return res.json(result.rows);
             } catch (err: any) {
                 console.warn("Database list characters query soft-fallback:", err.message);
@@ -5103,11 +5104,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             }
         }
         
-        let filtered = memoryDb.character_vault;
-        if (userId) {
-            filtered = memoryDb.character_vault.filter(c => c.user_id === userId || c.is_global === true);
-        }
-        return res.json(filtered);
+        const ownerId = await findVaultOwnerId(null, req.verifiedEmail);
+        return res.json(memoryDb.character_vault.filter(c => c.is_global === true || (ownerId && c.user_id === ownerId)));
     });
 
     /**
@@ -5156,13 +5154,15 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     /**
      * DELETE Vault character
      */
-    app.delete('/api/characters/:id', async (req, res): Promise<any> => {
+    app.delete('/api/characters/:id', requireUser, async (req: any, res): Promise<any> => {
         const { id } = req.params;
         const pool = getDbPool();
 
         if (pool) {
             try {
-                await pool.query('DELETE FROM character_vault WHERE id = $1', [id]);
+                const ownerId = await findVaultOwnerId(pool, req.verifiedEmail);
+                const result = await pool.query('DELETE FROM character_vault WHERE id = $1 AND user_id = $2', [id, ownerId]);
+                if (!result.rowCount) return res.status(404).json({ error: 'Character not found' });
                 return res.json({ success: true });
             } catch (err: any) {
                 console.warn("Database delete character query soft-fallback:", err.message);
@@ -5172,10 +5172,10 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             }
         }
         
-        const index = memoryDb.character_vault.findIndex(c => c.id === id);
-        if (index !== -1) {
-            memoryDb.character_vault.splice(index, 1);
-        }
+        const ownerId = await findVaultOwnerId(null, req.verifiedEmail);
+        const index = memoryDb.character_vault.findIndex(c => c.id === id && ownerId && c.user_id === ownerId);
+        if (index === -1) return res.status(404).json({ error: 'Character not found' });
+        memoryDb.character_vault.splice(index, 1);
         return res.json({ success: true });
     });
 

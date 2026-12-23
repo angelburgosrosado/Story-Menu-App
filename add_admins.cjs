@@ -10,10 +10,15 @@ function hashPassword(password, salt) {
     return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
 }
 
+const adminPassword = process.env.ADMIN_LOGIN_PASSWORD;
+if (!adminPassword || adminPassword.length < 12) {
+    console.error('Set ADMIN_LOGIN_PASSWORD (12 characters or more) before adding admins.');
+    process.exit(1);
+}
+
 async function addAdmin(email) {
-    const defaultPassword = "AdminUser123!"; // Temporary secure password
     const salt = crypto.randomBytes(16).toString('hex');
-    const hash = hashPassword(defaultPassword, salt);
+    const hash = hashPassword(adminPassword, salt);
     
     try {
         await pool.query('INSERT INTO admin_users (username, password_hash, salt, role) VALUES ($1, $2, $3, $4)', [email, hash, salt, 'admin']);

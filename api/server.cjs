@@ -201702,6 +201702,24 @@ init_admin_system();
 init_admin_analytics();
 init_admin_characters();
 init_types2();
+
+// storyCast.ts
+init_types2();
+var describeCastMember = (member) => {
+  if (!member) return "";
+  const parts = [];
+  if (member.name) parts.push(`Name: ${member.name} (always use this exact name)`);
+  if (member.personality) parts.push(`Personality, keep manner and way of speaking consistent with it: ${member.personality}`);
+  if (member.look) parts.push(`Look, never change it: ${member.look}`);
+  return parts.join(". ");
+};
+var focusCharacter = (type, focus, cast) => {
+  if (type !== "story") return cast.hero || cast.friend || cast.villain || null;
+  const slot = (focus || "").toLowerCase() === "co-star" ? "friend" : (focus || "").toLowerCase();
+  return slot === "hero" || slot === "friend" || slot === "villain" ? cast[slot] || null : null;
+};
+
+// server.ts
 var import_stripe2 = __toESM(require("stripe"), 1);
 var import_firebase_admin = __toESM(require_lib(), 1);
 
@@ -205113,7 +205131,8 @@ Your task:
       friendInstruction,
       villainInstruction,
       langName,
-      storyBlueprint
+      storyBlueprint,
+      cast = {}
     } = req.body;
     const isFinalPage = pageNum === 10;
     const historyText = history.map(
@@ -205122,6 +205141,8 @@ Your task:
     let coreDriver = `GENRE: ${selectedGenre}. VISUAL STYLE: ${artStyle || "Default"}. TONE: ${storyTone}.`;
     if (selectedGenre === "Custom") {
       coreDriver = `STORY PREMISE: ${customPremise || "A totally unique, unpredictable adventure"}. (Follow this premise strictly over standard genre tropes).`;
+    } else if (customPremise?.trim()) {
+      coreDriver += ` STORY PREMISE: ${customPremise.trim()}.`;
     }
     if (soundPrompt && soundPrompt.trim()) {
       coreDriver += ` SONIC TONE / AUDITORY WORLD: ${soundPrompt.trim()}.`;
@@ -205185,15 +205206,16 @@ ADDITIONAL MULTIVERSE DIRECTIONS/CONTEXT (USER PROVIDED): ${creativeDirectives}.
     } catch (err) {
       console.warn("Could not parse or compile nemesisDNA in backend:", err);
     }
+    const castLine = (member, look) => describeCastMember(member || (look ? { look } : void 0));
     const prompt = `
 You are writing a comic book script. PAGE ${pageNum} of 10.
-TARGET LANGUAGE FOR TEXT: ${langName} (CRITICAL: CAPTIONS, DIALOGUE, CHOICES MUST BE IN THIS LANGUAGE).
+TARGET LANGUAGE FOR TEXT: ${safeLangName} (CRITICAL: CAPTIONS, DIALOGUE, CHOICES MUST BE IN THIS LANGUAGE).
 ${coreDriver}
 
 CHARACTERS (VISUALS & LIKENESSES):
-- HERO: Active. (Dressing/Hair style: ${heroVisuals || "Standard costume"})
-- CO-STAR: ${friendInstruction} (Dressing/Hair style: ${friendVisuals || "Standard companion outfit"})
-- ARC-RIVAL / VILLAIN: ${villainInstruction} (Dressing/Hair style: ${villainVisuals || "Regal adversary suit"}${villainDna ? `. SPECIAL DNA / CORE POWER SOURCE: ${villainDna}` : ""})
+- HERO: Active. ${castLine(cast.hero, heroVisuals)}
+- CO-STAR: ${friendInstruction || "Not yet introduced."} ${castLine(cast.friend, friendVisuals)}
+- ARC-RIVAL / VILLAIN: ${villainInstruction || "Not yet introduced."} ${castLine(cast.villain, villainVisuals)}${villainDna ? ` SPECIAL DNA / CORE POWER SOURCE: ${villainDna}` : ""}
 ${characterCohesionDirectives}
 
 PREVIOUS PANELS (READ CAREFULLY):
@@ -205203,18 +205225,18 @@ RULES:
 1. NO REPETITION. Do not use the same captions or dialogue from previous pages.
 2. IF CO-STAR IS ACTIVE, THEY MUST APPEAR FREQUENTLY.
 3. VARIETY. If page ${pageNum - 1} was an action shot, make this one a reaction or wide shot.
-4. LANGUAGE: All user-facing text MUST be in ${langName}.
+4. LANGUAGE: All user-facing text MUST be in ${safeLangName}.
 5. Avoid saying "CO-star" and "hero" in the text captions. Use names if established, or generic descriptors.
 
 INSTRUCTION: ${instruction}
 
 OUTPUT STRICT JSON ONLY (No markdown formatting):
 {
-  "caption": "Unique narrator text in ${langName}. (${capLimit}).",
-  "dialogue": "Unique speech in ${langName}. (${diaLimit}). Optional.",
+  "caption": "Unique narrator text in ${safeLangName}. (${capLimit}).",
+  "dialogue": "Unique speech in ${safeLangName}. (${diaLimit}). Optional.",
   "scene": "Vivid visual description (ALWAYS IN ENGLISH for the artist model). MUST mention 'HERO', 'CO-STAR', or 'ARC-RIVAL'/'VILLAIN' if they are present.",
   "focus_char": "hero" OR "friend" OR "villain" OR "other",
-  "choices": ["Option A in ${langName}", "Option B in ${langName}"] (Only if decision page)
+  "choices": ["Option A in ${safeLangName}", "Option B in ${safeLangName}"] (Only if decision page)
 }
 `;
     try {
@@ -205562,16 +205584,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             });
           }
         };
-        if (beat?.focus_char?.toLowerCase() === "hero" && heroRef) {
-          await processCharacterRef(heroRef);
-        } else if ((beat?.focus_char?.toLowerCase() === "friend" || beat?.focus_char?.toLowerCase() === "co-star") && friendRef) {
-          await processCharacterRef(friendRef);
-        } else if (beat?.focus_char?.toLowerCase() === "villain" && villainRef) {
-          await processCharacterRef(villainRef);
-        } else if (heroRef) {
-          await processCharacterRef(heroRef);
-        }
-        const styleEnforcer = "(((COMIC BOOK ART STYLE, 2D ILLUSTRATION, FICTIONAL UNIVERSE))) heavily stylized, vibrant colors, dynamic shading. NOT a photograph. NOT realistic. (close-up portrait:1.2), clearly visible face, facing the camera, unmasked, highly detailed facial features.";
+        const focusRef = focusCharacter(type, beat?.focus_char, { hero: heroRef, friend: friendRef, villain: villainRef });
+        await processCharacterRef(focusRef || (/\bhero\b/i.test(beat?.scene || "") ? heroRef : null));
+        const styleEnforcer = `(((${artStyle ? `${String(artStyle).toUpperCase()} STYLE` : "COMIC BOOK ART STYLE, 2D"} ILLUSTRATION, FICTIONAL UNIVERSE))) heavily stylized, vibrant colors, dynamic shading. NOT a photograph. NOT realistic. (close-up portrait:1.2), clearly visible face, facing the camera, unmasked, highly detailed facial features.`;
         const payload = {
           prompt: `${styleEnforcer} ${promptText}`.substring(0, 1450),
           modelId: "1e60896f-3c26-4296-8ecc-53e2afecc132",
@@ -205633,10 +205648,10 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             });
           }
           const replicateToken = process.env.REPLICATE_API_TOKEN;
-          if (replicateToken && (heroRef?.base64 || friendRef?.base64 || villainRef?.base64)) {
+          if (replicateToken && focusRef?.base64) {
             console.log("Replicate API token found. Initiating Pass 2: Face Swapping...");
             try {
-              const primaryFaceBase64 = heroRef?.base64 || friendRef?.base64 || villainRef?.base64;
+              const primaryFaceBase64 = focusRef.base64;
               const replicateRes = await fetch("https://api.replicate.com/v1/predictions", {
                 method: "POST",
                 headers: {
@@ -207574,12 +207589,26 @@ var server_default = app;
  * SPDX-License-Identifier: Apache-2.0
  */
 /**
+ * Module Name: Story Cast
+ * Purpose: Turns the character chosen in setup into the cast, language and style details that every page uses
+ * Version: 1.0
+ * Date: 2026-12-23
+ * Phase: Phase 12 Refinement
+ * What changed in this revision: Created so setup, the story studio and the server share one set of cast rules.
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/**
  * Screen Name: Backend Server Controller
  * Purpose: Central API backend, Gemini LLM integrations, provider-agnostic AI routing, and system orchestrator
- * Version: 2.3.0
- * Date: 2026-09-04
+ * Version: 2.3.2
+ * Date: 2026-12-23
  * Phase: Phase 6 - Production Launch Stability
  * What changed in this revision:
+ *   - Story pages now receive each character's name, personality and look, and the chosen language and style
+ *   - The likeness photo and face swap follow the character the page is about, including the villain
+ *   - Removed the public route that returned the database connection string
+ *   - Character vault list and delete now need sign-in and only reach the caller's own characters
  *   - Configured rawBody capture in express.json verify callback for authentic Stripe webhook signature verification
  *   - Fixed prompt_templates seed JSON serialization for Neon PostgreSQL JSONB columns
  *   - Confirmed story_goals importance column compatibility with string values

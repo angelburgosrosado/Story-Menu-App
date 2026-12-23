@@ -1,10 +1,12 @@
 /**
  * Screen Name: Backend Server Controller
  * Purpose: Central API backend, Gemini LLM integrations, provider-agnostic AI routing, and system orchestrator
- * Version: 2.3.1
+ * Version: 2.3.2
  * Date: 2026-12-23
  * Phase: Phase 6 - Production Launch Stability
  * What changed in this revision:
+ *   - Story pages now receive each character's name, personality and look, and the chosen language and style
+ *   - The likeness photo and face swap follow the character the page is about, including the villain
  *   - Removed the public route that returned the database connection string
  *   - Character vault list and delete now need sign-in and only reach the caller's own characters
  *   - Configured rawBody capture in express.json verify callback for authentic Stripe webhook signature verification
@@ -42,6 +44,7 @@ import adminCharactersRouter from './routes/admin-characters';
 import { setMemoryDb as setAdminHelpersDb } from './admin-helpers';
 import subscriptionRouter from './routes/subscription';
 import { GENRES, STYLE_KEYWORDS, ART_STYLES, StartingFormat, CreatorFlow, StoryGoal } from './types';
+import { CastMemberBrief, describeCastMember, focusCharacter } from './storyCast';
 import Stripe from 'stripe';
 
 import admin from 'firebase-admin';
@@ -2867,7 +2870,8 @@ Your task:
             friendInstruction,
             villainInstruction,
             langName,
-            storyBlueprint
+            storyBlueprint,
+            cast = {}
         } = req.body;
 
         const isFinalPage = pageNum === 10; // MAX_STORY_PAGES = 10
@@ -2880,6 +2884,8 @@ Your task:
         let coreDriver = `GENRE: ${selectedGenre}. VISUAL STYLE: ${artStyle || 'Default'}. TONE: ${storyTone}.`;
         if (selectedGenre === 'Custom') {
             coreDriver = `STORY PREMISE: ${customPremise || "A totally unique, unpredictable adventure"}. (Follow this premise strictly over standard genre tropes).`;
+        } else if (customPremise?.trim()) {
+            coreDriver += ` STORY PREMISE: ${customPremise.trim()}.`;
         }
         if (soundPrompt && soundPrompt.trim()) {
             coreDriver += ` SONIC TONE / AUDITORY WORLD: ${soundPrompt.trim()}.`;
@@ -2948,15 +2954,17 @@ Your task:
             console.warn("Could not parse or compile nemesisDNA in backend:", err);
         }
 
+        const castLine = (member: CastMemberBrief | undefined, look?: string) => describeCastMember(member || (look ? { look } : undefined));
+
         const prompt = `
 You are writing a comic book script. PAGE ${pageNum} of 10.
-TARGET LANGUAGE FOR TEXT: ${langName} (CRITICAL: CAPTIONS, DIALOGUE, CHOICES MUST BE IN THIS LANGUAGE).
+TARGET LANGUAGE FOR TEXT: ${safeLangName} (CRITICAL: CAPTIONS, DIALOGUE, CHOICES MUST BE IN THIS LANGUAGE).
 ${coreDriver}
 
 CHARACTERS (VISUALS & LIKENESSES):
-- HERO: Active. (Dressing/Hair style: ${heroVisuals || "Standard costume"})
-- CO-STAR: ${friendInstruction} (Dressing/Hair style: ${friendVisuals || "Standard companion outfit"})
-- ARC-RIVAL / VILLAIN: ${villainInstruction} (Dressing/Hair style: ${villainVisuals || "Regal adversary suit"}${villainDna ? `. SPECIAL DNA / CORE POWER SOURCE: ${villainDna}` : ""})
+- HERO: Active. ${castLine(cast.hero, heroVisuals)}
+- CO-STAR: ${friendInstruction || 'Not yet introduced.'} ${castLine(cast.friend, friendVisuals)}
+- ARC-RIVAL / VILLAIN: ${villainInstruction || 'Not yet introduced.'} ${castLine(cast.villain, villainVisuals)}${villainDna ? ` SPECIAL DNA / CORE POWER SOURCE: ${villainDna}` : ""}
 ${characterCohesionDirectives}
 
 PREVIOUS PANELS (READ CAREFULLY):
@@ -2966,18 +2974,18 @@ RULES:
 1. NO REPETITION. Do not use the same captions or dialogue from previous pages.
 2. IF CO-STAR IS ACTIVE, THEY MUST APPEAR FREQUENTLY.
 3. VARIETY. If page ${pageNum-1} was an action shot, make this one a reaction or wide shot.
-4. LANGUAGE: All user-facing text MUST be in ${langName}.
+4. LANGUAGE: All user-facing text MUST be in ${safeLangName}.
 5. Avoid saying "CO-star" and "hero" in the text captions. Use names if established, or generic descriptors.
 
 INSTRUCTION: ${instruction}
 
 OUTPUT STRICT JSON ONLY (No markdown formatting):
 {
-  "caption": "Unique narrator text in ${langName}. (${capLimit}).",
-  "dialogue": "Unique speech in ${langName}. (${diaLimit}). Optional.",
+  "caption": "Unique narrator text in ${safeLangName}. (${capLimit}).",
+  "dialogue": "Unique speech in ${safeLangName}. (${diaLimit}). Optional.",
   "scene": "Vivid visual description (ALWAYS IN ENGLISH for the artist model). MUST mention 'HERO', 'CO-STAR', or 'ARC-RIVAL'/'VILLAIN' if they are present.",
   "focus_char": "hero" OR "friend" OR "villain" OR "other",
-  "choices": ["Option A in ${langName}", "Option B in ${langName}"] (Only if decision page)
+  "choices": ["Option A in ${safeLangName}", "Option B in ${safeLangName}"] (Only if decision page)
 }
 `;
 
@@ -3352,18 +3360,12 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                     }
                 };
 
-                if (beat?.focus_char?.toLowerCase() === 'hero' && heroRef) {
-                    await processCharacterRef(heroRef);
-                } else if ((beat?.focus_char?.toLowerCase() === 'friend' || beat?.focus_char?.toLowerCase() === 'co-star') && friendRef) {
-                    await processCharacterRef(friendRef);
-                } else if (beat?.focus_char?.toLowerCase() === 'villain' && villainRef) {
-                    await processCharacterRef(villainRef);
-                } else if (heroRef) {
-                    await processCharacterRef(heroRef);
-                }
+                const focusRef = focusCharacter<any>(type, beat?.focus_char, { hero: heroRef, friend: friendRef, villain: villainRef });
+                // A page about someone outside the cast only borrows the hero's likeness when the hero is in the scene
+                await processCharacterRef(focusRef || (/\bhero\b/i.test(beat?.scene || '') ? heroRef : null));
 
                 // Enhance prompt to fight photograph bias and enforce camera angle
-                const styleEnforcer = "(((COMIC BOOK ART STYLE, 2D ILLUSTRATION, FICTIONAL UNIVERSE))) heavily stylized, vibrant colors, dynamic shading. NOT a photograph. NOT realistic. (close-up portrait:1.2), clearly visible face, facing the camera, unmasked, highly detailed facial features.";
+                const styleEnforcer = `(((${artStyle ? `${String(artStyle).toUpperCase()} STYLE` : 'COMIC BOOK ART STYLE, 2D'} ILLUSTRATION, FICTIONAL UNIVERSE)))`+" heavily stylized, vibrant colors, dynamic shading. NOT a photograph. NOT realistic. (close-up portrait:1.2), clearly visible face, facing the camera, unmasked, highly detailed facial features.";
                 const payload: any = {
                     prompt: `${styleEnforcer} ${promptText}`.substring(0, 1450),
                     modelId: "1e60896f-3c26-4296-8ecc-53e2afecc132",
@@ -3437,12 +3439,11 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
                     // --- PASS 2: FACE SWAP VIA REPLICATE ---
                     const replicateToken = process.env.REPLICATE_API_TOKEN;
-                    if (replicateToken && (heroRef?.base64 || friendRef?.base64 || villainRef?.base64)) {
+                    if (replicateToken && focusRef?.base64) {
                         console.log("Replicate API token found. Initiating Pass 2: Face Swapping...");
                         try {
-                            // We will swap the Hero face as the primary priority for now.
-                            // In a full production app, you can use multi-face models or sequential swaps.
-                            const primaryFaceBase64 = heroRef?.base64 || friendRef?.base64 || villainRef?.base64;
+                            // Only the character this page is about gets their face swapped in
+                            const primaryFaceBase64 = focusRef.base64;
                             
                                 const replicateRes = await fetch("https://api.replicate.com/v1/predictions", {
                                 method: "POST",

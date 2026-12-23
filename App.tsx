@@ -1,18 +1,19 @@
 /**
  * Screen Name: App Main Shell
  * Purpose: Global state manager and router for Story.Menu features
- * Version: 1.3
+ * Version: 1.4
  * Phase: Phase 12 Refinement
- * Date: 2026-07-09
- * What changed in this revision: Integrated true separation between Kid Story dashboard and Comic Studio workspace layouts using the story_menu_skin preference.
+ * Date: 2026-12-23
+ * What changed in this revision: The character, language and illustration style chosen in setup now reach the cover and every page.
  * @license
  * SPDX-License-Identifier: Apache-2.0
 */
 
 import React, { useState, useRef, useEffect } from 'react';
 import jsPDF from 'jspdf';
-import { MAX_STORY_PAGES, BACK_COVER_PAGE, TOTAL_PAGES, INITIAL_PAGES, BATCH_SIZE, DECISION_PAGES, GENRES, STYLE_KEYWORDS, TONES, LANGUAGES, ComicFace, Beat, GeneratedCharacterModel as CharacterPersona, CharacterIdentitySchema, ChapterGoal } from './types';
+import { MAX_STORY_PAGES, BACK_COVER_PAGE, TOTAL_PAGES, INITIAL_PAGES, BATCH_SIZE, DECISION_PAGES, GENRES, TONES, LANGUAGES, ComicFace, Beat, GeneratedCharacterModel as CharacterPersona, CharacterIdentitySchema, ChapterGoal } from './types';
 import { Setup } from './Setup';
+import { buildCast, cleanStoryText, languageNameFor, normalizeFocus, styleKeywordsFor, toCastBrief } from './storyCast';
 import { KidStoryDashboard } from './KidStoryDashboard';
 import { PersonalizedDashboard } from './PersonalizedDashboard';
 import { StoryWorkspace } from './StoryWorkspace';
@@ -54,14 +55,6 @@ const MODEL_V3 = "gemini-3-pro-image-preview";
 const MODEL_IMAGE_GEN_NAME = MODEL_V3;
 const MODEL_TEXT_NAME = MODEL_V3;
 
-// Mapping from selected style IDs to descriptive keywords for AI
-const styleToPromptKeywords: Record<string, string> = {
-  'crayon': 'childlike drawing, vibrant colors, thick outlines, slightly smudged texture, simple shapes',
-  'storybook': 'charming illustration, warm palette, clear details, friendly atmosphere, gentle aesthetic',
-  'popup': 'vibrant, layered 3D elements, bold colors, playful depth, theatrical presentation',
-  'claymation': 'stop-motion clay figures, textured surfaces, slightly quirky imperfections, soft lighting',
-};
-
 const App: React.FC = () => {
   // --- API Key Hook ---
   const { validateApiKey, setShowApiKeyDialog, showApiKeyDialog, handleApiKeyDialogContinue } = useApiKey();
@@ -74,23 +67,7 @@ const App: React.FC = () => {
   const [isLightMode, setIsLightMode] = useState(false);
 
   const [villainDna, setVillainDna] = useState("");
-  const [nemesisDNA, setNemesisDNA] = useState<CharacterIdentitySchema>({
-    actor_id: "villain_spy_01",
-    archetype_role: "Nemesis",
-    persistence_layer: {
-      biometric_backbone: "Striking youthful female in early 20s, sharp calculating hazel eyes, subtle freckles across the bridge of her nose, long dark wavy hair flowing past her shoulders",
-      structural_constants: "High defined cheekbones, a sharp angular jawline, a tiny distinct silver snake ear-cuff pinned to her left ear cartilage",
-      chromatic_anchor: "Pale matte complexion, deep contrast shadows, crisp cold highlights cutting cleanly through background lighting arrays"
-    },
-    adaptive_layer: {
-      sartorial_style: "Elegant high-society sophistication blended seamlessly with hyper-functional, covert tactical-stealth elements",
-      active_wardrobe: "A tailored charcoal evening dress with hidden utility structural seams and a concealed thigh-holster line"
-    },
-    rendering_directives: {
-      art_style_lock: "Photorealistic Neon Noir Comic Book Style, sharp cinematic chiaroscuro, heavy ink-wash shadows",
-      continuity_weight: "HIGH"
-    }
-  });
+  const [nemesisDNA, setNemesisDNA] = useState<CharacterIdentitySchema | null>(null);
   const [soundPrompt, setSoundPrompt] = useState("");
 
   // --- Firebase User Account States ---
@@ -145,9 +122,9 @@ const App: React.FC = () => {
   // --- Visual Cohesion & Creative Steerage States ---
   const [creativeDirectives, setCreativeDirectives] = useState("");
 
-  const [heroVisuals, setHeroVisuals] = useState("wearing a sleek superhero nanosuit with vibrant blue glowing details, messy silver hair");
-  const [friendVisuals, setFriendVisuals] = useState("wearing a leather bomber jacket, auburn ponytail");
-  const [villainVisuals, setVillainVisuals] = useState("wearing a regal high-collared obsidian armor mantle, slicked-back dark hair");
+  const [heroVisuals, setHeroVisuals] = useState("");
+  const [friendVisuals, setFriendVisuals] = useState("");
+  const [villainVisuals, setVillainVisuals] = useState("");
 
   const heroRef = useRef<CharacterPersona | null>(null);
   const friendRef = useRef<CharacterPersona | null>(null);
@@ -156,6 +133,13 @@ const App: React.FC = () => {
   const setHero = (p: CharacterPersona | null) => { setHeroState(p); heroRef.current = p; };
   const setFriend = (p: CharacterPersona | null) => { setFriendState(p); friendRef.current = p; };
   const setVillain = (p: CharacterPersona | null) => { setVillainState(p); villainRef.current = p; };
+
+  // The one set of story settings every page reads. Launch writes it before the first page is made,
+  // so the cover and pages 1 and 2 never use values from before launch.
+  const storySettingsRef = useRef({ genre: selectedGenre, tone: storyTone, language: selectedLanguage, premise: customPremise, style: selectedStyle, heroVisuals, friendVisuals, villainVisuals });
+  useEffect(() => {
+    storySettingsRef.current = { genre: selectedGenre, tone: storyTone, language: selectedLanguage, premise: customPremise, style: selectedStyle, heroVisuals, friendVisuals, villainVisuals };
+  }, [selectedGenre, storyTone, selectedLanguage, customPremise, selectedStyle, heroVisuals, friendVisuals, villainVisuals]);
 
   const [comicFaces, setComicFaces] = useState<ComicFace[]>([]);
   const [currentSheetIndex, setCurrentSheetIndex] = useState(0);
@@ -704,10 +688,12 @@ const App: React.FC = () => {
 
   const generateBeat = async (history: ComicFace[], isRightPage: boolean, pageNum: number, isDecisionPage: boolean): Promise<Beat> => {
     await handleTokenDeduction('gemini-3.5-flash', 1500);
-    if (!heroRef.current) throw new Error("No Hero");
+    if (!heroRef.current && !friendRef.current && !villainRef.current) throw new Error("No characters chosen for this story");
+    const settings = storySettingsRef.current;
+    const styleKeywords = styleKeywordsFor(settings.style, settings.genre);
 
     const isFinalPage = pageNum === MAX_STORY_PAGES;
-    const langName = LANGUAGES.find(l => l.code === selectedLanguage)?.name || "English";
+    const langName = languageNameFor(settings.language);
 
     // Get relevant history and last focus to prevent repetition
     const relevantHistory = history
@@ -737,7 +723,7 @@ const App: React.FC = () => {
       }
     }
 
-    let enhancedCreativeDirectives = `${creativeDirectives || ''} Artistic Style Keywords: ${STYLE_KEYWORDS[selectedGenre] || STYLE_KEYWORDS['Custom']}.`;
+    let enhancedCreativeDirectives = `${creativeDirectives || ''} Artistic Style Keywords: ${styleKeywords}.`;
     let narrativeGuidance = "";
     if (isFinalPage) {
       narrativeGuidance = "This is the final page. Conclude the story with a satisfying resolution, a clear ending, or a poignant moment. Ensure all plot threads are tied up.";
@@ -757,29 +743,27 @@ const App: React.FC = () => {
         body: JSON.stringify({
           userEmail: currentUser?.email,
           history: relevantHistory,
-          hero: heroRef.current,
+          cast: {
+            hero: toCastBrief(heroRef.current, settings.heroVisuals),
+            friend: toCastBrief(friendRef.current, settings.friendVisuals),
+            villain: toCastBrief(villainRef.current, settings.villainVisuals)
+          },
           friendInstruction,
           villainInstruction,
           creativeDirectives: enhancedCreativeDirectives, // Use enhanced directives
           narrativeGuidance, // Add narrative guidance
-          genre: selectedGenre,
-          language: selectedLanguage,
-          tone: storyTone,
-          customPremise,
+          customPremise: settings.premise,
           pageNum,
           isDecisionPage,
-          selectedGenre, // Ensure genre is passed again
-          selectedLanguage, // Ensure language is passed again
-          storyTone, // Ensure tone is passed again
+          selectedGenre: settings.genre,
+          selectedLanguage: settings.language,
+          langName,
+          storyTone: settings.tone,
+          artStyle: settings.style,
           soundPrompt,
-          friendRef: friendRef.current, // Pass full friend object if available
-          villainRef: villainRef.current, // Pass full villain object if available
           richMode,
-          heroVisuals,
-          friendVisuals,
-          villainVisuals,
           villainDna, // Villain DNA Power Profile
-          nemesisDNA, // Structured nemesis DNA Coordinates
+          nemesisDNA, // Structured nemesis DNA Coordinates, when the creator has set them
           storyBlueprint
         })
       });
@@ -791,11 +775,12 @@ const App: React.FC = () => {
 
       const parsed = await response.json();
 
-      if (parsed.dialogue) parsed.dialogue = parsed.dialogue.replace(/[\w\s\-]+:\s*/i, '').replace(/["']/g, '').trim();
-      if (parsed.caption) parsed.caption = parsed.caption.replace(/[\w\s\-]+:\s*/i, '').trim();
+      const castNames = [heroRef.current?.name, friendRef.current?.name, villainRef.current?.name];
+      if (parsed.dialogue) parsed.dialogue = cleanStoryText(parsed.dialogue, castNames);
+      if (parsed.caption) parsed.caption = cleanStoryText(parsed.caption, castNames);
       if (!isDecisionPage) parsed.choices = [];
       if (isDecisionPage && !isFinalPage && (!parsed.choices || parsed.choices.length < 2)) parsed.choices = ["Option A", "Option B"];
-      if (!['hero', 'friend', 'other'].includes(parsed.focus_char)) parsed.focus_char = 'hero';
+      parsed.focus_char = normalizeFocus(parsed.focus_char);
 
       return parsed as Beat;
     } catch (e) {
@@ -817,7 +802,7 @@ const App: React.FC = () => {
       const response = await fetch('/api/gemini/persona', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-gemini-key': geminiKey },
-        body: JSON.stringify({ desc, selectedGenre, userEmail: currentUser?.email })
+        body: JSON.stringify({ desc, selectedGenre: storySettingsRef.current.genre, userEmail: currentUser?.email })
       });
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
@@ -834,49 +819,11 @@ const App: React.FC = () => {
 
   const generateImage = async (beat: Beat, type: ComicFace['type']): Promise<string> => {
     await handleTokenDeduction('gemini-2.5-flash-image', 1);
-    const styleEra = selectedGenre === 'Custom' ? "Modern American" : selectedGenre;
-
-    // --- Enhanced Style Description for Image Generation ---
-    const styleKeywords = STYLE_KEYWORDS[selectedGenre] || STYLE_KEYWORDS['Custom'] || 'clean illustration, modern aesthetic';
-    let imageStylePrompt = `Art Style: ${styleKeywords}. `;
-
-    // --- Reinforce Character Consistency ---
-    let characterConsistencyPrompt = "";
-    if (heroRef.current) characterConsistencyPrompt += `Hero: ${heroRef.current.desc}. Visuals: ${heroVisuals}. `;
-    if (friendRef.current) characterConsistencyPrompt += `Friend: ${friendRef.current.desc}. Visuals: ${friendVisuals}. `;
-    if (villainRef.current) characterConsistencyPrompt += `Villain: ${villainRef.current.desc}. Visuals: ${villainVisuals}. `;
-
-    // --- Incorporate Narrative Details ---
-    let narrativeImagePrompt = `Scene: ${beat.scene}. `;
-    if (beat.dialogue) narrativeImagePrompt += `Dialogue: "${beat.dialogue}". `;
-    if (beat.caption) narrativeImagePrompt += `Caption: "${beat.caption}". `;
-    if (beat.choices && beat.choices.length > 0) narrativeImagePrompt += `Choices: ${beat.choices.join(', ')}. `;
-
-    // Combine all parts for the final prompt
-    const finalImagePrompt = `Generate an image for a comic panel. ${imageStylePrompt}${characterConsistencyPrompt}${narrativeImagePrompt}Genre: ${selectedGenre}. Language: ${selectedLanguage}.`;
+    const settings = storySettingsRef.current;
+    const styleEra = settings.genre === 'Custom' ? "Modern American" : settings.genre;
 
     try {
       const geminiKey = localStorage.getItem('GEMINI_API_KEY') || '';
-
-      // --- Enhanced Style Description for Image Generation ---
-      const styleKeywords = styleToPromptKeywords[selectedStyle] || 'clean illustration, modern aesthetic';
-      let imageStylePrompt = `Art Style: ${styleKeywords}. `;
-
-      // --- Reinforce Character Consistency ---
-      let characterConsistencyPrompt = "";
-      if (heroRef.current) characterConsistencyPrompt += `Hero: ${heroRef.current.desc}. Visuals: ${heroVisuals}. `;
-      if (friendRef.current) characterConsistencyPrompt += `Friend: ${friendRef.current.desc}. Visuals: ${friendVisuals}. `;
-      if (villainRef.current) characterConsistencyPrompt += `Villain: ${villainRef.current.desc}. Visuals: ${villainVisuals}. `;
-
-      // --- Incorporate Narrative Details ---
-      let narrativeImagePrompt = `Scene: ${beat.scene}. `;
-      if (beat.dialogue) narrativeImagePrompt += `Dialogue: "${beat.dialogue}". `;
-      if (beat.caption) narrativeImagePrompt += `Caption: "${beat.caption}". `;
-      if (beat.choices && beat.choices.length > 0) narrativeImagePrompt += `Choices: ${beat.choices.join(', ')}. `;
-
-      // Combine all parts for the final prompt
-      const finalImagePrompt = `Generate an image for a comic panel. ${imageStylePrompt}${characterConsistencyPrompt}${narrativeImagePrompt}Genre: ${selectedGenre}. Language: ${selectedLanguage}.`;
-
       const response = await fetch('/api/gemini/image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-gemini-key': geminiKey },
@@ -885,17 +832,17 @@ const App: React.FC = () => {
           beat, // Keep beat for context if needed by backend
           type,
           styleEra,
-          styleKeywords: STYLE_KEYWORDS[selectedGenre] || STYLE_KEYWORDS['Custom'],
-          heroVisuals,
-          friendVisuals,
-          villainVisuals,
-          selectedGenre,
-          selectedLanguage,
+          artStyle: settings.style,
+          styleKeywords: styleKeywordsFor(settings.style, settings.genre),
+          heroVisuals: settings.heroVisuals,
+          friendVisuals: settings.friendVisuals,
+          villainVisuals: settings.villainVisuals,
+          selectedGenre: settings.genre,
+          selectedLanguage: settings.language,
           heroRef: heroRef.current,
           friendRef: friendRef.current,
           villainRef: villainRef.current,
-          provider: imageProvider,
-          finalImagePrompt // Pass the constructed prompt
+          provider: imageProvider
         })
       });
       if (!response.ok) {
@@ -931,14 +878,14 @@ const App: React.FC = () => {
 
       if (beat.focus_char === 'friend' && !friendRef.current && type === 'story') {
         try {
-          const newSidekick = await generatePersona(selectedGenre === 'Custom' ? "A fitting sidekick for this story" : `Sidekick for ${selectedGenre} story.`);
+          const newSidekick = await generatePersona(storySettingsRef.current.genre === 'Custom' ? "A fitting sidekick for this story" : `Sidekick for ${storySettingsRef.current.genre} story.`);
           setFriend(newSidekick);
         } catch (e) { beat.focus_char = 'other'; }
       }
 
       if (beat.focus_char === 'villain' && !villainRef.current && type === 'story') {
         try {
-          const newVillain = await generatePersona(selectedGenre === 'Custom' ? "A terrifying arch-nemesis villain" : `Nemesis villain for ${selectedGenre} story.`);
+          const newVillain = await generatePersona(storySettingsRef.current.genre === 'Custom' ? "A terrifying arch-nemesis villain" : `Nemesis villain for ${storySettingsRef.current.genre} story.`);
           setVillain(newVillain);
         } catch (e) { beat.focus_char = 'other'; }
       }
@@ -1098,6 +1045,21 @@ const App: React.FC = () => {
         finalTone = config.tone;
       }
     }
+
+    // The character chosen in setup replaces whoever starred in an earlier story
+    let looks = { heroVisuals, friendVisuals, villainVisuals };
+    if (config?.persona) {
+      const cast = buildCast(config.persona, config.personaRole);
+      setHero(cast.hero);
+      setFriend(cast.friend);
+      setVillain(cast.villain);
+      looks = { heroVisuals: cast.hero?.look || '', friendVisuals: cast.friend?.look || '', villainVisuals: cast.villain?.look || '' };
+      setHeroVisuals(looks.heroVisuals);
+      setFriendVisuals(looks.friendVisuals);
+      setVillainVisuals(looks.villainVisuals);
+    }
+
+    storySettingsRef.current = { genre: finalGenre, tone: finalTone, language: finalLanguage, premise: finalDesc, style: finalStyle, ...looks };
 
     setIsTransitioning(true);
     

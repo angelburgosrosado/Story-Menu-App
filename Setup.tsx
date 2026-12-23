@@ -4,7 +4,7 @@
  * Version: 1.2
  * Phase: Phase 12 Refinement
  * Date: 2026-12-23
- * What changed in this revision: Launch now sends the full chosen character, and a reference photo no longer overwrites the written description.
+ * What changed in this revision: Launch now sends the full chosen character, a reference photo no longer overwrites the written description, and characters stay private to their creator.
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -27,7 +27,7 @@ import { SetupStep1Format } from './components/setup/SetupStep1Format';
 import { SetupStep8Review } from './components/setup/SetupStep8Review';
 import { playPageTurnSFX, playSparkleSFX } from './audio';
 import { fileToBase64 } from './imageUtils';
-import { getPersonaLook, getPersonaPhoto, normalizePersona, savePersonaPhoto } from './storyCast';
+import { getPersonaLook, getPersonaPhoto, isGuestPersona, loadGuestPersonas, normalizePersona, removeGuestPersona, saveGuestPersona, savePersonaPhoto } from './storyCast';
 
 interface LaunchConfig {
   title: string;
@@ -190,24 +190,18 @@ export const Setup: React.FC<SetupProps> = (props) => {
         const loadWizardData = async () => {
             setIsLoadingWizardData(true);
             try {
-                const [formatsRes, flowsRes, goalsRes, personasRes, modesRes, langsRes] = await Promise.all([
+                const [formatsRes, flowsRes, goalsRes, modesRes, langsRes] = await Promise.all([
                     fetch('/api/formats').then(res => res.json()),
                     fetch('/api/flows').then(res => res.json()),
                     fetch('/api/goals').then(res => res.json()),
-                    fetch('/api/personas').then(res => res.json()),
                     fetch('/api/usage-modes').then(res => res.json()),
                     fetch('/api/languages').then(res => res.json())
                 ]);
                 setFormats(formatsRes || []);
                 setFlows(flowsRes || []);
                 setGoals(goalsRes || []);
-                const loadedPersonas = (personasRes || []).map(normalizePersona);
-                setPersonas(loadedPersonas);
                 setUsageModes(modesRes || []);
                 setWizardLanguages(langsRes || []);
-                if (loadedPersonas.length > 0) {
-                    setSelectedPersona(loadedPersonas[0]);
-                }
             } catch (e) {
                 console.error("Failed to load wizard setup data", e);
             } finally {
@@ -216,6 +210,18 @@ export const Setup: React.FC<SetupProps> = (props) => {
         };
         loadWizardData();
     }, []);
+
+    // Reload when the creator changes: each person sees shared characters plus their own
+    useEffect(() => {
+        let cancelled = false;
+        fetch('/api/personas').then(res => res.json()).then(rows => {
+            if (cancelled) return;
+            const loaded = [...(rows || []).map(normalizePersona), ...loadGuestPersonas()];
+            setPersonas(loaded);
+            setSelectedPersona(prev => prev || loaded[0] || null);
+        }).catch(e => console.error("Failed to load characters", e));
+        return () => { cancelled = true; };
+    }, [props.activeCreator.id]);
 
     // Change AI nudge suggestions when selected format or description changes
     useEffect(() => {
@@ -1237,13 +1243,16 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                         visualSummary: editingPersona.visualSummary
                                     };
                                     try {
-                                        const method = editingPersona.id ? 'PUT' : 'POST';
-                                        const url = editingPersona.id ? `/api/personas/${editingPersona.id}` : '/api/personas';
-                                        const res = await fetch(url, {
-                                            method,
+                                        // Editing a shared character saves the creator's own copy
+                                        const isUpdate = !!editingPersona.id && !!editingPersona.canEdit;
+                                        const response = await fetch(isUpdate ? `/api/personas/${editingPersona.id}` : '/api/personas', {
+                                            method: isUpdate ? 'PUT' : 'POST',
                                             headers: { 'Content-Type': 'application/json' },
                                             body: JSON.stringify(body)
-                                        }).then(r => r.json());
+                                        });
+                                        const creatorId = props.activeCreator.id;
+                                        const isGuest = !creatorId || creatorId === '00000000-0000-0000-0000-000000000000' || creatorId.includes('offline');
+                                        const res = response.status === 401 && isGuest ? saveGuestPersona(body) : await response.json();
 
                                         if (res.error) {
                                             console.error("Error from API:", res.error);
@@ -1255,13 +1264,17 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                             alert("Your character was saved, but this browser has no room left for the photo, so stories will use the written description only.");
                                         }
 
-                                        if (editingPersona.id) {
-                                            const updated = { ...editingPersona, ...body, ...res };
+                                        const wasGuest = isGuestPersona(editingPersona.id);
+                                        if (wasGuest && !isGuestPersona(res.id)) removeGuestPersona(editingPersona.id);
+
+                                        if (isUpdate || wasGuest) {
+                                            const updated = { ...body, ...res, canEdit: !isGuestPersona(res.id) };
                                             setPersonas(personas.map(p => p.id === editingPersona.id ? { ...p, ...updated } : p));
                                             setSelectedPersona(updated);
                                         } else {
-                                            setPersonas([...personas, res]);
-                                            setSelectedPersona(res);
+                                            const created = { ...res, canEdit: !isGuestPersona(res.id) };
+                                            setPersonas([...personas, created]);
+                                            setSelectedPersona(created);
                                         }
                                         setShowPersonaCreator(false);
                                     } catch (e: any) {

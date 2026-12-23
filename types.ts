@@ -312,6 +312,7 @@ export interface Persona {
     sort_order: number;
     status: 'Active' | 'Archived';
     created_at?: string;
+    canEdit?: boolean; // set by the server when the signed-in creator made this character
 }
 
 export interface ReferenceImage {

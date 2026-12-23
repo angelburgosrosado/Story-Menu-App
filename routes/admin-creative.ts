@@ -3,8 +3,7 @@
  * Extracted from server.ts
  */
 import { Router, Request, Response } from 'express';
-import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError } from '../db';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDbPool, isDatabaseConnected } from '../db';
 import crypto from 'crypto';
 import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import { writeJson } from '../ai';
@@ -82,14 +81,14 @@ router.put('/voices/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             if (key === 'languageCodes') {
                 fields.push(`languageCodes = $${i++}`);
                 values.push(JSON.stringify(updateFields[key]));
             } else {
                 fields.push(`${key} = $${i++}`);
-                values.push(updateFields[key]);
+                values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
             }
         });
         values.push(id);
@@ -166,10 +165,10 @@ router.put('/soundtracks/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             fields.push(`${key} = $${i++}`);
-            values.push(updateFields[key]);
+            values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
         });
         values.push(id);
         await pool.query(`UPDATE soundtrack_items SET ${fields.join(', ')} WHERE id = $${i}`, values);
@@ -247,10 +246,10 @@ router.put('/languages/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             fields.push(`${key} = $${i++}`);
-            values.push(updateFields[key]);
+            values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
         });
         values.push(id);
         await pool.query(`UPDATE languages SET ${fields.join(', ')} WHERE id = $${i}`, values);
@@ -327,7 +326,7 @@ router.put('/styles/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             let val = updateFields[key];
             if (Array.isArray(val)) val = JSON.stringify(val);
@@ -408,10 +407,10 @@ router.put('/prompt-templates/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             fields.push(`${key} = $${i++}`);
-            values.push(updateFields[key]);
+            values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
         });
         values.push(id);
         await pool.query(`UPDATE prompt_templates SET ${fields.join(', ')} WHERE id = $${i}`, values);

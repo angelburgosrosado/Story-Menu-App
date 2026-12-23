@@ -29,11 +29,6 @@ router.get('/settings', async (req: Request, res: Response): Promise<any> => {
     const pool = getDbPool();
     if (!pool) return res.status(500).json({ error: 'DB not connected' });
     try {
-        await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (
-            key_name VARCHAR(100) PRIMARY KEY, key_value TEXT NOT NULL, 
-            is_secret BOOLEAN DEFAULT false, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
-        await pool.query(`ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS description TEXT`);
         const result = await pool.query(
             'SELECT key_name as "keyName", key_value as "keyValue", is_secret as "isSecret", description FROM app_settings'
         );
@@ -97,11 +92,6 @@ router.get('/plans', async (req: Request, res: Response): Promise<any> => {
     if (!isDatabaseConnected()) return res.json(memoryDb.subscription_plans || []);
     const pool = getDbPool();
     try {
-        await pool.query(`CREATE TABLE IF NOT EXISTS subscription_plans (
-            id SERIAL PRIMARY KEY, name VARCHAR(255), description TEXT,
-            price_subscription DECIMAL(10,2), price_one_time DECIMAL(10,2),
-            features JSONB, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
         const result = await pool.query('SELECT * FROM subscription_plans ORDER BY created_at ASC');
         return res.json(result.rows.map(r => ({
             id: r.id.toString(), name: r.name, description: r.description,
@@ -121,10 +111,6 @@ router.post('/plans', async (req: Request, res: Response): Promise<any> => {
     }
     const pool = getDbPool();
     try {
-        await pool.query(`CREATE TABLE IF NOT EXISTS subscription_plans (
-            id SERIAL PRIMARY KEY, name VARCHAR(255), description TEXT,
-            price_subscription DECIMAL(10,2), price_one_time DECIMAL(10,2), features JSONB, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
         const result = await pool.query(
             'INSERT INTO subscription_plans (name, description, price_subscription, price_one_time, features) VALUES ($1,$2,$3,$4,$5) RETURNING *',
             [name, description, priceSubscription || 0, priceOneTime || 0, JSON.stringify(features || [])]
@@ -152,11 +138,6 @@ router.get('/formats', async (req: Request, res: Response): Promise<any> => {
     if (!isDatabaseConnected()) return res.json(memoryDb.starting_formats || []);
     const pool = getDbPool();
     try {
-        await pool.query(`CREATE TABLE IF NOT EXISTS starting_formats (
-            id SERIAL PRIMARY KEY, slug VARCHAR(100), title VARCHAR(255),
-            short_description TEXT, long_description TEXT, icon VARCHAR(10),
-            sort_order INT DEFAULT 0, is_featured BOOLEAN DEFAULT false, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
         const result = await pool.query('SELECT * FROM starting_formats ORDER BY sort_order ASC');
         return res.json(result.rows.map(r => ({
             id: r.id.toString(), slug: r.slug, title: r.title,
@@ -176,11 +157,6 @@ router.post('/formats', async (req: Request, res: Response): Promise<any> => {
     }
     const pool = getDbPool();
     try {
-        await pool.query(`CREATE TABLE IF NOT EXISTS starting_formats (
-            id SERIAL PRIMARY KEY, slug VARCHAR(100), title VARCHAR(255),
-            short_description TEXT, long_description TEXT, icon VARCHAR(10),
-            sort_order INT DEFAULT 0, is_featured BOOLEAN DEFAULT false, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
         const result = await pool.query(
             `INSERT INTO starting_formats (slug, title, short_description, long_description, icon, sort_order, is_featured) 
              VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,

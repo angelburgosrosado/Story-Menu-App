@@ -11,8 +11,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { auth, signInWithGoogle, signOutUser } from './firebase';
-import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, User as FirebaseUser } from 'firebase/auth';
+import { signInFailure, signInWithEmail, signInWithGoogle, signOut, signUpWithEmail } from './signIn';
 import { LogOut, LogIn, User, Mail, Lock, Shield, Sparkles, BookOpen, Trash2, X, PlusCircle, CheckCircle, Feather, Settings, Zap, GraduationCap, Activity } from 'lucide-react';
 
 interface AccountProps {
@@ -51,13 +50,22 @@ const getActiveSkin = (): 'comic' | 'writers-journal' | 'kid-story' => {
   }
 };
 
-export const AuthScreen: React.FC<AccountProps> = ({ onUserChange, onClose }) => {
+interface AuthScreenProps {
+  /** Only offline mode reports here: a real sign-in reaches every page through onAccountChange */
+  onUserChange?: (user: any | null) => void;
+  onClose?: () => void;
+  /** The screen to open after coming back from Google */
+  returnTo?: string;
+  isLightMode?: boolean;
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({ onUserChange, onClose, returnTo = 'studio' }) => {
   const { t } = useTranslation();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(signInFailure() || null);
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(getActiveSkin);
@@ -86,17 +94,9 @@ export const AuthScreen: React.FC<AccountProps> = ({ onUserChange, onClose }) =>
     setLoading(true);
     setError(null);
     try {
-      const user = await signInWithGoogle();
-      onUserChange({
-        id: user.uid,
-        email: user.email || 'creator@multiverse.com',
-        displayName: user.displayName || (isEditorial ? 'Author' : 'Multiverse Creator')
-      });
-      if (onClose) onClose();
+      await signInWithGoogle(returnTo);
     } catch (err: any) {
-      console.warn("Google SSO fallback bypass chosen:", err);
-      setError(err.message || "Could not authenticate. Verify your firewall isn't dropping Firebase TCP packets.");
-    } finally {
+      setError(err.message);
       setLoading(false);
     }
   };
@@ -116,35 +116,14 @@ export const AuthScreen: React.FC<AccountProps> = ({ onUserChange, onClose }) =>
           setLoading(false);
           return;
         }
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        await updateProfile(userCredential.user, { displayName });
+        await signUpWithEmail(displayName, email, password);
         setSuccessMsg(isEditorial ? "Author profile created! Signing in…" : "Creative Portal unlocked! Logging in...");
-        setTimeout(() => {
-          onUserChange({
-            id: userCredential.user.uid,
-            email: userCredential.user.email || email,
-            displayName: displayName
-          });
-          if (onClose) onClose();
-        }, 1500);
       } else {
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        onUserChange({
-          id: userCredential.user.uid,
-          email: userCredential.user.email || email,
-          displayName: userCredential.user.displayName || (isEditorial ? 'Author' : 'Multiverse Creator')
-        });
-        if (onClose) onClose();
+        await signInWithEmail(email, password);
       }
+      onClose?.();
     } catch (err: any) {
-      let code = err.code || "";
-      if (code.includes("auth/email-already-in-use")) {
-        setError(isEditorial ? "This email is already registered. Please sign in." : "This email key is already registered. Please login.");
-      } else if (code.includes("auth/invalid-credential") || code.includes("auth/wrong-password")) {
-        setError(isEditorial ? "Incorrect credentials. Please try again." : "Invalid credentials. Please recheck security keys.");
-      } else {
-        setError(err.message || 'Authentication sequence failed.');
-      }
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -152,7 +131,7 @@ export const AuthScreen: React.FC<AccountProps> = ({ onUserChange, onClose }) =>
 
   const handleOfflineMode = () => {
     const offlineId = 'offline_creator_' + Math.random().toString(36).substring(2, 9);
-    onUserChange({
+    onUserChange?.({
       id: offlineId,
       email: 'local-artist@sandbox.mode',
       displayName: isEditorial ? 'Guest Author' : 'Offline Creator',
@@ -382,7 +361,7 @@ export const AccountPanel: React.FC<AccountProps & { onOpenAuth: () => void }> =
   const handleLogout = async () => {
     try {
       if (!currentUser?.isOffline) {
-        await signOutUser();
+        await signOut();
       }
       onUserChange(null);
       setOpen(false);
@@ -540,7 +519,7 @@ export const AccountPanel: React.FC<AccountProps & { onOpenAuth: () => void }> =
               <span className={`font-bold ${isEditorial ? 'text-stone-600' : 'text-blue-300'}`}>
                 {currentUser.isOffline
                   ? (isEditorial ? 'Local only' : 'GUEST STUDIO')
-                  : (isEditorial ? 'Cloud Firestore' : 'CLOUD FIRESTORE')}
+                  : (isEditorial ? 'Your account' : 'YOUR ACCOUNT')}
               </span>
             </div>
             

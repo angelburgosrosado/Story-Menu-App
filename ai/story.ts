@@ -171,7 +171,7 @@ const DRAWING_TYPES = ['panel', 'character-sheet', 'place-sheet'];
 const ROLES: Record<string, (name: string) => string> = {
     character: name => `character sheet of ${name || 'a character'}, the only guide to their face, hair, build and clothes`,
     place: name => `${name || 'the place'}, the only guide to where fixed things stand`,
-    'previous-panel': () => 'the panel just before this one, for light, clothes, objects and who stands where. Do not copy its pose or camera',
+    'previous-panel': () => 'the panel just before this one, for light, clothes, objects and who stands where. Do not copy its pose, camera or any frame around it',
     photo: name => `photo of ${name || 'the subject'}, to redraw in the art style`,
     style: () => 'an example of the art style only. Do not copy what it shows',
 };
@@ -207,7 +207,7 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
         const place = places[0];
         if (place) lines.push(`PLACE: ${place.description}${place.landmarks.length ? ` From left to right: ${place.landmarks.join(', ')}.` : ''}`);
     } else {
-        lines.push('Draw one single comic panel, not a page of panels.');
+        lines.push('Draw one single scene that fills the whole picture, right up to all four edges. No frame, border, outline or white margin around it, and no split into panels: the app adds the frame later.');
         if (panel) {
             const place = places.find(p => p.id === panel.placeId);
             if (place) lines.push(`PLACE: ${place.name} ${place.description}${place.landmarks.length ? ` Fixed things from left to right when seen from the front: ${place.landmarks.join(', ')}. Keep them where they are.` : ''}`);

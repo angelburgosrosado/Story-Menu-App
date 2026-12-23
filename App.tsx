@@ -37,14 +37,12 @@ import { Book } from './Book';
 import { useApiKey } from './useApiKey';
 import { ApiKeyDialog } from './ApiKeyDialog';
 import { playPageTurnSFX, startProceduralSoundtrack, stopProceduralSoundtrack } from './audio';
-import { auth, signOutUser, db } from './firebase';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { onAccountChange, refreshAccount, signOut } from './signIn';
 import { AuthScreen, AccountPanel } from './Account';
 import { CheckoutModal } from './CheckoutModal';
 import { ModeSelectionScreen } from './ModeSelectionScreen';
 import { recordPageGenerated } from './storage';
-import { saveCharacterToFirestore, saveProjectToFirestore } from './storageFirestore';
+import { createProject, getProject, saveCharacter, updateProject } from './accountStorage';
 import { fileToBase64 } from './imageUtils';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import { Sparkles, BookOpen, User, CheckCircle, Zap, Shield, Play, Layers, Cpu, Database, Volume2, ArrowRight, Eye, Palette, Flame, Radio, Clock, CloudLightning, Download, RotateCcw } from 'lucide-react';
@@ -71,7 +69,7 @@ const App: React.FC = () => {
   const [nemesisDNA, setNemesisDNA] = useState<CharacterIdentitySchema | null>(null);
   const [soundPrompt, setSoundPrompt] = useState("");
 
-  // --- Firebase User Account States ---
+  // --- Account States ---
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<{ id: string; email: string; displayName?: string; isOffline?: boolean; tier?: string; subscriptionId?: string; paymentMethod?: string; tokenBalance?: number; role?: 'Creator' | 'Teacher' | 'Parent' | 'Student' | 'Admin' } | null>(null);
   const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(() => {
@@ -302,7 +300,16 @@ const App: React.FC = () => {
     }
   }, [activeProjectId]);
 
-  const handleLoadProject = (project: any) => {
+  const handleLoadProject = async (project: any) => {
+    // The library lists stories without their pages, so those are fetched when one is opened
+    if (project.comicFaces === undefined && project.comic_faces === undefined) {
+      try {
+        project = await getProject(project.id);
+      } catch (err: any) {
+        alert(`This story could not be opened: ${err.message}`);
+        return;
+      }
+    }
     setActiveProjectId(project.id);
     setSelectedGenre(project.genre);
     setSelectedLanguage(project.language);
@@ -388,34 +395,8 @@ const App: React.FC = () => {
 
     // Debounce save so we do not spam database requests
     const timer = setTimeout(() => {
-      const isFirebaseUser = activeCreator.id && activeCreator.id !== '00000000-0000-0000-0000-000000000000' && !activeCreator.id.includes('local-creator') && !activeCreator.id.includes('offline');
-      if (isFirebaseUser) {
-        saveProjectToFirestore(activeCreator.id, {
-          id: activeProjectId,
-          userId: activeCreator.id,
-          title: `Multiverse Reborn: ${selectedGenre}`,
-          genre: selectedGenre,
-          language: selectedLanguage,
-          comicFaces: JSON.stringify(comicFaces)
-        })
-          .then(() => {
-            console.log("💾 [Firestore] Auto-saved comic pages successfully:", activeProjectId);
-          })
-          .catch(err => console.error("Error auto-saving comic pages to Firestore:", err));
-        return;
-      }
-
-      fetch(`/api/projects/${activeProjectId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          comicFaces: JSON.stringify(comicFaces)
-        })
-      })
-        .then(r => r.json())
-        .then(data => {
-          console.log("💾 Auto-saved comic pages successfully to active project:", activeProjectId);
-        })
+      updateProject(activeProjectId, { comicFaces: JSON.stringify(comicFaces) })
+        .then(() => console.log("💾 Auto-saved comic pages successfully to active project:", activeProjectId))
         .catch(err => console.error("Error auto-saving comic pages", err));
     }, 2500);
 
@@ -437,127 +418,68 @@ const App: React.FC = () => {
     setComicFaces(restored);
   };
 
-  // Sync / load active creator & Firebase Auth handshake
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        const u: any = {
-          id: user.uid,
-          email: user.email || 'creator@multiverse.com',
-          displayName: user.displayName || 'Multiverse Creator'
-        };
-
-        // Preload Firestore subscription tier record if present
-        const docRef = doc(db, 'users', user.uid);
-        getDoc(docRef).then((snap) => {
-          let userData: any = {};
-          if (snap.exists()) {
-            userData = snap.data();
-          }
-
-          // Securely fetch tokens from PostgreSQL/Memory backend
-          fetch(`/api/user/tokens?email=${encodeURIComponent(u.email)}`)
-            .then(res => res.json())
-            .then(tokenData => {
-              const fullUser: any = {
-                ...u,
-                tier: userData?.tier || 'Free',
-                subscriptionId: userData?.subscriptionId,
-                paymentMethod: userData?.paymentMethod,
-                tokenBalance: typeof tokenData.tokens === 'number' ? tokenData.tokens : (typeof userData?.tokenBalance === 'number' ? userData.tokenBalance : 0),
-                role: userData?.role || 'Creator'
-              };
-              setCurrentUser(fullUser);
-              setActiveCreator({ id: fullUser.id, email: fullUser.email, tier: fullUser.tier });
-              localStorage.setItem('infinite_heroes_creator', JSON.stringify(fullUser));
-              setIsAuthLoading(false);
-
-              // Perform Guest Studio Migration
-              const offlineBlueprintStr = localStorage.getItem('offline_blueprint');
-              const offlineHeroStr = localStorage.getItem('offline_hero');
-              const offlineFriendStr = localStorage.getItem('offline_friend');
-              const offlineVillainStr = localStorage.getItem('offline_villain');
-
-              if (offlineBlueprintStr || offlineHeroStr) {
-                (async () => {
-                  try {
-                    const blueprint = offlineBlueprintStr ? JSON.parse(offlineBlueprintStr) : {};
-                    const guestHero = offlineHeroStr ? JSON.parse(offlineHeroStr) : null;
-                    const guestFriend = offlineFriendStr ? JSON.parse(offlineFriendStr) : null;
-                    const guestVillain = offlineVillainStr ? JSON.parse(offlineVillainStr) : null;
-
-                    if (guestHero) await saveCharacterToFirestore(fullUser.id, guestHero);
-                    if (guestFriend) await saveCharacterToFirestore(fullUser.id, guestFriend);
-                    if (guestVillain) await saveCharacterToFirestore(fullUser.id, guestVillain);
-
-                    if (offlineBlueprintStr) {
-                      await saveProjectToFirestore(fullUser.id, {
-                        title: blueprint.title || 'Migrated Guest Project',
-                        genre: blueprint.genre || 'Action',
-                        language: blueprint.language || 'en-US',
-                        artStyle: blueprint.artStyle || 'comic',
-                        storyHtml: blueprint.storyHtml || '',
-                        heroId: guestHero?.id || '',
-                        friendId: guestFriend?.id || '',
-                        villainId: guestVillain?.id || '',
-                        comicFaces: blueprint.comicFaces || '[]'
-                      });
-                    }
-
-                    ['offline_blueprint', 'offline_hero', 'offline_friend', 'offline_villain', 'offline_story', 'offline_drafts'].forEach(k => localStorage.removeItem(k));
-                    
-                    setShowMigrationToast(true);
-                    setTimeout(() => setShowMigrationToast(false), 5000);
-                  } catch (e) {
-                    console.error("Failed to migrate guest data:", e);
-                  }
-                })();
-              }
-
-              if (tokenData.tokens !== undefined) {
-                window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: tokenData.tokens }));
-              }
-            })
-            .catch(err => {
-              console.warn("Failed to fetch secure token balance:", err);
-              const fallbackUser: any = {
-                ...u,
-                tier: userData?.tier || 'Free',
-                role: userData?.role || 'Creator'
-              };
-              setCurrentUser(fallbackUser);
-              setActiveCreator({ id: fallbackUser.id, email: fallbackUser.email, tier: fallbackUser.tier });
-              localStorage.setItem('infinite_heroes_creator', JSON.stringify(fallbackUser));
-              setIsAuthLoading(false);
-            });
-        }).catch((err) => {
-          console.warn("Could not query user doc details:", err);
-          u.role = 'Creator';
-          setCurrentUser(u);
-          setActiveCreator({ id: u.id, email: u.email, tier: u.tier });
-          localStorage.setItem('infinite_heroes_creator', JSON.stringify(u));
-          setIsAuthLoading(false);
+  // Brings stories started before signing in into the account
+  const moveGuestWork = async () => {
+    const read = (key: string) => JSON.parse(localStorage.getItem(key) || 'null');
+    if (!localStorage.getItem('offline_blueprint') && !localStorage.getItem('offline_hero')) return;
+    try {
+      const blueprint = read('offline_blueprint');
+      const cast: any = {};
+      for (const role of ['hero', 'friend', 'villain']) {
+        const guest = read(`offline_${role}`);
+        if (guest) cast[`${role}Id`] = (await saveCharacter(guest)).id;
+      }
+      if (blueprint) {
+        await createProject({
+          title: blueprint.title || 'Migrated Guest Project',
+          genre: blueprint.genre || 'Action',
+          language: blueprint.language || 'en-US',
+          artStyle: blueprint.artStyle || 'comic',
+          storyHtml: blueprint.storyHtml || '',
+          comicFaces: blueprint.comicFaces || '[]',
+          ...cast
         });
-      } else {
-        // Enforce commercial authentication, do not allow plain offline local storage bypass.
-        // Clear legacy non-firebase sessions to force the commercial login portal.
+      }
+      ['offline_blueprint', 'offline_hero', 'offline_friend', 'offline_villain', 'offline_story', 'offline_drafts'].forEach(k => localStorage.removeItem(k));
+      setShowMigrationToast(true);
+      setTimeout(() => setShowMigrationToast(false), 5000);
+    } catch (e) {
+      console.error("Failed to migrate guest data:", e);
+    }
+  };
+
+  // Keep the page in step with who is signed in
+  useEffect(() => {
+    let last: string | null = null;
+    return onAccountChange(account => {
+      setIsAuthLoading(false);
+      if (!account) {
+        last = null;
         localStorage.removeItem('infinite_heroes_creator');
         setCurrentUser(null);
         setActiveCreator({ id: '', email: '', tier: 'Free' });
-        setIsAuthLoading(false);
+        return;
+      }
+      setCurrentUser(account);
+      setActiveCreator({ id: account.id, email: account.email, tier: account.tier });
+      localStorage.setItem('infinite_heroes_creator', JSON.stringify(account));
+      window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: account.tokenBalance }));
+      if (last !== account.id) {
+        last = account.id;
+        setShowAuthModal(false);
+        moveGuestWork();
       }
     });
-
-    return () => unsubscribe();
   }, []);
 
   const handleLogOut = async () => {
-    try {
-      if (currentUser && !currentUser.isOffline) {
-        await signOutUser();
+    if (currentUser && !currentUser.isOffline) {
+      try {
+        await signOut();
+      } catch (err: any) {
+        alert(`You are still signed in: ${err.message}`);
+        return;
       }
-    } catch (err) {
-      console.warn("Bypassed standard signOutUser step:", err);
     }
     setCurrentUser(null);
     setActiveCreator({ id: '', email: '', tier: 'Free' });
@@ -570,15 +492,7 @@ const App: React.FC = () => {
       const updated = { ...currentUser, tier, paymentMethod, subscriptionId };
       setCurrentUser(updated);
       localStorage.setItem('infinite_heroes_creator', JSON.stringify(updated));
-      // Re-fetch token balance to update UI
-      const docRef = doc(db, 'users', currentUser.id);
-      getDoc(docRef).then(snap => {
-        if (snap.exists() && snap.data().tokenBalance !== undefined) {
-          const newBalance = snap.data().tokenBalance;
-          setCurrentUser(prev => prev ? { ...prev, tokenBalance: newBalance } : prev);
-          window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: newBalance }));
-        }
-      });
+      refreshAccount();
     } else {
       // Create a temporary profile for offline sandbox flow
       const u = {
@@ -672,15 +586,7 @@ const App: React.FC = () => {
       setCheckoutTier('Pro');
       setIsCheckoutOpen(true);
       if (currentUser && currentUser.email) {
-        fetch(`/api/user/tokens?email=${encodeURIComponent(currentUser.email)}`)
-          .then(res => res.json())
-          .then(data => {
-            if (data.tokens !== undefined) {
-              setCurrentUser(prev => prev ? { ...prev, tokenBalance: data.tokens } : prev);
-              window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: data.tokens }));
-            }
-          })
-          .catch(console.error);
+        refreshAccount();
       }
       return;
     }
@@ -965,41 +871,12 @@ const App: React.FC = () => {
   }
 
   const syncCharacterToDb = async (name: string, roleType: string, desc: string, base64: string) => {
-    const isFirebaseUser = activeCreator.id && activeCreator.id !== '00000000-0000-0000-0000-000000000000' && !activeCreator.id.includes('local-creator') && !activeCreator.id.includes('offline');
-    if (isFirebaseUser) {
-      try {
-        await saveCharacterToFirestore(activeCreator.id, {
-          userId: activeCreator.id,
-          name,
-          roleType: roleType as any,
-          description: desc,
-          imageUrl: base64
-        });
-        window.dispatchEvent(new Event('refresh-character-vault'));
-        return;
-      } catch (fsErr) {
-        console.warn("Firestore saveCharacter fallback to db api:", fsErr);
-      }
+    try {
+      await saveCharacter({ name, roleType, description: desc, imageUrl: base64 });
+      window.dispatchEvent(new Event('refresh-character-vault'));
+    } catch (err) {
+      console.error("Error saving character:", err);
     }
-
-    // Fallback for non-firebase users or if Firestore save fails
-    fetch('/api/characters', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name,
-        roleType: roleType as any,
-        description: desc,
-        imageUrl: base64,
-        userId: activeCreator.id // Use activeCreator's ID for non-Firebase too
-      })
-    })
-      .then(res => res.json())
-      .then(data => {
-        console.log("Character saved via API:", data);
-        window.dispatchEvent(new Event('refresh-character-vault'));
-      })
-      .catch(err => console.error("Error saving character:", err));
   };
 
   // --- Setup Visibility Logic ---
@@ -1097,47 +974,15 @@ const App: React.FC = () => {
 
     setIsTransitioning(true);
     
-    // Sync book project with correct database settings (PostgreSQL / Firestore)
-    const isFirebaseUser = activeCreator.id && activeCreator.id !== '00000000-0000-0000-0000-000000000000' && !activeCreator.id.includes('local-creator') && !activeCreator.id.includes('offline');
-    if (isFirebaseUser) {
-        try {
-            const initialFacesCoverKey: ComicFace[] = [{ id: 'cover', type: 'cover', choices: [], isLoading: true, pageIndex: 0 }];
-            const fireProjectId = await saveProjectToFirestore(activeCreator.id, {
-                userId: activeCreator.id,
-                title: finalTitle,
-                genre: finalGenre,
-                language: finalLanguage,
-                comicFaces: JSON.stringify(initialFacesCoverKey)
-            });
-            if (fireProjectId) {
-                console.log("🔥 [Firestore] Synced project entry created:", fireProjectId);
-                attachProjectId(fireProjectId);
-                window.dispatchEvent(new Event('refresh-character-vault'));
-            }
-        } catch (fsErr) {
-            console.warn("Firestore saveProject failed, trying pg sync fallback:", fsErr);
+    // Give the story its place in the account; without one it stays in this browser
+    try {
+        const project = await createProject({ title: finalTitle, genre: finalGenre, language: finalLanguage });
+        if (project?.id) {
+            attachProjectId(project.id);
+            window.dispatchEvent(new Event('refresh-character-vault'));
         }
-    } else {
-        // Sync book project to PostgreSQL!
-        try {
-            const projRes = await fetch('/api/projects', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    userId: activeCreator.id,
-                    title: finalTitle,
-                    genre: finalGenre,
-                    language: finalLanguage
-                })
-            });
-            const projData = await projRes.json();
-            if (projData && projData.id) {
-                 console.log("📂 Synced project entry created:", projData.id);
-                 attachProjectId(projData.id); // Save active project ID!
-            }
-        } catch (e) {
-            console.warn("Project sync tracker offline:", e);
-        }
+    } catch (e) {
+        console.warn("Story not added to an account:", e);
     }
 
     const coverFace: ComicFace = { id: 'cover', type: 'cover', choices: [], isLoading: true, pageIndex: 0 };
@@ -1746,7 +1591,7 @@ const handleVillainUpload = async (file: File) => {
         />
       )}
       
-      {showAuthModal && <AuthScreen onClose={() => setShowAuthModal(false)} isLightMode={isLightMode} />}
+      {showAuthModal && <AuthScreen returnTo="classic" onClose={() => setShowAuthModal(false)} isLightMode={isLightMode} />}
 
       {/* Guest Studio Trigger */}
       {!currentUser && (

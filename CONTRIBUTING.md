@@ -40,7 +40,6 @@ Required for local development:
 PORT=3000
 DATABASE_URL=postgresql://user:pass@host:5432/dbname
 GEMINI_API_KEY=your_gemini_api_key
-FIREBASE_SERVICE_ACCOUNT_KEY=your_firebase_credentials
 STRIPE_SECRET_KEY=sk_test_your_stripe_key
 STRIPE_WEBHOOK_SECRET=whsec_your_webhook_secret
 ```
@@ -148,7 +147,7 @@ git push origin feature/your-feature-name
 
 - Write tests for new features
 - Target >80% coverage for critical paths
-- Use mocks for external services (Gemini, Stripe, Firebase)
+- Use mocks for external services (Gemini, Stripe, Neon Auth). Database tests run on a real Postgres engine, see `tests/neon.ts`
 
 ```bash
 # Run tests

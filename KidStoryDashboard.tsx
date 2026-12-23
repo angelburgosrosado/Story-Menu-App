@@ -14,7 +14,7 @@ import { generateTextBeatBase, generateImageBase, enhanceKidStoryBase, generateS
 import { Book } from './Book';
 import { ComicFace } from './types';
 import { ArrowRight, Image as ImageIcon, Sparkles, BookOpen, ChevronLeft, Pencil, Mic, Camera, RotateCcw } from 'lucide-react';
-import { saveProjectToFirestore } from './storageFirestore';
+import { createProject, getProject, listProjects } from './accountStorage';
 import { fileToBase64 } from './imageUtils';
 
 const SAMPLE_STORIES: Record<string, string> = {
@@ -76,13 +76,8 @@ export const KidStoryDashboard: React.FC<KidStoryDashboardProps> = ({
     useEffect(() => {
         const fetchProjects = async () => {
             try {
-                const res = await fetch(`/api/projects?userId=${activeCreator.id}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    // Filter down to children's books
-                    const childBooks = data.filter((p: any) => p.genre === "Children's Storybook");
-                    setSavedStories(childBooks);
-                }
+                const childBooks = (await listProjects()).filter(p => p.genre === "Children's Storybook");
+                setSavedStories(childBooks);
             } catch (err) {
                 console.warn("Could not load recent stories:", err);
             }
@@ -202,18 +197,12 @@ export const KidStoryDashboard: React.FC<KidStoryDashboardProps> = ({
             // Persist the completed project to DB
             const projectTitle = finalizedFaces[0]?.narrative?.caption || "My Magic Story";
             try {
-                const projRes = await fetch('/api/projects', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        userId: activeCreator.id,
-                        title: projectTitle,
-                        genre: "Children's Storybook",
-                        language: "en",
-                        comicFaces: JSON.stringify(finalizedFaces)
-                    })
+                const data = await createProject({
+                    title: projectTitle,
+                    genre: "Children's Storybook",
+                    language: "en",
+                    comicFaces: JSON.stringify(finalizedFaces)
                 });
-                const data = await projRes.json();
                 if (data && data.id) {
                     setActiveProjectId(data.id);
                 }
@@ -230,9 +219,9 @@ export const KidStoryDashboard: React.FC<KidStoryDashboardProps> = ({
         }
     };
 
-    const handleLoadStory = (story: any) => {
+    const handleLoadStory = async (story: any) => {
         try {
-            const parsedBeats = JSON.parse(story.comicFaces || '[]');
+            const parsedBeats = JSON.parse((await getProject(story.id)).comicFaces || '[]');
             if (parsedBeats.length > 0) {
                 setDraftBeats(parsedBeats);
                 setActiveProjectId(story.id);

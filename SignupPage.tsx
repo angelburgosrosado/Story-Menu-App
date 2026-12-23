@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, User, Mail, Lock, Sparkles } from 'lucide-react';
-import { auth, db, signInWithGoogle } from './firebase';
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { signUpWithEmail, signInWithGoogle } from './signIn';
 
 interface SignupPageProps {
   onBack: () => void;
@@ -23,22 +21,9 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onBack, onSuccess, onSwi
     setError(null);
     setLoading(true);
     try {
-      const user = await signInWithGoogle();
-      
-      // Store in Firestore for future connections
-      await setDoc(doc(db, 'users', user.uid), {
-        id: user.uid,
-        email: user.email,
-        displayName: user.displayName || 'Google User',
-        createdAt: new Date().toISOString(),
-        tier: 'Free',
-        tokenBalance: 50
-      }, { merge: true });
-
-      onSuccess();
+      await signInWithGoogle('studio');
     } catch (err: any) {
-      setError(err.message || 'An error occurred during Google signup.');
-    } finally {
+      setError(err.message);
       setLoading(false);
     }
   };
@@ -49,25 +34,10 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onBack, onSuccess, onSwi
     setLoading(true);
 
     try {
-      // Create user
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      
-      // Update profile
-      await updateProfile(userCredential.user, { displayName: name });
-      
-      // Store in Firestore for future connections
-      await setDoc(doc(db, 'users', userCredential.user.uid), {
-        id: userCredential.user.uid,
-        email: email,
-        displayName: name,
-        createdAt: new Date().toISOString(),
-        tier: 'Free',
-        tokenBalance: 50
-      }, { merge: true });
-
+      await signUpWithEmail(name, email, password);
       onSuccess();
     } catch (err: any) {
-      setError(err.message || 'An error occurred during signup.');
+      setError(err.message);
     } finally {
       setLoading(false);
     }

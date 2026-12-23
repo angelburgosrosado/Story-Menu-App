@@ -106,7 +106,7 @@ export const AdminCostAnalyticsView: React.FC<AdminCostAnalyticsViewProps> = ({ 
     return (
       <div className="flex flex-col items-center justify-center p-24 text-slate-400 space-y-4">
         <Activity className="w-8 h-8 animate-spin text-indigo-500" />
-        <div className="text-sm font-medium">Querying Firestore telemetry...</div>
+        <div className="text-sm font-medium">Loading AI usage...</div>
       </div>
     );
   }
@@ -353,7 +353,7 @@ export const AdminCostAnalyticsView: React.FC<AdminCostAnalyticsViewProps> = ({ 
               Operational Telemetry Audit Trail
             </h3>
             <p className="text-xs text-slate-400 mt-1">
-              Verbatim query records parsed directly from firestore logs
+              Each AI request, as it was recorded
             </p>
           </div>
           <div className="relative">

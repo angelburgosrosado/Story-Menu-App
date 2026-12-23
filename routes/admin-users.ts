@@ -3,8 +3,7 @@
  * Extracted from server.ts
  */
 import { Router, Request, Response } from 'express';
-import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError } from '../db';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDbPool, isDatabaseConnected } from '../db';
 import crypto from 'crypto';
 import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import {
@@ -23,18 +22,6 @@ router.get('/system/users', async (req, res) => {
             const pool = getDbPool();
             if (pool) {
 
-                await pool.query(`
-                    CREATE TABLE IF NOT EXISTS admin_users (
-                        username VARCHAR(255) PRIMARY KEY,
-                        password_hash TEXT NOT NULL,
-                        salt TEXT NOT NULL,
-                        role VARCHAR(50) DEFAULT 'admin',
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    )
-                `);
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT \'admin\'');
 
 
                 const { rows } = await pool.query('SELECT username, role, created_at FROM admin_users');
@@ -60,18 +47,6 @@ router.post('/system/users', async (req, res) => {
             const pool = getDbPool();
             if (pool) {
 
-                await pool.query(`
-                    CREATE TABLE IF NOT EXISTS admin_users (
-                        username VARCHAR(255) PRIMARY KEY,
-                        password_hash TEXT NOT NULL,
-                        salt TEXT NOT NULL,
-                        role VARCHAR(50) DEFAULT 'admin',
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    )
-                `);
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT \'admin\'');
 
 
                 await pool.query('INSERT INTO admin_users (username, password_hash, salt) VALUES ($1, $2, $3)', [username, hash, salt]);
@@ -103,197 +78,71 @@ router.delete('/system/users/:username', async (req, res) => {
         res.status(500).json({ error: 'Server error' });
     }
 });
-router.post('/customers', async (req, res): Promise<any> => {
-    try {
-        const { email, tier, firstName, lastName, phone, company, internalNotes } = req.body;
-        if (!email) return res.status(400).json({ error: 'Email required' });
-
-        const db = getFirestore();
-        const newCustomer = {
-            email,
-            subscriptionTier: tier || 'Free',
-            tokens: 0,
-            created_at: new Date().toISOString(),
-            firstName: firstName || '',
-            lastName: lastName || '',
-            phone: phone || '',
-            company: company || '',
-            internalNotes: internalNotes || ''
-        };
-
-        try {
-            await db.collection('users').doc(email).set(newCustomer, { merge: true });
-        } catch (err: any) {
-            // Fallback to memory
-            const existingIdx = memoryDb.users.findIndex((u:any) => u.email === email);
-            if (existingIdx >= 0) {
-                memoryDb.users[existingIdx] = { ...memoryDb.users[existingIdx], ...newCustomer };
-            } else {
-                memoryDb.users.push(newCustomer);
-            }
-        }
-
-        return res.json({ success: true, customer: newCustomer });
-    } catch (error: any) {
-        console.error("Admin API Error - Add Customer:", error);
-        return res.status(500).json({ error: error.message });
+/** Runs one change to customer accounts, or says plainly that it did not happen. */
+const customerRoute = (what: string, work: (pool: any, req: Request, res: Response) => Promise<any>) => async (req: Request, res: Response) => {
+    const pool = getDbPool();
+    if (!pool) return res.status(503).json({ error: 'No database is connected' });
+    try { return await work(pool, req, res); } catch (error: any) {
+        console.error(`[admin] ${what} failed:`, error.message);
+        return res.status(500).json({ error: `${what} failed. Nothing was changed.` });
     }
-});
-router.get('/customers', async (req, res): Promise<any> => {
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                // Ensure columns exist first
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS tier VARCHAR(100);');
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_id VARCHAR(100);');
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50);');
+};
+const CUSTOMER = `id, email, display_name AS "displayName", tier, tokens, role, subscription_id AS "subscriptionId", payment_method AS "paymentMethod", created_at AS "createdAt"`;
 
-                const result = await pool.query('SELECT id, email, tier, subscription_id as "subscriptionId", payment_method as "paymentMethod", created_at as "createdAt" FROM users ORDER BY created_at DESC');
-                return res.json(result.rows);
-            } catch (err: any) {
-                console.warn("Database admin customers fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-
-        // Fallback to memory DB
-        const mappedMemory = memoryDb.users.map(u => ({
-            id: u.id,
-            email: u.email,
-            tier: u.tier || null,
-            subscriptionId: u.subscriptionId || null,
-            paymentMethod: u.paymentMethod || null,
-            createdAt: u.created_at || new Date()
-        }));
-        return res.json(mappedMemory);
-    });
-router.put('/customers/:email', async (req, res): Promise<any> => {
-    const { email } = req.params;
+router.get('/customers', customerRoute('Loading customers', async (pool, _req, res) => {
+    res.json((await pool.query(`SELECT ${CUSTOMER} FROM users ORDER BY created_at DESC`)).rows);
+}));
+/** Adds a customer before they sign up. The account becomes theirs when they first sign in with this email. */
+router.post('/customers', customerRoute('Adding the customer', async (pool, req, res) => {
+    const { tier, firstName, lastName, phone, company, internalNotes } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!email) return res.status(400).json({ error: 'Email required' });
+    const { rows } = await pool.query(
+        `INSERT INTO users (email, tier, first_name, last_name, phone, company, internal_notes) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (email) DO UPDATE SET tier = $2, first_name = $3, last_name = $4, phone = $5, company = $6, internal_notes = $7 RETURNING ${CUSTOMER}`,
+        [email, tier || 'Free', firstName || '', lastName || '', phone || '', company || '', internalNotes || '']
+    );
+    return res.json({ success: true, customer: rows[0] });
+}));
+router.put('/customers/:email', customerRoute('Updating the customer', async (pool, req, res) => {
     const { tier, subscriptionId, paymentMethod } = req.body;
-
-    console.info(`🔧 [Admin Action] Overriding subscription details for ${email} to tier: ${tier}`);
-
-    const pool = getDbPool();
-    if (pool) {
-        try {
-            await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS tier VARCHAR(100);');
-            await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_id VARCHAR(100);');
-            await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50);');
-
-            await pool.query(
-                'UPDATE users SET tier = $1, subscription_id = $2, payment_method = $3 WHERE email = $4',
-                [tier || null, subscriptionId || null, paymentMethod || null, email]
-            );
-        } catch (err: any) {
-            console.warn("Database admin put fallback:", err.message);
-            if (isConnectionError(err)) {
-                markDatabaseOffline();
-            }
-        }
-    }
-
-    // Update memory DB
-    const matchUser = memoryDb.users.find(u => u.email === email);
-    if (matchUser) {
-        matchUser.tier = tier || undefined;
-        matchUser.subscriptionId = subscriptionId || undefined;
-        matchUser.paymentMethod = paymentMethod || undefined;
-    } else {
-        // Check if user should be created
-        memoryDb.users.push({
-            id: '00000000-0000-0000-0000-000000000000',
-            email,
-            tier: tier || undefined,
-            subscriptionId: subscriptionId || undefined,
-            paymentMethod: paymentMethod || undefined,
-            created_at: new Date()
-        });
-    }
-
-    return res.json({ success: true, message: `Successfully updated user "${email}" in administration records.` });
-});
-router.delete('/customers/:email', async (req, res): Promise<any> => {
-    const { email } = req.params;
-    console.info(`🟥 [Admin Action] Deleting user profile and credentials for ${email}`);
-
-    const pool = getDbPool();
-    if (pool) {
-        try {
-            await pool.query('DELETE FROM users WHERE email = $1', [email]);
-        } catch (err: any) {
-            console.warn("Database admin delete fallback:", err.message);
-            if (isConnectionError(err)) {
-                markDatabaseOffline();
-            }
-        }
-    }
-
-                    // Memory delete
-    memoryDb.users = memoryDb.users.filter(u => u.email !== email);
-    return res.json({ success: true, message: `Successfully deleted user "${email}" from Saas registration.` });
-});
-router.post('/customers/:email/tokens', async (req, res): Promise<any> => {
-    const { email } = req.params;
-    const { amount, action } = req.body; // action: 'add', 'set'
-
-    const pool = getDbPool();
-    if (!pool) return res.status(500).json({ error: 'DB not connected' });
-
+    const { rowCount } = await pool.query(
+        'UPDATE users SET tier = $1, subscription_id = $2, payment_method = $3 WHERE LOWER(email) = LOWER($4)',
+        [tier || 'Free', subscriptionId || null, paymentMethod || null, req.params.email]
+    );
+    if (!rowCount) return res.status(404).json({ error: 'User not found' });
+    return res.json({ success: true, message: `Updated ${req.params.email}.` });
+}));
+/** Removes the account, everything saved under it, and the sign-in that goes with it. */
+router.delete('/customers/:email', customerRoute('Deleting the customer', async (pool, req, res) => {
+    const client = await pool.connect();
     try {
-        const userRes = await pool.query('SELECT tokens FROM users WHERE email = $1', [email]);
-        if (userRes.rows.length === 0) return res.status(404).json({ error: 'User not found' });
-
-        let newBalance = userRes.rows[0].tokens;
-        if (action === 'set') {
-            newBalance = parseInt(amount);
-        } else {
-            newBalance += parseInt(amount);
-        }
-
-        await pool.query('UPDATE users SET tokens = $1 WHERE email = $2', [newBalance, email]);
-        return res.json({ success: true, tokens: newBalance, message: `Successfully updated token balance to ${newBalance}` });
-    } catch (e: any) {
-        console.error("Token update error:", e);
-        return res.status(500).json({ error: 'Database error' });
-    }
+        await client.query('BEGIN');
+        await client.query('DELETE FROM comics WHERE owner_email = LOWER($1)', [req.params.email]);
+        const { rowCount } = await client.query('DELETE FROM users WHERE LOWER(email) = LOWER($1)', [req.params.email]);
+        const signIn = await client.query(`SELECT to_regclass('neon_auth."user"') IS NOT NULL AS found`);
+        if (signIn.rows[0].found) await client.query('DELETE FROM neon_auth."user" WHERE LOWER(email) = LOWER($1)', [req.params.email]);
+        await client.query('COMMIT');
+        if (!rowCount) return res.status(404).json({ error: 'User not found' });
+        return res.json({ success: true, message: `Deleted ${req.params.email} and everything saved under it.` });
+    } catch (error) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw error;
+    } finally { client.release(); }
+}));
+/** `action: 'set'` replaces the balance. Anything else adds to it, and a negative amount takes away. */
+const changeTokens = customerRoute('Updating the tokens', async (pool, req, res) => {
+    const amount = Number(req.body.amount);
+    if (!Number.isInteger(amount)) return res.status(400).json({ error: 'Valid amount required' });
+    const { rows } = await pool.query(
+        'UPDATE users SET tokens = GREATEST(0, CASE WHEN $2 THEN 0 ELSE tokens END + $1) WHERE LOWER(email) = LOWER($3) RETURNING tokens',
+        [amount, req.body.action === 'set', req.params.email]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'User not found' });
+    return res.json({ success: true, tokens: rows[0].tokens, message: `The balance is now ${rows[0].tokens} tokens.` });
 });
-router.put('/customers/:email/tokens', async (req, res): Promise<any> => {
-    const email = req.params.email;
-    const { amount, reason } = req.body;
-    if (!amount || isNaN(Number(amount))) return res.status(400).json({ error: 'Valid amount required' });
-
-    const pool = getDbPool();
-    if (pool) {
-        try {
-            // Check if user exists in Postgres
-            const pgUser = await pool.query('SELECT id, token_balance FROM subscriptions WHERE user_id = (SELECT id FROM users WHERE email = $1)', [email]);
-            if (pgUser.rows.length > 0) {
-                await pool.query('UPDATE subscriptions SET token_balance = token_balance + $1 WHERE user_id = (SELECT id FROM users WHERE email = $2)', [amount, email]);
-                return res.json({ success: true, message: `Tokens updated successfully by ${amount}.` });
-            }
-        } catch (e: any) {
-            console.error("PG token update error:", e);
-        }
-    }
-
-    // Fallback to Firestore
-    try {
-        const db = getFirestore();
-        const snapshot = await db.collection('users').where('email', '==', email).get();
-        if (!snapshot.empty) {
-            const userRef = snapshot.docs[0].ref;
-            const current = snapshot.docs[0].data()?.tokens || 0;
-            await userRef.update({ tokens: current + Number(amount) });
-            return res.json({ success: true, message: `Tokens updated in Firestore by ${amount}.` });
-        }
-    } catch (e: any) {
-        console.error("Firestore token update error:", e);
-    }
-
-    return res.status(404).json({ error: 'User not found' });
-});
+router.post('/customers/:email/tokens', changeTokens);
+router.put('/customers/:email/tokens', changeTokens);
 
 // Alias used by AdminDashboard: /api/admin/auth/users -> /api/admin/system/users
 router.get('/auth/users', async (req, res) => {
@@ -301,18 +150,6 @@ router.get('/auth/users', async (req, res) => {
         if (isDatabaseConnected()) {
             const pool = getDbPool();
             if (pool) {
-                await pool.query(`
-                    CREATE TABLE IF NOT EXISTS admin_users (
-                        username VARCHAR(255) PRIMARY KEY,
-                        password_hash TEXT NOT NULL,
-                        salt TEXT NOT NULL,
-                        role VARCHAR(50) DEFAULT 'admin',
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    )
-                `);
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT \'admin\'');
                 const { rows } = await pool.query('SELECT username, role, created_at FROM admin_users');
                 return res.json(rows);
             }
@@ -333,18 +170,6 @@ router.post('/auth/users', async (req, res) => {
         if (isDatabaseConnected()) {
             const pool = getDbPool();
             if (pool) {
-                await pool.query(`
-                    CREATE TABLE IF NOT EXISTS admin_users (
-                        username VARCHAR(255) PRIMARY KEY,
-                        password_hash TEXT NOT NULL,
-                        salt TEXT NOT NULL,
-                        role VARCHAR(50) DEFAULT 'admin',
-                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                    )
-                `);
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT');
-                await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT \'admin\'');
                 await pool.query('INSERT INTO admin_users (username, password_hash, salt) VALUES ($1, $2, $3)', [username, hash, salt]);
             }
         } else {

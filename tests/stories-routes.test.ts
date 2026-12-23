@@ -1,44 +1,24 @@
 /** Saved comics, run against a real Postgres engine (PGlite) through the real server app. */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import type { Server } from 'http';
-import { PGlite } from '@electric-sql/pglite';
 
-const { pool } = vi.hoisted(() => {
-    process.env.VERCEL = '1'; // stops the server module from binding a port on import
-    process.env.DATABASE_URL = 'postgres://stand-in';
-    return { pool: { query: null as any } };
-});
-vi.mock('../db', () => ({
-    getDbPool: () => pool, isDatabaseConnected: () => true, initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
-    markDatabaseOffline: vi.fn(), isConnectionError: () => false, resetConnectionState: vi.fn(),
-}));
-vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ verifyIdToken: async (token: string) => ({ email: `${token}@example.com` }) }) }));
+vi.hoisted(() => { Object.assign(process.env, { VERCEL: '1', DATABASE_URL: 'postgres://stand-in@db.example/app' }); });
+vi.mock('pg', async () => (await import('./neon')).pgDriver);
+import { signIn, sql, startApp, stop } from './neon';
 
-let server: Server, base = '', pg: PGlite;
-const call = async (method: string, path: string, who?: string, body?: any) => {
-    const res = await fetch(`${base}/api/stories${path}`, {
-        method, headers: { 'Content-Type': 'application/json', ...(who && { Authorization: `Bearer ${who}` }) }, body: body && JSON.stringify(body),
-    });
-    return { status: res.status, headers: res.headers, body: res.headers.get('content-type')?.includes('json') ? await res.json() : Buffer.from(await res.arrayBuffer()) };
-};
+let server: Server, request: Awaited<ReturnType<typeof startApp>>['call'];
+const people: Record<string, Record<string, string>> = {};
+const call = (method: string, path: string, who?: string, body?: any) => request(method, `/api/stories${path}`, who ? people[who] : {}, body);
 const ID = '11111111-1111-4111-8111-111111111111';
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]).toString('base64');
 const panel = { id: 'p1', shot: 'wide', picture: 'pic-1', caption: 'Low tide.', action: 'They arrive', characters: [], dialogue: [] };
 const comic = { title: 'The map', premise: 'secret premise', language: 'en-US', readIn: 'en-US', panels: [panel, { ...panel, id: 'p2', picture: null }] };
 
 beforeAll(async () => {
-    pg = new PGlite();
-    pool.query = async (sql: string, params?: any[]) => {
-        if (!params) { await pg.exec(sql); return { rows: [], rowCount: 0 }; }
-        const out = await pg.query(sql, params);
-        return { rows: out.rows, rowCount: out.affectedRows || out.rows.length };
-    };
-    const { getApp } = await import('../server');
-    const app = await getApp();
-    await new Promise<void>(resolve => { server = app.listen(0, '127.0.0.1', () => resolve()); });
-    base = `http://127.0.0.1:${(server.address() as any).port}`;
+    ({ server, call: request } = await startApp());
+    for (const name of ['ana', 'ben']) people[name] = await signIn(name);
 }, 60000);
-afterAll(async () => { await new Promise<void>(r => server ? server.close(() => r()) : r()); await pg?.close(); });
+afterAll(() => stop(server));
 
 describe('saved comics', () => {
     it('needs sign-in', async () => {
@@ -89,11 +69,11 @@ describe('saved comics', () => {
     it('clears unused drawings, and deletes everything with the comic', async () => {
         const tidy = async (who: string, revision: number) => (await call('POST', `/${ID}/tidy`, who, { revision, keep: ['pic-1'] })).body.removed;
         expect(await tidy('ana', 2)).toBe(0); // too recent
-        await pg.exec("UPDATE comic_files SET created_at = NOW() - INTERVAL '2 days'");
+        await sql("UPDATE comic_files SET created_at = NOW() - INTERVAL '2 days'");
         expect(await tidy('ben', 2)).toBe(0);
         expect(await tidy('ana', 1)).toBe(0); // an old copy of the story
         expect(await tidy('ana', 2)).toBe(1);
         expect((await call('DELETE', `/${ID}`, 'ana')).status).toBe(200);
-        expect((await pg.query('SELECT * FROM comic_files')).rows).toEqual([]);
+        expect((await sql('SELECT * FROM comic_files')).rows).toEqual([]);
     });
 });

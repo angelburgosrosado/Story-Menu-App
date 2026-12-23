@@ -1,10 +1,10 @@
 /**
  * Feature Flags — Task 7.13
- * Simple feature flag system with in-memory store + Firestore sync.
+ * Simple feature flag system with in-memory copy of the feature_flags table.
  * Supports percentage rollouts, user targeting, and environment gates.
  */
 
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDbPool } from '../db';
 
 interface FeatureFlag {
     name: string;
@@ -81,44 +81,39 @@ class FeatureFlagService {
             updatedAt: new Date().toISOString(),
         };
 
-        this.flags.set(flag.name, updated);
-
-        // Persist to Firestore
-        try {
-            const db = getFirestore();
-            await db.collection('feature_flags').doc(flag.name).set(updated);
-        } catch (err: any) {
-            console.error(`[FeatureFlags] Failed to persist ${flag.name}:`, err.message);
+        const pool = getDbPool();
+        if (pool) {
+            await pool.query(
+                `INSERT INTO feature_flags (name, enabled, percentage, allowedUsers, excludedUsers, environments, description, updatedAt)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (name) DO UPDATE SET enabled = $2, percentage = $3, allowedUsers = $4,
+                    excludedUsers = $5, environments = $6, description = $7, updatedAt = $8`,
+                [updated.name, updated.enabled, updated.percentage, JSON.stringify(updated.allowedUsers), JSON.stringify(updated.excludedUsers),
+                    JSON.stringify(updated.environments), updated.description, updated.updatedAt]
+            );
         }
+        this.flags.set(flag.name, updated);
     }
 
     /**
      * Delete a flag.
      */
     async deleteFlag(name: string): Promise<void> {
+        await getDbPool()?.query('DELETE FROM feature_flags WHERE name = $1', [name]);
         this.flags.delete(name);
-        try {
-            const db = getFirestore();
-            await db.collection('feature_flags').doc(name).delete();
-        } catch (err: any) {
-            console.error(`[FeatureFlags] Failed to delete ${name}:`, err.message);
-        }
     }
 
     /**
-     * Sync flags from Firestore.
+     * Read the flags from the database.
      */
     private async syncIfNeeded(): Promise<void> {
         const now = Date.now();
         if (now - this.lastSync < this.syncInterval) return;
 
         try {
-            const db = getFirestore();
-            const snapshot = await db.collection('feature_flags').get();
-            this.flags.clear();
-            snapshot.docs.forEach(doc => {
-                this.flags.set(doc.id, doc.data() as FeatureFlag);
-            });
+            const pool = getDbPool();
+            if (!pool) return;
+            const { rows } = await pool.query('SELECT * FROM feature_flags');
+            this.flags = new Map(rows.map((row: any) => [row.name, row]));
             this.lastSync = now;
         } catch (err: any) {
             console.warn('[FeatureFlags] Sync failed:', err.message);

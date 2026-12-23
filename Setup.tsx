@@ -15,13 +15,7 @@ import {
   Sparkles, BookOpen, Layers, Globe, Volume2, Zap, Check, 
   FolderOpen, ArrowRight, ArrowLeft, Trash2, LogOut, FileText, Info, Play, Square, Edit2, Plus, UserPlus, UploadCloud, Trash, X, Camera
 } from 'lucide-react';
-import { 
-  getProjectsFromFirestore, 
-  getDraftsFromFirestore, 
-  deleteProjectFromFirestore, 
-  deleteDraftFromFirestore, 
-  saveDraftToFirestore
-} from './storageFirestore';
+import { deleteProject, listDrafts, listProjects } from './accountStorage';
 import { Persona, GeneratedCharacterModel, ChapterGoal, CharacterIdentitySchema, StartingFormat, CreatorFlow, StoryGoal, UsageMode, ReferenceImage } from './types';
 import { SetupStep1Format } from './components/setup/SetupStep1Format';
 import { SetupStep8Review } from './components/setup/SetupStep8Review';
@@ -237,8 +231,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
     const fetchLibrary = async () => {
         setIsLoadingLibrary(true);
         try {
-            const p = await getProjectsFromFirestore(props.activeCreator.id);
-            const d = await getDraftsFromFirestore(props.activeCreator.id);
+            const [p, d] = await Promise.all([listProjects(), listDrafts()]);
             setSavedProjects(p || []);
             setSavedDrafts(d || []);
         } catch (e) {
@@ -325,7 +318,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
         e.stopPropagation();
         if (!confirm("Are you sure you want to delete this project?")) return;
         try {
-            await deleteProjectFromFirestore(props.activeCreator.id, id);
+            await deleteProject(id);
             fetchLibrary();
         } catch (e) {
             alert("Delete failed.");
@@ -1109,21 +1102,6 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                                     if (!file) return;
                                                     setUploadingRefImage(true);
                                                     try {
-                                                        const urlRes = await fetch('/api/assets/upload-url', {
-                                                            method: 'POST',
-                                                            headers: { 'Content-Type': 'application/json' },
-                                                            body: JSON.stringify({ fileName: file.name, mimeType: file.type })
-                                                        });
-                                                        const { uploadUrl, assetId, publicUrl } = await urlRes.json();
-                                                        
-                                                        if (uploadUrl) {
-                                                            await fetch(uploadUrl, {
-                                                                method: 'PUT',
-                                                                headers: { 'Content-Type': file.type },
-                                                                body: file
-                                                            });
-                                                        }
-
                                                         const base64 = await fileToBase64(file);
                                                         const dbRes = await fetch('/api/reference-images', {
                                                             method: 'POST',

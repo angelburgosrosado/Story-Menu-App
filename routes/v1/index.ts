@@ -5,7 +5,7 @@
  */
 
 import { Router, Request, Response, NextFunction } from 'express';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDbPool } from '../../db';
 
 const router = Router();
 
@@ -89,94 +89,54 @@ function apiKeyRateLimit(req: Request, res: Response, next: NextFunction) {
 router.use(validateApiKey);
 router.use(apiKeyRateLimit);
 
-// ─── GET /api/v1/stories — List stories ────────────────────────────────
+// ─── Stories: a key only ever reaches its own account's stories ────────
 
-router.get('/stories', async (req: Request, res: Response) => {
-    const { page = '1', limit = '20', genre, format } = req.query;
-    const offset = (parseInt(page as string) - 1) * parseInt(limit as string);
-    const maxLimit = Math.min(parseInt(limit as string), 100);
+const STORY = `p.id, p.title, p.genre, p.language, p.art_style AS "artStyle", p.created_at AS "createdAt", p.updated_at AS "updatedAt"`;
+const MINE = 'FROM projects p JOIN users u ON u.id = p.user_id WHERE LOWER(u.email) = LOWER($1)';
 
-    try {
-        const db = getFirestore();
-        let query: any = db.collectionGroup('projects');
-
-        if (genre) query = query.where('genre', '==', genre);
-        if (format) query = query.where('format', '==', format);
-
-        const snapshot = await query.orderBy('created_at', 'desc').offset(offset).limit(maxLimit).get();
-        const stories = snapshot.docs.map((doc: any) => ({
-            id: doc.id,
-            ...doc.data(),
-            _links: { self: `/api/v1/stories/${doc.id}` },
-        }));
-
-        res.json({
-            data: stories,
-            pagination: {
-                page: parseInt(page as string),
-                limit: maxLimit,
-                total: snapshot.size,
-                hasMore: snapshot.size === maxLimit,
-            },
-        });
-    } catch (err: any) {
-        res.status(500).json({ error: err.message });
+/** Answers with JSON, or with a plain failure that gives nothing away about the database. */
+const storyRoute = (work: (pool: any, email: string, req: Request, res: Response) => Promise<any>) => async (req: Request, res: Response) => {
+    const pool = getDbPool();
+    if (!pool) return res.status(503).json({ error: 'Stories are not available right now' });
+    try { await work(pool, (req as any).apiKey.ownerEmail, req, res); } catch (err: any) {
+        console.error('[api/v1]', err.message);
+        res.status(500).json({ error: 'The story could not be read' });
     }
-});
+};
 
-// ─── GET /api/v1/stories/:id — Get story by ID ─────────────────────────
+// GET /api/v1/stories
+router.get('/stories', storyRoute(async (pool, email, req, res) => {
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 20));
+    const genre = typeof req.query.genre === 'string' ? req.query.genre : null;
+    const { rows } = await pool.query(
+        `SELECT ${STORY}, COUNT(*) OVER () AS total ${MINE} AND ($2::text IS NULL OR p.genre = $2) ORDER BY p.created_at DESC LIMIT $3 OFFSET $4`,
+        [email, genre, limit, (page - 1) * limit]
+    );
+    const total = Number(rows[0]?.total || 0);
+    res.json({
+        data: rows.map(({ total: _total, ...story }: any) => ({ ...story, _links: { self: `/api/v1/stories/${story.id}` } })),
+        pagination: { page, limit, total, hasMore: page * limit < total },
+    });
+}));
 
-router.get('/stories/:id', async (req: Request, res: Response) => {
-    const { id } = req.params;
+const pagesOf = (saved: string | null) => { try { return JSON.parse(saved || '[]'); } catch { return []; } };
 
-    try {
-        const db = getFirestore();
-        // Search across all user project subcollections
-        const usersSnap = await db.collection('users').limit(50).get();
+// GET /api/v1/stories/:id
+router.get('/stories/:id', storyRoute(async (pool, email, req, res) => {
+    const { rows } = await pool.query(`SELECT ${STORY}, p.comic_faces ${MINE} AND p.id = $2`, [email, req.params.id]);
+    if (!rows.length) return res.status(404).json({ error: 'Story not found' });
+    const { comic_faces, ...story } = rows[0];
+    res.json({ ...story, pages: pagesOf(comic_faces) });
+}));
 
-        for (const userDoc of usersSnap.docs) {
-            const storySnap = await userDoc.ref.collection('projects').doc(String(id)).get();
-            if (storySnap.exists) {
-                return res.json({ id: storySnap.id, ...storySnap.data() });
-            }
-        }
-
-        res.status(404).json({ error: 'Story not found' });
-    } catch (err: any) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// ─── POST /api/v1/stories/:id/export — Export story as JSON ────────────
-
-router.post('/stories/:id/export', async (req: Request, res: Response) => {
-    const { id } = req.params;
-
-    try {
-        const db = getFirestore();
-        const usersSnap = await db.collection('users').limit(50).get();
-
-        for (const userDoc of usersSnap.docs) {
-            const storySnap = await userDoc.ref.collection('projects').doc(String(id)).get();
-            if (storySnap.exists) {
-                const data = storySnap.data();
-                res.setHeader('Content-Disposition', `attachment; filename="story-${id}.json"`);
-                return res.json({
-                    title: data?.title || 'Untitled',
-                    genre: data?.genre,
-                    pages: data?.pages || data?.panels || [],
-                    characters: data?.characters || [],
-                    narration: data?.narration || data?.script || '',
-                    exportedAt: new Date().toISOString(),
-                });
-            }
-        }
-
-        res.status(404).json({ error: 'Story not found' });
-    } catch (err: any) {
-        res.status(500).json({ error: err.message });
-    }
-});
+// POST /api/v1/stories/:id/export
+router.post('/stories/:id/export', storyRoute(async (pool, email, req, res) => {
+    const { rows } = await pool.query(`SELECT ${STORY}, p.comic_faces, p.story_html ${MINE} AND p.id = $2`, [email, req.params.id]);
+    if (!rows.length) return res.status(404).json({ error: 'Story not found' });
+    res.setHeader('Content-Disposition', `attachment; filename="story-${rows[0].id.replace(/[^\w-]/g, '_')}.json"`);
+    res.json({ title: rows[0].title, genre: rows[0].genre, pages: pagesOf(rows[0].comic_faces), narration: rows[0].story_html || '', exportedAt: new Date().toISOString() });
+}));
 
 // ─── GET /api/v1/genres — List available genres ─────────────────────────
 
@@ -245,7 +205,6 @@ router.get('/openapi.json', (_req: Request, res: Response) => {
                         { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
                         { name: 'limit', in: 'query', schema: { type: 'integer', default: 20, maximum: 100 } },
                         { name: 'genre', in: 'query', schema: { type: 'string' } },
-                        { name: 'format', in: 'query', schema: { type: 'string' } },
                     ],
                 },
             },

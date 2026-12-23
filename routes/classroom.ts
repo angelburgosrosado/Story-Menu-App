@@ -1,211 +1,107 @@
 /**
- * Classroom/LMS Integration — Task 3.2
- * Teacher/class management for educational use.
- * Google Classroom API integration ready.
+ * Classes: a teacher makes one, students join with its code, and the teacher sets story assignments.
+ * Everyone here is signed in (see the mount in server.ts), and who they are comes from that sign-in,
+ * never from the request.
  */
 
-import { Router, Request, Response } from 'express';
-import { getFirestore } from 'firebase-admin/firestore';
+import { Router } from 'express';
+import crypto from 'crypto';
+import { getDbPool } from '../db';
+import type { DbPool } from '../db';
 
 const router = Router();
 
-// ─── POST /api/classroom/create — Create a class ───────────────────────
-
-router.post('/create', async (req: Request, res: Response) => {
-    const { teacherId, className, subject, gradeLevel, maxStudents = 30 } = req.body;
-
-    if (!teacherId || !className) {
-        return res.status(400).json({ error: 'teacherId and className required' });
+const handle = (work: (db: DbPool, req: any, res: any) => Promise<any>) => async (req: any, res: any) => {
+    const db = getDbPool();
+    if (!db) return res.status(503).json({ error: 'Classes are not set up on this server' });
+    try { await work(db, req, res); } catch (err: any) {
+        console.error('[classroom]', err.message);
+        res.status(500).json({ error: 'The class could not be reached. Try again in a minute.' });
     }
+};
 
-    try {
-        const db = getFirestore();
-        const classCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+const CLASSROOM = `c.id, c.teacher_id AS "teacherId", c.class_name AS "className", c.subject, c.grade_level AS "gradeLevel", c.max_students AS "maxStudents",
+    c.status, c.created_at AS "createdAt", (SELECT COUNT(*)::int FROM classroom_members m WHERE m.classroom_id = c.id AND m.role = 'student') AS "studentCount"`;
 
-        const classData = {
-            teacherId,
-            className,
-            subject: subject || 'General',
-            gradeLevel: gradeLevel || 'K-12',
-            classCode,
-            maxStudents,
-            studentCount: 0,
-            status: 'active',
-            createdAt: new Date().toISOString(),
-        };
+/** Letters and numbers that cannot be mistaken for each other when a student copies them down */
+const newCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[crypto.randomInt(31)]).join('');
 
-        const docRef = await db.collection('classrooms').add(classData);
+router.post('/create', handle(async (db, req, res) => {
+    const { className, subject, gradeLevel } = req.body || {};
+    if (!className) return res.status(400).json({ error: 'className required' });
+    const maxStudents = Math.min(500, Math.max(1, parseInt(req.body.maxStudents) || 30));
+    const { rows } = await db.query(
+        `WITH made AS (
+            INSERT INTO classrooms (teacher_id, class_name, subject, grade_level, class_code, max_students) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, class_code
+         ), teacher AS (INSERT INTO classroom_members (classroom_id, user_id, role) SELECT id, $1, 'teacher' FROM made)
+         SELECT id, class_code FROM made`,
+        [req.user.id, String(className), subject || 'General', gradeLevel || 'K-12', newCode(), maxStudents]
+    );
+    res.json({ success: true, classId: rows[0].id, classCode: rows[0].class_code, message: `Class created. Students join with code: ${rows[0].class_code}` });
+}));
 
-        // Add teacher as member
-        await docRef.collection('members').doc(teacherId).set({
-            role: 'teacher',
-            joinedAt: new Date().toISOString(),
-        });
-
-        return res.json({
-            success: true,
-            classId: docRef.id,
-            classCode,
-            message: `Class created. Students join with code: ${classCode}`,
-        });
-    } catch (err: any) {
-        return res.status(500).json({ error: err.message });
+router.post('/join', handle(async (db, req, res) => {
+    const code = String(req.body?.classCode || '').trim().toUpperCase();
+    if (!code) return res.status(400).json({ error: 'classCode required' });
+    const { rows } = await db.query(`SELECT ${CLASSROOM}, EXISTS (SELECT 1 FROM classroom_members m WHERE m.classroom_id = c.id AND m.user_id = $2) AS joined
+        FROM classrooms c WHERE c.class_code = $1 AND c.status = 'active'`, [code, req.user.id]);
+    const found = rows[0];
+    if (!found) return res.status(404).json({ error: 'Class not found or inactive' });
+    if (!found.joined) {
+        const { rowCount } = await db.query(
+            `INSERT INTO classroom_members (classroom_id, user_id, role) SELECT $1, $2, 'student'
+             WHERE (SELECT COUNT(*) FROM classroom_members WHERE classroom_id = $1 AND role = 'student') < $3 ON CONFLICT DO NOTHING`,
+            [found.id, req.user.id, found.maxStudents]
+        );
+        if (!rowCount) return res.status(400).json({ error: 'Class is full' });
     }
-});
+    res.json({ success: true, classId: found.id, className: found.className, teacher: found.teacherId });
+}));
 
-// ─── POST /api/classroom/join — Student joins a class ───────────────────
+/** Members see the class. Only its teacher sees the join code and who else is in it. */
+router.get('/:id', handle(async (db, req, res) => {
+    const { rows } = await db.query(`SELECT ${CLASSROOM}, c.class_code AS "classCode" FROM classrooms c
+        WHERE c.id::text = $1 AND EXISTS (SELECT 1 FROM classroom_members m WHERE m.classroom_id = c.id AND m.user_id = $2)`, [req.params.id, req.user.id]);
+    if (!rows.length) return res.status(404).json({ error: 'Class not found' });
+    const { classCode, ...details } = rows[0];
+    const assignments = (await db.query('SELECT id, title, description, due_date AS "dueDate", format, genre, status, created_at AS "createdAt" FROM classroom_assignments WHERE classroom_id = $1 ORDER BY created_at DESC', [details.id])).rows;
+    if (details.teacherId !== req.user.id) return res.json({ ...details, assignments });
+    const members = (await db.query(`SELECT m.user_id AS id, u.display_name AS name, m.role, m.joined_at AS "joinedAt" FROM classroom_members m JOIN users u ON u.id = m.user_id WHERE m.classroom_id = $1 ORDER BY m.joined_at`, [details.id])).rows;
+    res.json({ ...details, classCode, assignments, members });
+}));
 
-router.post('/join', async (req: Request, res: Response) => {
-    const { studentId, classCode } = req.body;
+/** The class, when the caller teaches it. Otherwise answers for the route and gives nothing back. */
+async function taughtClass(db: DbPool, req: any, res: any): Promise<string | null> {
+    const { rows } = await db.query('SELECT id, teacher_id FROM classrooms WHERE id::text = $1', [req.params.id]);
+    if (!rows.length) { res.status(404).json({ error: 'Class not found' }); return null; }
+    if (rows[0].teacher_id !== req.user.id) { res.status(403).json({ error: 'Only the teacher of this class can do that' }); return null; }
+    return rows[0].id;
+}
 
-    if (!studentId || !classCode) {
-        return res.status(400).json({ error: 'studentId and classCode required' });
-    }
+router.get('/:id/students', handle(async (db, req, res) => {
+    const classId = await taughtClass(db, req, res);
+    if (!classId) return;
+    const { rows } = await db.query(
+        `SELECT m.user_id AS id, u.display_name AS name, m.role, m.joined_at AS "joinedAt",
+            (SELECT COUNT(*)::int FROM projects p WHERE p.user_id = m.user_id) AS "storyCount",
+            (SELECT COALESCE(jsonb_agg(recent), '[]') FROM (SELECT p.id, p.title, p.created_at AS "createdAt" FROM projects p WHERE p.user_id = m.user_id ORDER BY p.created_at DESC LIMIT 5) recent) AS "recentStories"
+         FROM classroom_members m JOIN users u ON u.id = m.user_id WHERE m.classroom_id = $1 AND m.role = 'student' ORDER BY m.joined_at`,
+        [classId]
+    );
+    res.json({ data: rows });
+}));
 
-    try {
-        const db = getFirestore();
-        const classSnap = await db.collection('classrooms')
-            .where('classCode', '==', classCode.toUpperCase())
-            .where('status', '==', 'active')
-            .limit(1)
-            .get();
-
-        if (classSnap.empty) {
-            return res.status(404).json({ error: 'Class not found or inactive' });
-        }
-
-        const classDoc = classSnap.docs[0];
-        const classData = classDoc.data();
-
-        if (classData.studentCount >= classData.maxStudents) {
-            return res.status(400).json({ error: 'Class is full' });
-        }
-
-        // Add student as member
-        await classDoc.ref.collection('members').doc(studentId).set({
-            role: 'student',
-            joinedAt: new Date().toISOString(),
-        });
-
-        // Increment student count
-        await classDoc.ref.update({
-            studentCount: classData.studentCount + 1,
-        });
-
-        return res.json({
-            success: true,
-            classId: classDoc.id,
-            className: classData.className,
-            teacher: classData.teacherId,
-        });
-    } catch (err: any) {
-        return res.status(500).json({ error: err.message });
-    }
-});
-
-// ─── GET /api/classroom/:id — Get class details ─────────────────────────
-
-router.get('/:id', async (req: Request, res: Response) => {
-    const { id } = req.params;
-
-    try {
-        const db = getFirestore();
-        const classSnap = await db.collection('classrooms').doc(String(id)).get();
-
-        if (!classSnap.exists) {
-            return res.status(404).json({ error: 'Class not found' });
-        }
-
-        const membersSnap = await classSnap.ref.collection('members').get();
-        const members = membersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-        return res.json({ id: classSnap.id, ...classSnap.data(), members });
-    } catch (err: any) {
-        return res.status(500).json({ error: err.message });
-    }
-});
-
-// ─── GET /api/classroom/:id/students — List students with progress ──────
-
-router.get('/:id/students', async (req: Request, res: Response) => {
-    const { id } = req.params;
-
-    try {
-        const db = getFirestore();
-        const membersSnap = await db.collection('classrooms').doc(String(id))
-            .collection('members')
-            .where('role', '==', 'student')
-            .get();
-
-        const students = [];
-        for (const memberDoc of membersSnap.docs) {
-            const studentId = memberDoc.id;
-
-            // Get student's stories
-            const storiesSnap = await db.collection('users').doc(studentId)
-                .collection('projects')
-                .orderBy('created_at', 'desc')
-                .limit(5)
-                .get();
-
-            students.push({
-                id: studentId,
-                ...memberDoc.data(),
-                storyCount: storiesSnap.size,
-                recentStories: storiesSnap.docs.map(d => ({
-                    id: d.id,
-                    title: d.data().title,
-                    createdAt: d.data().created_at,
-                })),
-            });
-        }
-
-        return res.json({ data: students });
-    } catch (err: any) {
-        return res.status(500).json({ error: err.message });
-    }
-});
-
-// ─── POST /api/classroom/:id/assign — Assign a story prompt ─────────────
-
-router.post('/:id/assign', async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const { teacherId, title, description, dueDate, format, genre } = req.body;
-
-    if (!teacherId || !title) {
-        return res.status(400).json({ error: 'teacherId and title required' });
-    }
-
-    try {
-        const db = getFirestore();
-        const classSnap = await db.collection('classrooms').doc(String(id)).get();
-
-        if (!classSnap.exists) return res.status(404).json({ error: 'Class not found' });
-        if (classSnap.data()?.teacherId !== teacherId) {
-            return res.status(403).json({ error: 'Only teachers can create assignments' });
-        }
-
-        const assignment = {
-            title,
-            description: description || '',
-            dueDate: dueDate || null,
-            format: format || 'comic',
-            genre: genre || '',
-            status: 'active',
-            createdAt: new Date().toISOString(),
-            createdBy: teacherId,
-        };
-
-        const docRef = await classSnap.ref.collection('assignments').add(assignment);
-
-        return res.json({
-            success: true,
-            assignmentId: docRef.id,
-            message: 'Assignment created for all students',
-        });
-    } catch (err: any) {
-        return res.status(500).json({ error: err.message });
-    }
-});
+router.post('/:id/assign', handle(async (db, req, res) => {
+    const { title, description, dueDate, format, genre } = req.body || {};
+    if (!title) return res.status(400).json({ error: 'title required' });
+    if (dueDate && Number.isNaN(Date.parse(dueDate))) return res.status(400).json({ error: 'dueDate is not a date' });
+    const classId = await taughtClass(db, req, res);
+    if (!classId) return;
+    const { rows } = await db.query(
+        'INSERT INTO classroom_assignments (classroom_id, title, description, due_date, format, genre, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
+        [classId, String(title), description || '', dueDate || null, format || 'comic', genre || '', req.user.id]
+    );
+    res.json({ success: true, assignmentId: rows[0].id, message: 'Assignment created for all students' });
+}));
 
 export default router;

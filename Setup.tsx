@@ -1,10 +1,10 @@
 /**
  * Screen Name: New Project Onboarding Wizard
  * Purpose: Guided onboarding workflow to configure formats, AI suggestions, goals, characters, illustration styles, languages, and audio narration before studio launch.
- * Version: 1.1
+ * Version: 1.2
  * Phase: Phase 12 Refinement
- * Date: 2026-07-09
- * What changed in this revision: Fully wired likeness photo upload, added dynamic AI suggestions, expanded story tones and educational genres, and ensured all configuration parameters map cleanly to final launch outputs.
+ * Date: 2026-12-23
+ * What changed in this revision: Launch now sends the full chosen character, and a reference photo no longer overwrites the written description.
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
@@ -27,6 +27,7 @@ import { SetupStep1Format } from './components/setup/SetupStep1Format';
 import { SetupStep8Review } from './components/setup/SetupStep8Review';
 import { playPageTurnSFX, playSparkleSFX } from './audio';
 import { fileToBase64 } from './imageUtils';
+import { getPersonaLook, getPersonaPhoto, normalizePersona, savePersonaPhoto } from './storyCast';
 
 interface LaunchConfig {
   title: string;
@@ -44,6 +45,7 @@ interface LaunchConfig {
   voice: string;
   soundtrack: string;
   personaId?: string;
+  persona?: Persona;
   personaRole?: string;
   personaUsageMode?: string;
   aiSuggestionsEnabled?: boolean;
@@ -89,7 +91,7 @@ interface SetupProps {
     onVillainVisualsChange: (val: string) => void;
     villainDna: string;
     onVillainDnaChange: (val: string) => void;
-    nemesisDNA: CharacterIdentitySchema;
+    nemesisDNA: CharacterIdentitySchema | null;
     onNemesisDnaChange: (val: CharacterIdentitySchema) => void;
     soundPrompt: string;
     onSoundPromptChange: (val: string) => void;
@@ -199,11 +201,12 @@ export const Setup: React.FC<SetupProps> = (props) => {
                 setFormats(formatsRes || []);
                 setFlows(flowsRes || []);
                 setGoals(goalsRes || []);
-                setPersonas(personasRes || []);
+                const loadedPersonas = (personasRes || []).map(normalizePersona);
+                setPersonas(loadedPersonas);
                 setUsageModes(modesRes || []);
                 setWizardLanguages(langsRes || []);
-                if (personasRes && personasRes.length > 0) {
-                    setSelectedPersona(personasRes[0]);
+                if (loadedPersonas.length > 0) {
+                    setSelectedPersona(loadedPersonas[0]);
                 }
             } catch (e) {
                 console.error("Failed to load wizard setup data", e);
@@ -317,6 +320,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
             voice: voiceStyle,
             soundtrack: soundtrackTheme,
             personaId: selectedPersona?.id || undefined,
+            persona: selectedPersona || undefined,
             personaRole: personaRole || undefined,
             personaUsageMode: selectedPersona?.usageMode || undefined,
             aiSuggestionsEnabled
@@ -780,13 +784,13 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                                             type="button"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                setEditingPersona({ ...p });
+                                                                setEditingPersona({ ...p, visualSummary: getPersonaLook(p) });
                                                                 if (p.referenceImageId) {
                                                                     setUploadedRefImage({
                                                                         id: p.referenceImageId,
                                                                         fileName: 'likeness.png',
                                                                         mimeType: 'image/png',
-                                                                        previewUrl: p.visualSummary || '',
+                                                                        previewUrl: getPersonaPhoto(p),
                                                                         uploadStatus: 'Completed',
                                                                         cropStatus: 'Cropped',
                                                                         moderationStatus: 'Approved',
@@ -1200,6 +1204,9 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                         />
                                         <span>I consent to using this character likeness</span>
                                     </label>
+                                    {uploadedRefImage && editingPersona.consentStatus !== 'Granted' && (
+                                        <p className="text-[10px] text-amber-400 md:col-span-2">Tick the consent box to use this photo in your stories. Without it, only the written description is used.</p>
+                                    )}
                                     <div>
                                         <select
                                             className="bg-slate-900 border border-slate-800 p-1.5 rounded text-white text-xs w-full"
@@ -1227,7 +1234,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                         referenceImageStatus: uploadedRefImage ? 'Approved' : 'None',
                                         approvedForGeneration: uploadedRefImage ? uploadedRefImage.approvedForGeneration : true,
                                         moderationStatus: uploadedRefImage ? 'Approved' : 'Unmoderated',
-                                        visualSummary: uploadedRefImage?.previewUrl || editingPersona.visualSummary
+                                        visualSummary: editingPersona.visualSummary
                                     };
                                     try {
                                         const method = editingPersona.id ? 'PUT' : 'POST';
@@ -1244,9 +1251,14 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                             return;
                                         }
 
+                                        if (uploadedRefImage?.previewUrl && !savePersonaPhoto(uploadedRefImage.id, uploadedRefImage.previewUrl)) {
+                                            alert("Your character was saved, but this browser has no room left for the photo, so stories will use the written description only.");
+                                        }
+
                                         if (editingPersona.id) {
-                                            setPersonas(personas.map(p => p.id === editingPersona.id ? { ...p, ...res } : p));
-                                            setSelectedPersona({ ...editingPersona, ...res });
+                                            const updated = { ...editingPersona, ...body, ...res };
+                                            setPersonas(personas.map(p => p.id === editingPersona.id ? { ...p, ...updated } : p));
+                                            setSelectedPersona(updated);
                                         } else {
                                             setPersonas([...personas, res]);
                                             setSelectedPersona(res);

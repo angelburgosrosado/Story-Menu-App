@@ -216,5 +216,6 @@ describe('Onboarding Wizard Flow', () => {
     const callArg = mockOnLaunch.mock.calls[0][0];
     expect(callArg.title).toBe('Photosynthesis Adventure');
     expect(callArg.desc).toBe('Help Leafy the leaf find light energy');
+    expect(callArg.persona).toMatchObject({ id: 'persona-1', displayName: 'Professor Pumpernickel' });
   });
 });

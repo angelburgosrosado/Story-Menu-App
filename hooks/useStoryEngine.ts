@@ -1,4 +1,5 @@
 import { ComicFace, Beat, Persona, GeneratedCharacterModel, CharacterIdentitySchema, ChapterGoal } from '../types';
+import { cleanStoryText, normalizeFocus } from '../storyCast';
 
 export const generateImageBase = async (
     beat: Beat,
@@ -81,10 +82,10 @@ export const generateTextBeatBase = async (
         }
 
         const parsed = await response.json();
-        if (parsed.dialogue) parsed.dialogue = parsed.dialogue.replace(/^[\w\s\-]+:\s*/i, '').replace(/["']/g, '').trim();
-        if (parsed.caption) parsed.caption = parsed.caption.replace(/^[\w\s\-]+:\s*/i, '').trim();
+        if (parsed.dialogue) parsed.dialogue = cleanStoryText(parsed.dialogue);
+        if (parsed.caption) parsed.caption = cleanStoryText(parsed.caption);
         if (!promptOptions.isDecisionPage) parsed.choices = [];
-        if (!['hero', 'friend', 'other'].includes(parsed.focus_char)) parsed.focus_char = 'hero';
+        parsed.focus_char = normalizeFocus(parsed.focus_char);
 
         return parsed as Beat;
     } catch (e) {

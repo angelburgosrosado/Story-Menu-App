@@ -18,7 +18,7 @@ const sendable = async (load: (id: string) => Promise<Blob | null>, file: string
 };
 
 const keepDrawing = async (session: Session, dataUrl: string): Promise<string> =>
-    session.addFile(await shrink(fromDataUrl(dataUrl), 1600, 0.9));
+    session.addFile(await shrink(fromDataUrl(dataUrl), 1600, 0.9, true));
 
 /** Can the chosen service be sent real photos of children? The server decides again on every request. */
 export const minorsAllowed = (providers: api.Providers | null, job: api.Job): boolean => {

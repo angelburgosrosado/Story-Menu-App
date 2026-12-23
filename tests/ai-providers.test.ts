@@ -195,7 +195,7 @@ describe('drawing with FLUX', () => {
         expect(body.images).toEqual([`data:image/png;base64,${PNG}`, `data:image/jpeg;base64,${JPEG}`, `data:image/jpeg;base64,${JPEG}`]);
         expect(body.aspect_ratio).toBe('3:4');
         expect(body.prompt).toMatch(/Image 1: character sheet of Mia.*Image 2: Kitchen.*Image 3: the panel just before/);
-        for (const part of ['stove, window, blue door', 'left side: Mia', 'TIME OF DAY: evening', 'Mia opens the oven', 'Watercolor', 'Do not draw any lettering']) expect(body.prompt).toContain(part);
+        for (const part of ['stove, window, blue door', 'left side: Mia', 'TIME OF DAY: evening', 'Mia opens the oven', 'Watercolor', 'Do not draw any lettering', 'No frame, border']) expect(body.prompt).toContain(part);
         expect(body.prompt).not.toContain('SECRET');
         // The key goes to the company only, not to wherever the picture is stored
         expect(calls.at(-1)!.headers['x-key']).toBeUndefined();

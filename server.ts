@@ -7,6 +7,8 @@
  * What changed in this revision:
  *   - Story pages now receive each character's name, personality and look, and the chosen language and style
  *   - The likeness photo and face swap follow the character the page is about, including the villain
+ *   - Admin login no longer accepts a password written in the code; it uses ADMIN_LOGIN_PASSWORD
+ *   - Database reconnect now needs an admin, and the unused public connection check is gone
  *   - Removed the public route that returned the database connection string
  *   - Character vault list and delete now need sign-in and only reach the caller's own characters
  *   - Configured rawBody capture in express.json verify callback for authentic Stripe webhook signature verification
@@ -27,7 +29,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type, HarmCategory, HarmBlockThreshold } from '@google/genai';
-import { getDbPool, isDatabaseConnected, initializeDatabaseSchema, markDatabaseOffline, testCustomConnectionString, resetConnectionState } from './db';
+import { getDbPool, isDatabaseConnected, initializeDatabaseSchema, markDatabaseOffline, resetConnectionState } from './db';
 import { getModerationConfig, passesLocalFilter } from './i18nModeration';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
@@ -41,6 +43,7 @@ import adminModerationRouter from './routes/admin-moderation';
 import adminSystemRouter from './routes/admin-system';
 import adminAnalyticsRouter from './routes/admin-analytics';
 import adminCharactersRouter from './routes/admin-characters';
+import { isRetiredPassword, matchesConfiguredAdmin } from './adminLogin';
 import { setMemoryDb as setAdminHelpersDb } from './admin-helpers';
 import subscriptionRouter from './routes/subscription';
 import { GENRES, STYLE_KEYWORDS, ART_STYLES, StartingFormat, CreatorFlow, StoryGoal } from './types';
@@ -1218,22 +1221,6 @@ memoryDb.users.push({
     created_at: new Date()
 });
 
-// Preseed local memoryDb admins with password 'AdminUser123!'
-function preseedAdmin(username: string) {
-    const defaultPassword = "AdminUser123!";
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync(defaultPassword, salt, 1000, 64, 'sha512').toString('hex');
-    memoryDb.admin_users.push({
-        id: memoryDb.admin_users.length + 1,
-        username,
-        password_hash: hash,
-        salt,
-        role: 'super_admin'
-    });
-}
-preseedAdmin('abglco@protonmail.com');
-preseedAdmin('angelburgosrosado@gmail.com');
-
 // Seed fallback configs into memoryDb
 memoryDb.ai_fallback_configs.push(...DEFAULT_AI_FALLBACK_CONFIGS);
 
@@ -1921,6 +1908,71 @@ async function configureApp(app: express.Express): Promise<express.Express> {
         return res.status(500).json({ error: 'Internal Server Error during auth' });
     }
 };
+    // --- CUSTOM ADMIN AUTH ---
+    // Must stay above the /api/admin routers: they need a signed-in admin, which would block signing in.
+    function hashPassword(password: string, salt: string) {
+        return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    }
+
+    app.post('/api/admin/login', authLimiter, async (req, res) => {
+        const { username, password } = req.body;
+        if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) return res.status(400).json({ error: 'Missing username or password' });
+        if (isRetiredPassword(password)) return res.status(401).json({ error: 'Invalid credentials' });
+
+        try {
+            const configuredAdmin = matchesConfiguredAdmin(username, password);
+            let userResult;
+            if (configuredAdmin) {
+                // Already verified against the hosting settings, so no stored account is needed
+            } else if (isDatabaseConnected()) {
+                const pool = getDbPool();
+                if (pool) {
+                    
+                    await pool.query(`
+                        CREATE TABLE IF NOT EXISTS admin_users (
+                            username VARCHAR(255) PRIMARY KEY,
+                            password_hash TEXT NOT NULL,
+                            salt TEXT NOT NULL,
+                            role VARCHAR(50) DEFAULT 'admin',
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                        )
+                    `);
+                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT');
+                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT');
+                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT \'admin\'');
+
+
+                    const { rows } = await pool.query('SELECT * FROM admin_users WHERE username = $1', [username]);
+                    userResult = rows[0];
+                }
+            } else {
+                userResult = memoryDb.admin_users?.find((u:any) => u.username === username);
+            }
+
+            if (!configuredAdmin && (!userResult || hashPassword(password, userResult.salt) !== userResult.password_hash)) {
+                return res.status(401).json({ error: 'Invalid credentials' });
+            }
+
+            const token = crypto.randomBytes(32).toString('hex');
+            const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+            if (isDatabaseConnected()) {
+                const pool = getDbPool();
+                if (pool) {
+                    await pool.query('INSERT INTO admin_sessions (token, username, expires_at) VALUES ($1, $2, $3)', [token, username, expiresAt]);
+                }
+            } else {
+                memoryDb.admin_sessions = memoryDb.admin_sessions || [];
+                memoryDb.admin_sessions.push({ token, username, expires_at: expiresAt.toISOString() });
+            }
+
+            res.json({ token, username });
+        } catch (e) {
+            console.error(e);
+            res.status(500).json({ error: 'Server error' });
+        }
+    });
+
     // ─── Route modules (extracted from monolith) ─────────────────────────
     // Admin routers are protected by requireAdmin. All admin route groups have
     // been migrated to extracted routers and removed from this file.
@@ -2209,7 +2261,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
     /**
      * MANUAL RESET AND FORCE RECONNECT ENDPOINT FOR CLOUD RUN HANDSHAKES
      */
-    app.post('/api/db-reconnect', async (req, res): Promise<any> => {
+    app.post('/api/db-reconnect', requireAdmin, async (req, res): Promise<any> => {
         try {
             console.log("⚡ Received client request to resolve database status and force reconnect...");
             resetConnectionState();
@@ -2228,31 +2280,6 @@ Sitemap: https://storymenu.app/sitemap.xml`
             return res.status(500).json({
                 success: false,
                 error: err.message || 'Error occurred during forced database re-connection.'
-            });
-        }
-    });
-
-    /**
-     * ON-DEMAND DATABASE CONNECTION VERIFIER & DIAGNOSTIC UTILITY
-     */
-    app.post('/api/verify-database-connection', async (req, res): Promise<any> => {
-        const { connectionString } = req.body;
-        const targetUrl = connectionString || process.env.DATABASE_URL;
-
-        if (!targetUrl) {
-            return res.json({
-                success: false,
-                error: 'No database URL connection string provided, and default environment process.env.DATABASE_URL is empty.'
-            });
-        }
-
-        try {
-            const result = await testCustomConnectionString(targetUrl);
-            return res.json(result);
-        } catch (err: any) {
-            return res.json({
-                success: false,
-                error: err.message || 'Verification attempt resulted in an unexpected error context.'
             });
         }
     });
@@ -4043,73 +4070,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
      * subsequent PRs. Do NOT add new admin routes here — extend the appropriate
      * router under routes/.
      */
-
-
-    // --- CUSTOM ADMIN AUTH ---
-    function hashPassword(password: string, salt: string) {
-        return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-    }
-
-    app.post('/api/admin/login', async (req, res) => {
-        const { username, password } = req.body;
-        if (!username || !password) return res.status(400).json({ error: 'Missing username or password' });
-
-        try {
-            let userResult;
-            if (isDatabaseConnected()) {
-                const pool = getDbPool();
-                if (pool) {
-                    
-                    await pool.query(`
-                        CREATE TABLE IF NOT EXISTS admin_users (
-                            username VARCHAR(255) PRIMARY KEY,
-                            password_hash TEXT NOT NULL,
-                            salt TEXT NOT NULL,
-                            role VARCHAR(50) DEFAULT 'admin',
-                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                        )
-                    `);
-                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT');
-                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT');
-                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT \'admin\'');
-
-
-                    const { rows } = await pool.query('SELECT * FROM admin_users WHERE username = $1', [username]);
-                    userResult = rows[0];
-                }
-            } else {
-                userResult = memoryDb.admin_users?.find((u:any) => u.username === username);
-            }
-
-            if (!userResult) return res.status(401).json({ error: 'Invalid credentials' });
-
-            const hashedAttempt = hashPassword(password, userResult.salt);
-            if (hashedAttempt !== userResult.password_hash) {
-                return res.status(401).json({ error: 'Invalid credentials' });
-            }
-
-            const token = crypto.randomBytes(32).toString('hex');
-            const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-            if (isDatabaseConnected()) {
-                const pool = getDbPool();
-                if (pool) {
-                    await pool.query('INSERT INTO admin_sessions (token, username, expires_at) VALUES ($1, $2, $3)', [token, username, expiresAt]);
-                }
-            } else {
-                memoryDb.admin_sessions = memoryDb.admin_sessions || [];
-                memoryDb.admin_sessions.push({ token, username, expires_at: expiresAt.toISOString() });
-            }
-
-            res.json({ token, username });
-        } catch (e) {
-            console.error(e);
-            res.status(500).json({ error: 'Server error' });
-        }
-    });
-
-
-
 
 
     // View SaaS Customers and checkout tracking

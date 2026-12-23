@@ -102495,9 +102495,6 @@ function markDatabaseOffline() {
 }
 function resetConnectionState() {
 }
-async function testCustomConnectionString(url, overridePassword) {
-  return { success: true, message: "Firebase connection successful" };
-}
 async function initializeDatabaseSchema() {
 }
 function getDbPool(force = false) {
@@ -102519,7 +102516,7 @@ function isConnectionError(err) {
   const msg = String(err.message || err).toLowerCase();
   return msg.includes("econnrefused") || msg.includes("connection") || msg.includes("timeout") || msg.includes("offline");
 }
-var import_pg, admin2, import_crypto, Pool, appSettingsRepo, userRepo, characterRepo, projectRepo, usageLogRepo, categoryRepo, genericRepo, db, FirebaseMockPool, mockPoolInstance, pgPoolInstance;
+var import_pg, admin2, Pool, appSettingsRepo, userRepo, characterRepo, projectRepo, usageLogRepo, categoryRepo, genericRepo, db, FirebaseMockPool, mockPoolInstance, pgPoolInstance;
 var init_db = __esm({
   "db.ts"() {
     import_pg = __toESM(require("pg"), 1);
@@ -102527,7 +102524,6 @@ var init_db = __esm({
     init_app();
     init_firestore();
     init_firebase_applet_config();
-    import_crypto = __toESM(require("crypto"), 1);
     init_repositories();
     ({ Pool } = import_pg.default);
     appSettingsRepo = new FirestoreAppSettingsRepository();
@@ -102560,19 +102556,6 @@ var init_db = __esm({
       constructor() {
         this.localAdmins = [];
         this.localSessions = [];
-        const defaultPassword = "AdminUser123!";
-        const seedAdmin = (username) => {
-          const salt = import_crypto.default.randomBytes(16).toString("hex");
-          const hash = import_crypto.default.pbkdf2Sync(defaultPassword, salt, 1e3, 64, "sha512").toString("hex");
-          this.localAdmins.push({
-            username,
-            password_hash: hash,
-            salt,
-            role: "super_admin"
-          });
-        };
-        seedAdmin("abglco@protonmail.com");
-        seedAdmin("angelburgosrosado@gmail.com");
       }
       async query(sqlString, params = []) {
         const sql = sqlString.trim().replace(/\s+/g, " ");
@@ -103255,12 +103238,12 @@ function isValidUuid(val) {
   return UUID_REGEX.test(val);
 }
 function hashPassword(password, salt) {
-  return import_crypto2.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+  return import_crypto.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
 }
-var import_crypto2, import_genai2, memoryDb3, aiClient, UUID_REGEX;
+var import_crypto, import_genai2, memoryDb3, aiClient, UUID_REGEX;
 var init_admin_helpers = __esm({
   "admin-helpers.ts"() {
-    import_crypto2 = __toESM(require("crypto"), 1);
+    import_crypto = __toESM(require("crypto"), 1);
     import_genai2 = require("@google/genai");
     init_firestore();
     memoryDb3 = {};
@@ -103278,13 +103261,13 @@ __export(admin_users_exports, {
 function setMemoryDb4(db2) {
   memoryDb4 = db2;
 }
-var import_express5, import_crypto3, router5, memoryDb4, admin_users_default;
+var import_express5, import_crypto2, router5, memoryDb4, admin_users_default;
 var init_admin_users = __esm({
   "routes/admin-users.ts"() {
     import_express5 = require("express");
     init_db();
     init_firestore();
-    import_crypto3 = __toESM(require("crypto"), 1);
+    import_crypto2 = __toESM(require("crypto"), 1);
     init_admin_helpers();
     router5 = (0, import_express5.Router)();
     memoryDb4 = {};
@@ -103320,7 +103303,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto3.default.randomBytes(16).toString("hex");
+        const salt = import_crypto2.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -103562,7 +103545,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto3.default.randomBytes(16).toString("hex");
+        const salt = import_crypto2.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -104222,13 +104205,13 @@ __export(admin_content_exports, {
 function setMemoryDb5(db2) {
   memoryDb5 = db2;
 }
-var import_express6, import_crypto4, router6, memoryDb5, admin_content_default;
+var import_express6, import_crypto3, router6, memoryDb5, admin_content_default;
 var init_admin_content = __esm({
   "routes/admin-content.ts"() {
     import_express6 = require("express");
     init_db();
     init_firestore();
-    import_crypto4 = __toESM(require("crypto"), 1);
+    import_crypto3 = __toESM(require("crypto"), 1);
     init_admin_constants();
     router6 = (0, import_express6.Router)();
     memoryDb5 = {};
@@ -104349,7 +104332,7 @@ var init_admin_content = __esm({
     });
     router6.post("/flows", async (req, res) => {
       const { id, slug, title, short_description, best_for, output_hint, related_formats, visibility_state, show_in_onboarding, featured, sort_order } = req.body;
-      const itemId = id || import_crypto4.default.randomUUID();
+      const itemId = id || import_crypto3.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -104449,7 +104432,7 @@ var init_admin_content = __esm({
     });
     router6.post("/goals", async (req, res) => {
       const { id, slug, title, short_description, category, tags, related_formats, related_creator_flows, importance, visibility_state, show_in_wizard, show_in_homeschool, show_in_teacher_flows, featured, sort_order } = req.body;
-      const itemId = id || import_crypto4.default.randomUUID();
+      const itemId = id || import_crypto3.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -104563,7 +104546,7 @@ var init_admin_content = __esm({
     });
     router6.post("/usage-modes", async (req, res) => {
       const { label, slug, shortDescription, generationBehaviorHint, safetyNotes, visibleInWizard, sortOrder, status } = req.body;
-      const id = import_crypto4.default.randomUUID();
+      const id = import_crypto3.default.randomUUID();
       const data = {
         id,
         slug: slug || label.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -104643,7 +104626,7 @@ var init_admin_content = __esm({
     });
     router6.post("/glossary", async (req, res) => {
       const body = req.body;
-      const id = import_crypto4.default.randomUUID();
+      const id = import_crypto3.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.sourceTerm.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -104758,12 +104741,12 @@ __export(admin_creative_exports, {
 function setMemoryDb6(db2) {
   memoryDb6 = db2;
 }
-var import_express7, import_crypto5, router7, memoryDb6, admin_creative_default;
+var import_express7, import_crypto4, router7, memoryDb6, admin_creative_default;
 var init_admin_creative = __esm({
   "routes/admin-creative.ts"() {
     import_express7 = require("express");
     init_db();
-    import_crypto5 = __toESM(require("crypto"), 1);
+    import_crypto4 = __toESM(require("crypto"), 1);
     init_admin_helpers();
     init_admin_constants();
     router7 = (0, import_express7.Router)();
@@ -104784,7 +104767,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/voices", async (req, res) => {
       const body = req.body;
-      const id = import_crypto5.default.randomUUID();
+      const id = import_crypto4.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.displayName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -104885,7 +104868,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/soundtracks", async (req, res) => {
       const body = req.body;
-      const id = import_crypto5.default.randomUUID();
+      const id = import_crypto4.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -104970,7 +104953,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/languages", async (req, res) => {
       const body = req.body;
-      const id = import_crypto5.default.randomUUID();
+      const id = import_crypto4.default.randomUUID();
       const data = {
         id,
         code: body.code,
@@ -105062,7 +105045,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/styles", async (req, res) => {
       const body = req.body;
-      const id = import_crypto5.default.randomUUID();
+      const id = import_crypto4.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -105155,7 +105138,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/prompt-templates", async (req, res) => {
       const body = req.body;
-      const id = import_crypto5.default.randomUUID();
+      const id = import_crypto4.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -105249,7 +105232,7 @@ var init_admin_creative = __esm({
       const { name, category_type, emoji, prompt_instruction, is_featured } = req.body;
       if (!isDatabaseConnected()) {
         const newItem = {
-          id: import_crypto5.default.randomUUID(),
+          id: import_crypto4.default.randomUUID(),
           name,
           category_type,
           emoji: emoji || "\u{1F4D6}",
@@ -201701,6 +201684,21 @@ init_admin_moderation();
 init_admin_system();
 init_admin_analytics();
 init_admin_characters();
+
+// adminLogin.ts
+var import_crypto5 = __toESM(require("crypto"), 1);
+var MIN_PASSWORD_LENGTH = 12;
+var RETIRED_PASSWORD_SHA256 = "d1963dc7f323921112832712c66df9de811c3939b288796feef9aaee7d78b37d";
+var sha256 = (text) => import_crypto5.default.createHash("sha256").update(text).digest();
+var isRetiredPassword = (password) => sha256(password).toString("hex") === RETIRED_PASSWORD_SHA256;
+var matchesConfiguredAdmin = (username, password, env = process.env) => {
+  const configured = env.ADMIN_LOGIN_PASSWORD || "";
+  if (configured.length < MIN_PASSWORD_LENGTH || isRetiredPassword(configured)) return false;
+  const admins = (env.ADMIN_EMAIL || "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean);
+  return admins.includes(username.trim().toLowerCase()) && import_crypto5.default.timingSafeEqual(sha256(password), sha256(configured));
+};
+
+// server.ts
 init_types2();
 
 // storyCast.ts
@@ -203577,20 +203575,6 @@ memoryDb11.users.push({
   email: "local-creator@infinite.multiverse",
   created_at: /* @__PURE__ */ new Date()
 });
-function preseedAdmin(username) {
-  const defaultPassword = "AdminUser123!";
-  const salt = import_crypto11.default.randomBytes(16).toString("hex");
-  const hash = import_crypto11.default.pbkdf2Sync(defaultPassword, salt, 1e3, 64, "sha512").toString("hex");
-  memoryDb11.admin_users.push({
-    id: memoryDb11.admin_users.length + 1,
-    username,
-    password_hash: hash,
-    salt,
-    role: "super_admin"
-  });
-}
-preseedAdmin("abglco@protonmail.com");
-preseedAdmin("angelburgosrosado@gmail.com");
 memoryDb11.ai_fallback_configs.push(...DEFAULT_AI_FALLBACK_CONFIGS);
 jobQueue.on("generate-image", async (data) => {
   const { kind, jobId, requestId, assetId, payload } = data;
@@ -204324,6 +204308,58 @@ async function configureApp(app2) {
       return res.status(500).json({ error: "Internal Server Error during auth" });
     }
   };
+  function hashPassword4(password, salt) {
+    return import_crypto11.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+  }
+  app2.post("/api/admin/login", authLimiter, async (req, res) => {
+    const { username, password } = req.body;
+    if (typeof username !== "string" || typeof password !== "string" || !username || !password) return res.status(400).json({ error: "Missing username or password" });
+    if (isRetiredPassword(password)) return res.status(401).json({ error: "Invalid credentials" });
+    try {
+      const configuredAdmin = matchesConfiguredAdmin(username, password);
+      let userResult;
+      if (configuredAdmin) {
+      } else if (isDatabaseConnected()) {
+        const pool = getDbPool();
+        if (pool) {
+          await pool.query(`
+                        CREATE TABLE IF NOT EXISTS admin_users (
+                            username VARCHAR(255) PRIMARY KEY,
+                            password_hash TEXT NOT NULL,
+                            salt TEXT NOT NULL,
+                            role VARCHAR(50) DEFAULT 'admin',
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                        )
+                    `);
+          await pool.query("ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT");
+          await pool.query("ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT");
+          await pool.query("ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'admin'");
+          const { rows } = await pool.query("SELECT * FROM admin_users WHERE username = $1", [username]);
+          userResult = rows[0];
+        }
+      } else {
+        userResult = memoryDb11.admin_users?.find((u) => u.username === username);
+      }
+      if (!configuredAdmin && (!userResult || hashPassword4(password, userResult.salt) !== userResult.password_hash)) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      const token = import_crypto11.default.randomBytes(32).toString("hex");
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3);
+      if (isDatabaseConnected()) {
+        const pool = getDbPool();
+        if (pool) {
+          await pool.query("INSERT INTO admin_sessions (token, username, expires_at) VALUES ($1, $2, $3)", [token, username, expiresAt]);
+        }
+      } else {
+        memoryDb11.admin_sessions = memoryDb11.admin_sessions || [];
+        memoryDb11.admin_sessions.push({ token, username, expires_at: expiresAt.toISOString() });
+      }
+      res.json({ token, username });
+    } catch (e2) {
+      console.error(e2);
+      res.status(500).json({ error: "Server error" });
+    }
+  });
   app2.use("/api/v1", v1_default);
   app2.use("/api/classroom", classroom_default);
   app2.use("/api/admin", requireAdmin, admin_default);
@@ -204567,7 +204603,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
       dbUrlMasked: process.env.DATABASE_URL ? maskConnectionUri(process.env.DATABASE_URL) : ""
     });
   });
-  app2.post("/api/db-reconnect", async (req, res) => {
+  app2.post("/api/db-reconnect", requireAdmin, async (req, res) => {
     try {
       console.log("\u26A1 Received client request to resolve database status and force reconnect...");
       resetConnectionState();
@@ -204583,25 +204619,6 @@ Sitemap: https://storymenu.app/sitemap.xml`
       return res.status(500).json({
         success: false,
         error: err.message || "Error occurred during forced database re-connection."
-      });
-    }
-  });
-  app2.post("/api/verify-database-connection", async (req, res) => {
-    const { connectionString } = req.body;
-    const targetUrl = connectionString || process.env.DATABASE_URL;
-    if (!targetUrl) {
-      return res.json({
-        success: false,
-        error: "No database URL connection string provided, and default environment process.env.DATABASE_URL is empty."
-      });
-    }
-    try {
-      const result = await testCustomConnectionString(targetUrl);
-      return res.json(result);
-    } catch (err) {
-      return res.json({
-        success: false,
-        error: err.message || "Verification attempt resulted in an unexpected error context."
       });
     }
   });
@@ -206150,57 +206167,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       matchUser.tier = "free";
     }
   }
-  function hashPassword4(password, salt) {
-    return import_crypto11.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
-  }
-  app2.post("/api/admin/login", async (req, res) => {
-    const { username, password } = req.body;
-    if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
-    try {
-      let userResult;
-      if (isDatabaseConnected()) {
-        const pool = getDbPool();
-        if (pool) {
-          await pool.query(`
-                        CREATE TABLE IF NOT EXISTS admin_users (
-                            username VARCHAR(255) PRIMARY KEY,
-                            password_hash TEXT NOT NULL,
-                            salt TEXT NOT NULL,
-                            role VARCHAR(50) DEFAULT 'admin',
-                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                        )
-                    `);
-          await pool.query("ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT");
-          await pool.query("ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT");
-          await pool.query("ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT 'admin'");
-          const { rows } = await pool.query("SELECT * FROM admin_users WHERE username = $1", [username]);
-          userResult = rows[0];
-        }
-      } else {
-        userResult = memoryDb11.admin_users?.find((u) => u.username === username);
-      }
-      if (!userResult) return res.status(401).json({ error: "Invalid credentials" });
-      const hashedAttempt = hashPassword4(password, userResult.salt);
-      if (hashedAttempt !== userResult.password_hash) {
-        return res.status(401).json({ error: "Invalid credentials" });
-      }
-      const token = import_crypto11.default.randomBytes(32).toString("hex");
-      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3);
-      if (isDatabaseConnected()) {
-        const pool = getDbPool();
-        if (pool) {
-          await pool.query("INSERT INTO admin_sessions (token, username, expires_at) VALUES ($1, $2, $3)", [token, username, expiresAt]);
-        }
-      } else {
-        memoryDb11.admin_sessions = memoryDb11.admin_sessions || [];
-        memoryDb11.admin_sessions.push({ token, username, expires_at: expiresAt.toISOString() });
-      }
-      res.json({ token, username });
-    } catch (e2) {
-      console.error(e2);
-      res.status(500).json({ error: "Server error" });
-    }
-  });
   app2.get("/api/public/debug-env", (req, res) => {
     return res.json({
       timestamp: (/* @__PURE__ */ new Date()).toISOString(),
@@ -207589,6 +207555,16 @@ var server_default = app;
  * SPDX-License-Identifier: Apache-2.0
  */
 /**
+ * Module Name: Admin Login
+ * Purpose: Checks the admin password kept in the hosting settings, and refuses the retired built-in password
+ * Version: 1.0
+ * Date: 2026-12-23
+ * Phase: Phase 6 - Production Launch Stability
+ * What changed in this revision: Created to replace the admin password that was written in the public code.
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/**
  * Module Name: Story Cast
  * Purpose: Turns the character chosen in setup into the cast, language and style details that every page uses
  * Version: 1.0
@@ -207607,6 +207583,8 @@ var server_default = app;
  * What changed in this revision:
  *   - Story pages now receive each character's name, personality and look, and the chosen language and style
  *   - The likeness photo and face swap follow the character the page is about, including the villain
+ *   - Admin login no longer accepts a password written in the code; it uses ADMIN_LOGIN_PASSWORD
+ *   - Database reconnect now needs an admin, and the unused public connection check is gone
  *   - Removed the public route that returned the database connection string
  *   - Character vault list and delete now need sign-in and only reach the caller's own characters
  *   - Configured rawBody capture in express.json verify callback for authentic Stripe webhook signature verification

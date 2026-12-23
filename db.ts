@@ -66,10 +66,6 @@ export function resetConnectionState(): void {
     // No-op
 }
 
-export async function testCustomConnectionString(url: string, overridePassword?: string): Promise<{success: boolean, message?: string, error?: string}> {
-    return { success: true, message: "Firebase connection successful" };
-}
-
 export async function initializeDatabaseSchema(): Promise<void> {
     // Firestore is schema-less. No table creation needed.
 }
@@ -82,24 +78,6 @@ export function getIsolatedSchemaName(): string {
 class FirebaseMockPool {
     private localAdmins: any[] = [];
     private localSessions: any[] = [];
-
-    constructor() {
-        // Preseed both admin accounts with password 'AdminUser123!'
-        const defaultPassword = "AdminUser123!";
-        
-        const seedAdmin = (username: string) => {
-            const salt = crypto.randomBytes(16).toString('hex');
-            const hash = crypto.pbkdf2Sync(defaultPassword, salt, 1000, 64, 'sha512').toString('hex');
-            this.localAdmins.push({
-                username,
-                password_hash: hash,
-                salt,
-                role: 'super_admin'
-            });
-        };
-        seedAdmin('abglco@protonmail.com');
-        seedAdmin('angelburgosrosado@gmail.com');
-    }
 
     async query(sqlString: string, params: any[] = []): Promise<{ rows: any[], rowCount: number }> {
         const sql = sqlString.trim().replace(/\s+/g, ' ');

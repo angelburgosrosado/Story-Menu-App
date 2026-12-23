@@ -18,7 +18,6 @@ vi.mock('../db', () => ({
     initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
     markDatabaseOffline: vi.fn(),
     isConnectionError: () => false,
-    testCustomConnectionString: vi.fn(),
     resetConnectionState: vi.fn(),
 }));
 

@@ -1,0 +1,77 @@
+/** What someone sees when they open a reading link. No sign-in, and nothing but the comic. */
+import '@fontsource-variable/anybody/standard.css';
+import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+import '@fontsource/comic-neue/700.css';
+import './studio.css';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Helmet } from 'react-helmet-async';
+import { ApiError, shared } from './api';
+import { ComicPage, Lettering, StoredPicture } from './ComicPage';
+import type { PublicPanel, PublicStory } from './types';
+
+export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
+    const [story, setStory] = useState<PublicStory | null>(null);
+    const [error, setError] = useState<ApiError>();
+    const [reading, setReading] = useState<string | null>(null);
+    const [soundFailed, setSoundFailed] = useState(false);
+    const player = useRef<HTMLAudioElement | null>(null);
+    const turn = useRef(0);
+    const load = useCallback((id: string) => shared.file(token, id), [token]);
+
+    const open = useCallback(() => { setError(undefined); shared.get(token).then(setStory, setError); }, [token]);
+    useEffect(open, [open]);
+    const stop = useCallback(() => { turn.current++; player.current?.pause(); setReading(null); }, []);
+    useEffect(() => stop, [stop]);
+
+    const readAloud = async () => {
+        const mine = ++turn.current;
+        setSoundFailed(false);
+        // One player, started by the click, so phones allow the panels after the first one too
+        const audio = player.current ??= new Audio();
+        try {
+            for (const panel of story!.panels) {
+                if (!panel.narration) continue;
+                const blob = await load(panel.narration);
+                if (mine !== turn.current) return;
+                setReading(panel.id);
+                const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                document.getElementById(`panel-${panel.id}`)?.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+                const url = URL.createObjectURL(blob);
+                try {
+                    await new Promise<void>((resolve, reject) => {
+                        audio.onended = () => resolve();
+                        audio.onpause = () => { if (mine !== turn.current) resolve(); };
+                        audio.onerror = () => reject(new Error('sound'));
+                        audio.src = url;
+                        audio.play().catch(reject);
+                    });
+                } finally { URL.revokeObjectURL(url); }
+                if (mine !== turn.current) return;
+            }
+        } catch { if (mine === turn.current) setSoundFailed(true); }
+        if (mine === turn.current) setReading(null);
+    };
+
+    return (
+        <div className="studio reader" lang={story?.language}>
+            <Helmet><title>{story?.title ? `${story.title} | Story.Menu` : 'Story.Menu'}</title><meta name="robots" content="noindex" /></Helmet>
+            <main>
+                {error ? (
+                    <div className="intro" lang="en"><h1 className="display small">{error.status === 404 ? 'This comic isn’t here' : 'This comic didn’t load'}</h1>
+                        <p>{error.status === 404 ? 'The link may have been turned off. Ask the person who sent it for a new one.' : error.message}</p>
+                        {error.status !== 404 && <div><button type="button" className="btn main" onClick={open}>Try again</button></div>}</div>
+                ) : !story ? <p role="status">Opening the comic</p> : <>
+                    <div className="reader-top">
+                        <h1 className="display" dir="auto">{story.title || 'A comic'}</h1>
+                        {story.panels.some(p => p.narration) && <button type="button" className="btn main" lang="en" onClick={() => reading ? stop() : void readAloud()}>{reading ? 'Stop reading' : 'Read aloud'}</button>}
+                    </div>
+                    {soundFailed && <p className="notice" role="alert" lang="en">The narrator couldn’t be played.</p>}
+                    {story.panels.length ? <ComicPage panels={story.panels} render={(p: PublicPanel) => (
+                        <div id={`panel-${p.id}`} className={`comic-panel ${reading === p.id ? 'is-read' : ''}`}><StoredPicture load={load} id={p.picture} alt={p.description} /><Lettering words={p} /></div>
+                    )} /> : <p lang="en">Nothing has been drawn yet. Come back soon.</p>}
+                </>}
+                <p className="made" lang="en">Made with <a href="/">Story.Menu</a></p>
+            </main>
+        </div>
+    );
+};

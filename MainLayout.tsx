@@ -6,7 +6,7 @@ Phase: Phase 1
 Date: 2026-07-07
 What changed in this revision: Hidden duplicate website navigation header when currentView is 'studio'. Added file metadata comment header.
 */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { Home } from './Home';
 import { SignupPage } from './SignupPage';
 import { LoginPage } from './LoginPage';
@@ -16,6 +16,8 @@ import { PrivacyPolicy, TermsOfService, CookiePolicy, DMCA } from './LegalPages'
 import { WritersJournalDashboard } from './WritersJournalDashboard';
 import { KidStoryDashboard } from './KidStoryDashboard';
 import { ProgressDashboard } from './ProgressDashboard';
+
+const Studio = React.lazy(() => import('./studio/Studio').then(m => ({ default: m.Studio })));
 
 /** Read the active app skin from localStorage (mirrors Setup.tsx / Account.tsx logic). */
 const getActiveSkin = (): 'comic' | 'kid-story' => {
@@ -34,10 +36,10 @@ const getActiveSkin = (): 'comic' | 'kid-story' => {
 };
 
 // This acts as the main router shell for the new UI.
-// It wraps your existing App (Creator Studio) inside the 'studio' route.
+// The new Studio is the 'studio' view. The earlier one (StudioComponent) stays in 'classic' for older comics, plans and billing.
 export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNode }) => {
     const { t, i18n } = useTranslation();
-    const [currentView, setCurrentView] = useState<'home' | 'studio' | 'reader' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'progress'>('home');
+    const [currentView, setCurrentView] = useState<'home' | 'studio' | 'classic' | 'reader' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'progress'>('home');
     const [selectedStoryId, setSelectedStoryId] = useState<number | null>(null);
     const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(getActiveSkin);
     const [tokenBalance, setTokenBalance] = useState<number | null>(null);
@@ -56,7 +58,7 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
     const isEditorial = skin === 'writers-journal' && currentView !== 'home';
 
     useEffect(() => {
-        if (currentView === 'studio') {
+        if (currentView === 'classic') {
             document.body.classList.add('comic-theme');
         } else {
             document.body.classList.remove('comic-theme');
@@ -130,7 +132,7 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
                 <html lang={i18n.language || 'en'} />
             </Helmet>
             {/* Global Navigation */}
-            {currentView !== 'home' && currentView !== 'studio' && skin === 'comic' && (
+            {currentView !== 'home' && currentView !== 'studio' && currentView !== 'classic' && skin === 'comic' && (
                 <nav className={navClass}>
                     <div
                         className="flex items-center gap-3 cursor-pointer group"
@@ -235,7 +237,13 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
                 {currentView === 'login' && <LoginPage onBack={() => handleNavigate('home')} onSuccess={() => handleNavigate('studio')} onSwitchToSignup={() => handleNavigate('signup')} />}
                 {currentView === 'studio' && skin === 'writers-journal' && <WritersJournalDashboard onNavigate={handleNavigate} />}
                 {currentView === 'studio' && skin === 'kid-story' && <KidStoryDashboard onNavigate={handleNavigate} />}
-                {currentView === 'studio' && skin === 'comic' && StudioComponent}
+                {currentView === 'studio' && skin === 'comic' && <Suspense fallback={null}><Studio onNavigate={handleNavigate} /></Suspense>}
+                {currentView === 'classic' && (
+                    <Suspense fallback={null}>
+                        {StudioComponent}
+                        <button onClick={() => handleNavigate('studio')} className="fixed bottom-4 left-4 z-[200] px-4 py-3 rounded-lg border-2 font-bold" style={{ background: '#FFD21F', color: '#161A2B', borderColor: '#161A2B' }}>Back to the new Studio</button>
+                    </Suspense>
+                )}
                 {currentView === 'privacy' && <PrivacyPolicy />}
                 {currentView === 'terms' && <TermsOfService />}
                 {currentView === 'cookies' && <CookiePolicy />}
@@ -257,7 +265,7 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
             </main>
 
             {/* Global Footer */}
-            {currentView !== 'studio' && (
+            {currentView !== 'studio' && currentView !== 'classic' && (
             <footer className={`w-full py-12 px-6 mt-16 border-t ${isEditorial ? 'border-stone-200 bg-[#f0eee9]' : 'border-gray-800 bg-gray-950/50'}`}>
                 <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
                     <div className="col-span-1 md:col-span-2">

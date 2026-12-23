@@ -1,0 +1,319 @@
+/** The rules of a story, with no screen, storage or network in them. */
+import type { CastMember, Panel, Photo, Place, PublicStory, SetAside, Shot, Side, Story, Time } from './types';
+
+export const SHOTS: Record<Shot, string> = {
+    wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
+    'over-the-shoulder': 'Over the shoulder', 'high-angle': 'From above', 'low-angle': 'From below',
+};
+export const SIDES: Side[] = ['left', 'center', 'right'];
+export const SIDE_NAMES: Record<Side, string> = { left: 'Left', center: 'Middle', right: 'Right' };
+export const TIMES: Record<Time, string> = { day: 'Day', evening: 'Evening', night: 'Night' };
+export const ART_STYLES: Record<string, string> = {
+    'Bold ink and flat color': 'comic book illustration, bold clean ink outlines, flat bright colors',
+    'Soft watercolor': 'storybook illustration, soft watercolor washes, fine ink outlines',
+    'Black and white manga': 'black and white manga, crisp ink lines, screentone shading',
+    'Classic newspaper strip': 'classic newspaper comic strip, simple rounded ink shapes, limited color palette',
+    'Painted graphic novel': 'painted graphic novel, rich brushwork, dramatic light',
+};
+export const PANEL_COUNTS = [4, 6, 8, 12, 16, 24];
+export const MAX_PHOTOS = 8;
+const MAX_REFERENCES = 9;
+
+export const newId = (): string => crypto.randomUUID();
+
+export const newStory = (): Story => ({
+    id: newId(), title: '', premise: '', minors: null, language: 'en-US', readIn: 'en-US', readAloud: false,
+    artStyle: Object.keys(ART_STYLES)[0], panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
+});
+
+const drawn = { photos: [], sheet: null, previous: null, fromPhoto: false, kept: false };
+export const newMember = (over: Partial<CastMember> = {}): CastMember => ({ ...drawn, id: newId(), name: '', description: '', under18: false, ...over });
+export const newPlace = (over: Partial<Place> = {}): Place => ({ ...drawn, id: newId(), name: '', description: '', landmarks: [], ...over });
+export const newPanel = (over: Partial<Panel> = {}): Panel => ({
+    id: newId(), placeId: '', shot: 'medium', time: 'day', characters: [], action: '', caption: '', dialogue: [],
+    picture: null, previous: null, drawnFrom: null, fromPhoto: false, kept: false, narration: null, ...over,
+});
+
+export const isEmpty = (s: Story) => !s.photos.length && !s.premise.trim() && !s.cast.length && !s.places.length && !s.panels.length;
+
+export const replaceIn = <T extends { id: string }>(items: T[], id: string, change: Partial<NoInfer<T>>): T[] =>
+    items.map(item => item.id === id ? { ...item, ...change } : item);
+
+// ── Photos to cast ──────────────────────────────────────────────────────────
+
+/** Turns a reading of the photos into cast and places. `sent` are the photos in the order they were sent. */
+export const applyReading = (story: Story, reading: any, sent: Photo[]): Story => {
+    const ids = (numbers: number[]) => numbers.map(n => sent[n - 1]?.id).filter(Boolean);
+    const people = (reading.people || []) as any[];
+    return {
+        ...story,
+        // The person's own "yes" is never turned into a "no" by a guess
+        minors: story.minors || people.some(p => p.looksUnder18),
+        cast: people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos) })),
+        places: ((reading.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks, photos: ids(p.photos) })),
+        photos: story.photos.map(photo => {
+            const at = sent.findIndex(s => s.id === photo.id);
+            return at < 0 ? photo : { ...photo, label: reading.photos?.[at]?.summary || photo.label };
+        }),
+    };
+};
+
+/** What still has to be filled in before the story can be planned, or null */
+export const missingForPlan = (s: Story): string | null => {
+    if (!s.premise.trim()) return 'Say what happens in the story first.';
+    if (!s.cast.length) return 'Add at least one person or animal.';
+    if (!s.places.length) return 'Add at least one place.';
+    if (s.cast.some(c => !c.name.trim())) return 'Give everyone in the cast a name.';
+    if (s.cast.some(c => !c.description.trim())) return 'Say what everyone in the cast looks like.';
+    if (s.places.some(p => !p.name.trim() && !p.description.trim())) return 'Give every place a name or a description.';
+    return null;
+};
+
+export const applyStoryboard = (story: Story, board: any): Story => ({
+    ...story,
+    title: board.title || story.title,
+    translations: {},
+    readIn: story.language,
+    panels: (board.panels as any[]).map(p => newPanel({
+        placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
+    })),
+});
+
+// ── Storyboard ──────────────────────────────────────────────────────────────
+
+/** Moves someone to a side, or out of the panel with null. Their speech goes with them. */
+export const placeCharacter = (panel: Panel, id: string, side: Side | null): Panel => ({
+    ...panel,
+    characters: side === null ? panel.characters.filter(c => c.id !== id)
+        : panel.characters.some(c => c.id === id) ? panel.characters.map(c => c.id === id ? { ...c, side } : c)
+            : [...panel.characters, { id, side }],
+    dialogue: side === null ? panel.dialogue.filter(d => d.characterId !== id) : panel.dialogue,
+});
+
+export const movePanel = (panels: Panel[], id: string, by: -1 | 1): Panel[] => {
+    const from = panels.findIndex(p => p.id === id);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= panels.length) return panels;
+    const next = [...panels];
+    [next[from], next[to]] = [next[to], next[from]];
+    return next;
+};
+
+/** A new panel in the same scene as the one before it, so nobody jumps */
+export const addPanelAfter = (panels: Panel[], id: string): { panels: Panel[]; added: string } => {
+    const at = panels.findIndex(p => p.id === id);
+    const before = panels[at];
+    const panel = newPanel(before && { placeId: before.placeId, time: before.time, characters: before.characters });
+    return { panels: [...panels.slice(0, at + 1), panel, ...panels.slice(at + 1)], added: panel.id };
+};
+
+/** Puts a new drawing in place and sets the old one aside */
+export const newSheet = <T extends CastMember | Place>(item: T, sheet: string, fromPhoto: boolean): T =>
+    ({ ...item, sheet, fromPhoto, kept: false, previous: item.sheet ? { file: item.sheet, fromPhoto: item.fromPhoto, drawnFrom: null } : null });
+export const newPicture = (panel: Panel, picture: string, fromPhoto: boolean, drawnFrom: string | null): Panel =>
+    ({ ...panel, picture, fromPhoto, drawnFrom, kept: false, previous: panel.picture ? { file: panel.picture, fromPhoto: panel.fromPhoto, drawnFrom: panel.drawnFrom } : null });
+
+/** Takes a person or place out of the story without leaving panels that point at nothing */
+export const removeMember = (s: Story, id: string): Story => ({
+    ...s, cast: s.cast.filter(c => c.id !== id), panels: s.panels.map(p => placeCharacter(p, id, null)),
+});
+export const removePlace = (s: Story, id: string): Story => {
+    const places = s.places.filter(p => p.id !== id);
+    return { ...s, places, panels: s.panels.map(p => p.placeId === id ? { ...p, placeId: places[0]?.id || '' } : p) };
+};
+
+export interface Warning { text: string; fix?: { label: string; apply: (s: Story) => Story } }
+
+const TIME_CAPTIONS: Record<Time, string> = { day: 'The next day.', evening: 'That evening.', night: 'That night.' };
+
+/** Things a reader would trip over between one panel and the next */
+export const warningsFor = (story: Story, index: number): Warning[] => {
+    const [before, panel] = [story.panels[index - 1], story.panels[index]];
+    if (!before || !panel) return [];
+    const warnings: Warning[] = [];
+    const change = (over: Partial<Panel>) => (s: Story): Story => ({ ...s, panels: replaceIn(s.panels, panel.id, over) });
+    // Ready-made captions are English, so they are only offered for stories in English
+    const captionFix = (caption: string) => story.language.startsWith('en') ? { label: `Add “${caption.replace(/\.$/, '')}”`, apply: change({ caption }) } : undefined;
+
+    if (before.placeId !== panel.placeId) {
+        const place = story.places.find(p => p.id === panel.placeId);
+        if (!panel.caption.trim() && panel.shot !== 'wide') warnings.push({
+            text: `The story moves to ${place?.name || 'a new place'} here. Start with a wide view so readers see where they are.`,
+            fix: { label: 'Make it wide', apply: change({ shot: 'wide' }) },
+        });
+    } else {
+        for (const { id, side } of panel.characters) {
+            const was = before.characters.find(c => c.id === id)?.side;
+            if (!was || was === side || was === 'center' || side === 'center') continue;
+            const name = story.cast.find(c => c.id === id)?.name || 'Someone';
+            warnings.push({
+                text: `${name} is on the ${was} in panel ${index} and on the ${side} in panel ${index + 1}. It may look like a jump.`,
+                fix: { label: `Keep ${name} on the ${was}`, apply: change({ characters: placeCharacter(panel, id, was).characters }) },
+            });
+        }
+    }
+    if (before.time !== panel.time && !panel.caption.trim()) warnings.push({
+        text: `It’s ${before.time} in panel ${index} and ${panel.time} in panel ${index + 1}. Readers may think they missed something.`,
+        fix: captionFix(TIME_CAPTIONS[panel.time]),
+    });
+    return warnings;
+};
+
+// ── Drawing ─────────────────────────────────────────────────────────────────
+
+/** Everything about a panel that changes its picture. Words are left out: they sit on top. */
+export const planOf = (story: Story, panel: Panel): string => {
+    const place = story.places.find(p => p.id === panel.placeId);
+    return JSON.stringify([
+        panel.shot, panel.time, panel.action.trim(), panel.characters.map(c => `${c.id}:${c.side}`).sort(),
+        panel.characters.map(c => story.cast.find(m => m.id === c.id)?.sheet ?? null).sort(), place?.id ?? null, place?.sheet ?? null,
+    ]);
+};
+export const planChanged = (story: Story, panel: Panel): boolean => !!panel.picture && panel.drawnFrom !== planOf(story, panel);
+
+export type AspectRatio = '16:9' | '4:3';
+/** Wide panels get a full row, the others stand in pairs. A panel without a partner gets a full row too. */
+export const pageRows = <T extends { shot: string }>(panels: T[]): { panels: { panel: T; index: number }[]; ratio: AspectRatio }[] => {
+    const rows: { panels: { panel: T; index: number }[]; ratio: AspectRatio }[] = [];
+    for (let i = 0; i < panels.length; i++) {
+        const pair = panels[i].shot !== 'wide' && panels[i + 1] && panels[i + 1].shot !== 'wide';
+        rows.push(pair
+            ? { panels: [{ panel: panels[i], index: i }, { panel: panels[i + 1], index: ++i }], ratio: '4:3' }
+            : { panels: [{ panel: panels[i], index: i }], ratio: '16:9' });
+    }
+    return rows;
+};
+export const ratioOf = (panels: Panel[], id: string): AspectRatio =>
+    pageRows(panels).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
+
+export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel'; id?: string; name?: string; file: string; fromPhoto: boolean }
+
+/** What a panel is drawn from: who is in it, where it is, and the last finished panel in the same place */
+export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
+    const at = story.panels.findIndex(p => p.id === panel.id);
+    const cast = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet);
+    const place = story.places.find(p => p.id === panel.placeId);
+    const before = story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId);
+    const scene: ReferencePlan[] = [
+        ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto }] : []),
+        ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto }] : []),
+    ];
+    return [
+        ...cast.slice(0, MAX_REFERENCES - scene.length).map(m => ({ role: 'character' as const, id: m.id, name: m.name, file: m.sheet!, fromPhoto: m.fromPhoto })),
+        ...scene,
+    ];
+};
+
+/** Extra direction whenever a child is drawn */
+export const childNote = (names: string[]): string => names.length
+    ? `${names.join(', ')} ${names.length > 1 ? 'are children' : 'is a child'}. Draw them at their real age, fully dressed in everyday clothes, in a safe and wholesome scene.` : '';
+
+export const describePlan = (story: Story, panel: Panel): string => {
+    const names = panel.characters.map(c => story.cast.find(m => m.id === c.id)?.name).filter(Boolean);
+    return panel.action || [names.join(' and '), story.places.find(p => p.id === panel.placeId)?.name].filter(Boolean).join(', ') || 'Nothing planned yet';
+};
+
+// ── Words, translation and reading ──────────────────────────────────────────
+
+const originalWords = (p: Panel) => JSON.stringify([p.caption, p.dialogue.map(d => d.text)]);
+
+/** The words of a panel in the language the story is read in, or the original where there is no current translation */
+export const wordsOf = (story: Story, panel: Panel): { caption: string; dialogue: Panel['dialogue'] } => {
+    const t = story.readIn !== story.language ? story.translations?.[story.readIn]?.panels?.[panel.id] : undefined;
+    if (!t || t.from !== originalWords(panel)) return { caption: panel.caption, dialogue: panel.dialogue };
+    return { caption: t.caption, dialogue: panel.dialogue.map((d, i) => ({ ...d, text: t.lines[i] ?? d.text })) };
+};
+export const titleOf = (story: Story): string => (story.readIn !== story.language && story.translations?.[story.readIn]?.title) || story.title;
+
+export const isTranslated = (story: Story, language: string): boolean => language === story.language
+    || story.panels.every(p => story.translations[language]?.panels[p.id]?.from === originalWords(p));
+
+/** Every line to translate, numbered, so the answer can be put back in place */
+export const linesToTranslate = (story: Story): string[] =>
+    [story.title || 'Untitled', ...story.panels.flatMap(p => [p.caption, ...p.dialogue.map(d => d.text)])].map(l => l.replace(/\s+/g, ' ').trim());
+
+export const numberLines = (lines: string[]): string => lines.map((l, i) => l && `${i + 1}. ${l}`).filter(Boolean).join('\n');
+
+/** Reads numbered lines back. Returns null when any line went missing, so a story is never half translated. */
+export const readNumberedLines = (answer: string, lines: string[]): string[] | null => {
+    const found = new Map<number, string>();
+    for (const line of answer.split('\n')) {
+        const match = line.match(/^\s*(\d+)[.)、．:]\s*(.+)$/);
+        if (match) found.set(Number(match[1]), match[2].trim());
+    }
+    const result = lines.map((l, i) => l ? found.get(i + 1) : '');
+    return result.every(l => l !== undefined) ? result as string[] : null;
+};
+
+export const applyTranslation = (story: Story, language: string, translated: string[]): Story => {
+    const rest = translated.slice(1);
+    const panels = Object.fromEntries(story.panels.map(p => {
+        const caption = rest.shift()!;
+        return [p.id, { from: originalWords(p), caption, lines: p.dialogue.map(() => rest.shift()!) }];
+    }));
+    return { ...story, readIn: language, translations: { ...story.translations, [language]: { title: translated[0], panels } } };
+};
+
+/** What the narrator says for a panel */
+export const spokenWords = (story: Story, panel: Panel): string => {
+    const { caption, dialogue } = wordsOf(story, panel);
+    return [caption, ...dialogue.map(d => d.text)].map(l => l.trim()).filter(Boolean).join('\n');
+};
+
+// ── Saving and sharing ──────────────────────────────────────────────────────
+
+/** Photos and set-aside drawings stay on the device that added them */
+export const forAccount = (s: Story): Story => ({
+    ...s,
+    photos: [],
+    cast: s.cast.map(c => ({ ...c, photos: [], previous: null })),
+    places: s.places.map(p => ({ ...p, photos: [], previous: null })),
+    panels: s.panels.map(p => ({ ...p, previous: null })),
+});
+
+/** Puts this device's photos and set-aside drawings back into a story that came from the account */
+export const withDeviceParts = (saved: Story, local: Story | undefined): Story => {
+    if (!local) return saved;
+    const keep = <T extends { id: string; previous: SetAside | null }>(items: T[], old: T[], parts: (o: T) => Partial<T>) =>
+        items.map(item => { const o = old.find(x => x.id === item.id); return o ? { ...item, ...parts(o) } : item; });
+    return {
+        ...saved,
+        photos: local.photos,
+        cast: keep(saved.cast, local.cast, o => ({ photos: o.photos, previous: o.previous })),
+        places: keep(saved.places, local.places, o => ({ photos: o.photos, previous: o.previous })),
+        panels: keep(saved.panels, local.panels, o => ({ previous: o.previous })),
+    };
+};
+
+/** Files the account keeps a copy of */
+export const accountFiles = (s: Story): string[] => [...new Set([
+    ...s.cast.map(c => c.sheet), ...s.places.map(p => p.sheet), ...s.panels.flatMap(p => [p.picture, p.narration?.file]),
+].filter((f): f is string => !!f))];
+
+/** Every file a story uses on this device */
+export const deviceFiles = (s: Story): string[] => [...new Set([
+    ...accountFiles(s), ...s.photos.map(p => p.id), ...[...s.cast, ...s.places, ...s.panels].map(x => x.previous?.file).filter((f): f is string => !!f),
+])];
+
+const clip = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
+const list = (value: unknown): any[] => Array.isArray(value) ? value : [];
+
+/** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */
+export const publicStory = (story: Story): PublicStory => ({
+    title: clip(titleOf(story), 200),
+    language: clip(story.readIn, 20),
+    panels: list(story.panels).filter((p: Panel) => p?.picture).map((p: Panel) => {
+        const safe: Panel = { ...p, characters: list(p.characters), dialogue: list(p.dialogue) };
+        const words = wordsOf(story, safe);
+        const current = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
+        return {
+            id: clip(p.id, 64),
+            shot: clip(p.shot, 40),
+            picture: clip(p.picture, 64),
+            narration: current ? clip(p.narration!.file, 64) : null,
+            description: clip(p.action, 1000),
+            caption: clip(words.caption, 600),
+            dialogue: words.dialogue.slice(0, 6).map(d => ({ side: safe.characters.find(c => c.id === d.characterId)?.side || 'center', text: clip(d.text, 400) })),
+        };
+    }),
+});

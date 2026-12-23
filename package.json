@@ -18,6 +18,7 @@
     "prepare": "echo \"Run: npm install -D eslint prettier husky lint-staged @typescript-eslint/parser @typescript-eslint/eslint-plugin eslint-plugin-react eslint-plugin-react-hooks\""
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@google/genai": "^1.27.0",
     "@splinetool/react-spline": "^4.1.0",
     "@splinetool/runtime": "^1.12.98",

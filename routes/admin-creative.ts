@@ -6,7 +6,8 @@ import { Router, Request, Response } from 'express';
 import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError } from '../db';
 import { getFirestore } from 'firebase-admin/firestore';
 import crypto from 'crypto';
-import { hashPassword, getSettingValue, isValidUuid, getAIClient, resolveAIRoute } from '../admin-helpers';
+import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
+import { writeJson } from '../ai';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
     DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY,
@@ -519,17 +520,11 @@ router.put('/categories/:id', async (req, res): Promise<any> => {
 router.post('/categories/suggest', async (req, res): Promise<any> => {
     try {
         const { currentCategories } = req.body;
-        const ai = getAIClient();
-        const route = resolveAIRoute('beat', 'High User', process.env.NODE_ENV);
-        const prompt = `Analyze these current categories and suggest 5 new relevant tags or genres to expand the catalog. Return ONLY a JSON array of strings. Current: ${JSON.stringify(currentCategories)}`;
-        const response = await ai.models.generateContent({
-            model: route.modelSlug,
-            contents: prompt
+        const { value } = await writeJson<{ suggestions: string[] }>({
+            prompt: `Analyze these current categories and suggest 5 new relevant tags or genres to expand the catalog. Current: ${JSON.stringify(currentCategories)}`,
+            schema: { type: 'object', properties: { suggestions: { type: 'array', items: { type: 'string' } } }, required: ['suggestions'], additionalProperties: false },
         });
-        let text = response.text || "[]";
-        text = text.replace(/```json/g, '').replace(/```/g, '').trim();
-        const suggestions = JSON.parse(text);
-        return res.json({ suggestions });
+        return res.json({ suggestions: value.suggestions });
     } catch (error: any) {
         return res.status(500).json({ error: error.message, suggestions: [] });
     }

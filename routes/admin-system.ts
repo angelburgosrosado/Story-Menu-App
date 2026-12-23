@@ -7,7 +7,8 @@ import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError 
 import { getFirestore } from 'firebase-admin/firestore';
 import Stripe from 'stripe';
 import crypto from 'crypto';
-import { hashPassword, getSettingValue, isValidUuid, getAIClient, resolveAIRoute } from '../admin-helpers';
+import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
+import { listProviders, writeText } from '../ai';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
     DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY,
@@ -52,6 +53,11 @@ router.get('/health', async (req, res): Promise<any> => {
     }
 
     if (process.env.GEMINI_API_KEY || process.env.API_KEY) health.integrations.gemini = { status: 'ok', message: 'Configured in .env' };
+    const { text, image, speech } = listProviders();
+    for (const service of [...text, ...image, ...speech]) {
+        if (service.id === 'google') continue; // reported as gemini
+        health.integrations[service.id] = service.configured ? { status: 'ok', message: 'Configured in .env' } : { status: 'missing', message: 'Not configured' };
+    }
     if (process.env.STRIPE_SECRET_KEY) health.integrations.stripe = { status: 'ok', message: 'Configured in .env' };
     if (process.env.PAYPAL_CLIENT_ID) health.integrations.paypal = { status: 'ok', message: 'Configured in .env' };
 
@@ -81,8 +87,7 @@ router.get('/health', async (req, res): Promise<any> => {
     try {
         const geminiKey = await getSettingValue('gemini_api_key');
         if (geminiKey) {
-            const ai = getAIClient(geminiKey);
-            await ai.models.generateContent({ model: 'gemini-flash-latest', contents: 'test' });
+            await writeText({ prompt: 'test' }, { provider: 'google' }, { googleKey: geminiKey });
             health.integrations.gemini = { status: 'ok', message: 'API connection successful' };
         }
     } catch (e: any) {

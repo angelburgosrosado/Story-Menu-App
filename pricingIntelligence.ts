@@ -5,13 +5,18 @@ export const AI_MODELS = {
     // Image Models (Cost per image in USD)
     'gemini-2.5-flash-image': { type: 'image', costUsd: 0.03 },
     'dall-e-3': { type: 'image', costUsd: 0.04 },
+    'flux-3.1-image': { type: 'image', costUsd: 0.024 }, // fast mode, 2 megapixels
+    'gpt-image-2.6-flare': { type: 'image', costUsd: 0.06 }, // estimate: OpenAI bills by token, not by picture
     
     // Text Models (Cost per 1K input tokens + 1K output tokens average in USD)
     'gemini-2.5-flash': { type: 'text', costUsd: 0.00015 },
     'gemini-3.5-flash': { type: 'text', costUsd: 0.0003 },
+    'gpt-6-luna': { type: 'text', costUsd: 0.0003 },
+    'claude-haiku-5-5': { type: 'text', costUsd: 0.0003 },
     
     // Audio/Voice Models (Cost per generation in USD)
     'gemini-3.1-flash-tts-preview': { type: 'audio', costUsd: 0.01 },
+    'eleven_flash_v2_5': { type: 'audio', costUsd: 0.01 }, // estimate: ElevenLabs bills by character
 };
 
 /**

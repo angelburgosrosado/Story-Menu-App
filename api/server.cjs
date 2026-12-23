@@ -142087,12 +142087,18 @@ function getDbPool(force = false) {
   }
   return mockPoolInstance;
 }
+function getComicsPool() {
+  if (process.env.DATABASE_URL) return getDbPool();
+  const connectionString = process.env.DATABASE_URL_UNPOOLED;
+  if (!connectionString) return null;
+  return comicsPoolInstance ??= new Pool({ connectionString, max: 2, idleTimeoutMillis: 1e4, ssl: { rejectUnauthorized: false } });
+}
 function isConnectionError(err) {
   if (!err) return false;
   const msg = String(err.message || err).toLowerCase();
   return msg.includes("econnrefused") || msg.includes("connection") || msg.includes("timeout") || msg.includes("offline");
 }
-var import_pg, admin2, Pool, appSettingsRepo, userRepo, characterRepo, projectRepo, usageLogRepo, categoryRepo, genericRepo, db, FirebaseMockPool, mockPoolInstance, pgPoolInstance;
+var import_pg, admin2, Pool, appSettingsRepo, userRepo, characterRepo, projectRepo, usageLogRepo, categoryRepo, genericRepo, db, FirebaseMockPool, mockPoolInstance, pgPoolInstance, comicsPoolInstance;
 var init_db = __esm({
   "db.ts"() {
     import_pg = __toESM(require("pg"), 1);
@@ -142370,6 +142376,7 @@ var init_db = __esm({
     };
     mockPoolInstance = new FirebaseMockPool();
     pgPoolInstance = null;
+    comicsPoolInstance = null;
   }
 });
 
@@ -244251,7 +244258,7 @@ async function configureApp(app2) {
   });
   app2.use("/api/v1", v1_default);
   app2.use("/api/classroom", classroom_default);
-  app2.use("/api/stories", createStoriesRouter({ getPool: () => process.env.DATABASE_URL ? getDbPool() : null, requireUser }));
+  app2.use("/api/stories", createStoriesRouter({ getPool: () => getComicsPool(), requireUser }));
   app2.use("/api/admin", requireAdmin, admin_default);
   app2.use("/api/admin", requireAdmin, admin_ai_default);
   app2.use("/api/admin", requireAdmin, admin_users_default);

@@ -330,6 +330,21 @@ export function getDbPool(force = false): any {
     return mockPoolInstance;
 }
 
+let comicsPoolInstance: any = null;
+
+/**
+ * Where the new Studio keeps its comics: always Neon, never the Firestore stand-in.
+ * Setting DATABASE_URL moves the whole app to Postgres, and the live site still keeps its accounts in Firestore.
+ * There, comics use DATABASE_URL_UNPOOLED, which the Neon integration sets. Null when neither is set.
+ */
+export function getComicsPool(): any {
+    if (process.env.DATABASE_URL) return getDbPool();
+    const connectionString = process.env.DATABASE_URL_UNPOOLED;
+    if (!connectionString) return null;
+    // Few connections each, because these go to the database directly
+    return comicsPoolInstance ??= new Pool({ connectionString, max: 2, idleTimeoutMillis: 10000, ssl: { rejectUnauthorized: false } });
+}
+
 export function isConnectionError(err: any): boolean {
     if (!err) return false;
     const msg = String(err.message || err).toLowerCase();

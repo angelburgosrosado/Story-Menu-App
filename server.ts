@@ -34,7 +34,7 @@ import { fileURLToPath } from 'url';
 import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, drawPicture, listProviders, parseJson, speakText, takePhotoOutOfText, toDataUrl, toPicture, writeJson, writeText } from './ai';
 import type { Reference, Usage } from './ai';
 import { drawingRequest, isDrawingRequest, photoRequest, storyboardRequest, tidyPhotoReading, tidyStoryboard } from './ai/story';
-import { getDbPool, isDatabaseConnected, initializeDatabaseSchema, markDatabaseOffline, resetConnectionState } from './db';
+import { getComicsPool, getDbPool, isDatabaseConnected, initializeDatabaseSchema, markDatabaseOffline, resetConnectionState } from './db';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
@@ -1954,7 +1954,7 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     // been migrated to extracted routers and removed from this file.
     app.use('/api/v1', apiV1Router);
     app.use('/api/classroom', classroomRouter);
-    app.use('/api/stories', createStoriesRouter({ getPool: () => process.env.DATABASE_URL ? getDbPool() : null, requireUser }));
+    app.use('/api/stories', createStoriesRouter({ getPool: () => getComicsPool(), requireUser }));
     app.use('/api/admin', requireAdmin, adminRoutesRouter);
     app.use('/api/admin', requireAdmin, adminAiRouter);
     app.use('/api/admin', requireAdmin, adminUsersRouter);

@@ -9,7 +9,7 @@ const { pool } = vi.hoisted(() => {
     return { pool: { query: null as any } };
 });
 vi.mock('../db', () => ({
-    getDbPool: () => pool, isDatabaseConnected: () => true, initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
+    getDbPool: () => pool, getComicsPool: () => pool, isDatabaseConnected: () => true, initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
     markDatabaseOffline: vi.fn(), isConnectionError: () => false, resetConnectionState: vi.fn(),
 }));
 vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ verifyIdToken: async (token: string) => ({ email: `${token}@example.com` }) }) }));

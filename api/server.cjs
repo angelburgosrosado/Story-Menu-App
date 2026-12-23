@@ -204217,7 +204217,7 @@ async function configureApp(app2) {
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "x-admin-email", "x-user-id"]
+    allowedHeaders: ["Content-Type", "Authorization", "x-user-id"]
   }));
   app2.use(import_express12.default.json({
     limit: "50mb",
@@ -204231,40 +204231,66 @@ async function configureApp(app2) {
   app2.use(securityHeaders);
   app2.use("/api/", generalLimiter);
   app2.use(logger.requestMiddleware);
-  const requireAdmin = async (req, res, next) => {
+  const resolveBearerIdentity = async (authHeader) => {
+    if (typeof authHeader !== "string" || !authHeader.startsWith("Bearer ")) return null;
+    const token = authHeader.slice("Bearer ".length).trim();
+    if (!token) return null;
     try {
-      const authHeader = req.headers.authorization;
-      let isCustomAdmin = false;
-      let email = "";
-      if (authHeader && authHeader.startsWith("Bearer ")) {
-        const token = authHeader.split("Bearer ")[1];
-        if (isDatabaseConnected()) {
-          const pool = getDbPool();
-          if (pool) {
-            const sessionCheck = await pool.query("SELECT username FROM admin_sessions WHERE token = $1 AND expires_at > NOW()", [token]);
-            if (sessionCheck.rows.length > 0) {
-              isCustomAdmin = true;
-              email = sessionCheck.rows[0].username;
-            }
-          }
-        } else {
-          const session = memoryDb11.admin_sessions?.find((s2) => s2.token === token);
-          if (session && new Date(session.expires_at) > /* @__PURE__ */ new Date()) {
-            isCustomAdmin = true;
-            email = session.username;
-          }
-        }
-        if (!isCustomAdmin) {
-          try {
-            const decoded = await getAuth().verifyIdToken(token);
-            email = decoded.email || "";
-          } catch (e2) {
-            return res.status(401).json({ error: "Unauthorized: Invalid token" });
+      if (isDatabaseConnected()) {
+        const pool = getDbPool();
+        if (pool) {
+          const sessionCheck = await pool.query("SELECT username FROM admin_sessions WHERE token = $1 AND expires_at > NOW()", [token]);
+          if (sessionCheck.rows.length > 0) {
+            return { email: sessionCheck.rows[0].username, isCustomAdmin: true };
           }
         }
       } else {
+        const session = memoryDb11.admin_sessions?.find((s2) => s2.token === token);
+        if (session && new Date(session.expires_at) > /* @__PURE__ */ new Date()) {
+          return { email: session.username, isCustomAdmin: true };
+        }
+      }
+    } catch (e2) {
+      console.warn("[auth] admin session lookup failed:", e2.message);
+    }
+    try {
+      const decoded = await getAuth().verifyIdToken(token);
+      return decoded.email ? { email: decoded.email, isCustomAdmin: false } : null;
+    } catch {
+      return null;
+    }
+  };
+  const attachVerifiedIdentity = async (req, _res, next) => {
+    req.verifiedEmail = "";
+    try {
+      const identity = await resolveBearerIdentity(req.headers.authorization);
+      if (identity) req.verifiedEmail = identity.email;
+    } catch (e2) {
+      console.warn("[auth] identity resolution failed:", e2.message);
+    }
+    if (req.body && typeof req.body === "object" && "userEmail" in req.body) {
+      req.body.userEmail = req.verifiedEmail || void 0;
+    }
+    next();
+  };
+  app2.use("/api/", (req, res, next) => {
+    if (req.path.startsWith("/v1/") || req.path.startsWith("/webhooks/")) return next();
+    return attachVerifiedIdentity(req, res, next);
+  });
+  const requireUser = (req, res, next) => {
+    if (!req.verifiedEmail) return res.status(401).json({ error: "Authentication required" });
+    next();
+  };
+  const requireAdmin = async (req, res, next) => {
+    try {
+      if (!req.headers.authorization || !String(req.headers.authorization).startsWith("Bearer ")) {
         return res.status(401).json({ error: "Unauthorized: No token provided" });
       }
+      const identity = await resolveBearerIdentity(req.headers.authorization);
+      if (!identity) {
+        return res.status(401).json({ error: "Unauthorized: Invalid token" });
+      }
+      const { email, isCustomAdmin } = identity;
       if (isCustomAdmin) {
         req.adminEmail = email;
         return next();
@@ -204541,11 +204567,6 @@ Sitemap: https://storymenu.app/sitemap.xml`
         error: err.message || "Error occurred during forced database re-connection."
       });
     }
-  });
-  app2.get("/api/get-raw-database-url", (req, res) => {
-    res.json({
-      url: process.env.DATABASE_URL || ""
-    });
   });
   app2.post("/api/verify-database-connection", async (req, res) => {
     const { connectionString } = req.body;
@@ -205686,11 +205707,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       return res.status(500).json({ error: e2.message || "Image generation failed" });
     }
   });
-  app2.post("/api/users", async (req, res) => {
-    const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ error: "Email parameter is required" });
-    }
+  app2.post("/api/users", requireUser, async (req, res) => {
+    const email = req.verifiedEmail;
     const pool = getDbPool();
     if (pool) {
       try {
@@ -205717,7 +205735,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     }
     return res.json(existing);
   });
-  app2.get("/api/users", async (req, res) => {
+  app2.get("/api/users", requireAdmin, async (req, res) => {
     const pool = getDbPool();
     if (pool) {
       try {
@@ -205732,11 +205750,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     }
     return res.json(memoryDb11.users);
   });
-  app2.get("/api/user/tokens", async (req, res) => {
-    const { email } = req.query;
-    if (!email) {
-      return res.status(400).json({ error: "Missing email parameter" });
-    }
+  app2.get("/api/user/tokens", requireUser, async (req, res) => {
+    const email = req.verifiedEmail;
     try {
       const db2 = getFirestore();
       const snapshot = await db2.collection("users").where("email", "==", email).get();
@@ -205749,11 +205764,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     const matchUser = memoryDb11.users.find((u) => u.email === email);
     return res.json({ tokens: matchUser?.tokens || 0 });
   });
-  app2.get("/api/user/export", async (req, res) => {
-    const { email } = req.query;
-    if (!email || typeof email !== "string") {
-      return res.status(400).json({ error: "Email parameter required" });
-    }
+  app2.get("/api/user/export", requireUser, async (req, res) => {
+    const email = req.verifiedEmail;
     const userData = { email, exportedAt: (/* @__PURE__ */ new Date()).toISOString(), collections: {} };
     try {
       const db2 = getFirestore();
@@ -205775,9 +205787,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     res.setHeader("Content-Disposition", `attachment; filename="story-menu-export-${Date.now()}.json"`);
     return res.json(userData);
   });
-  app2.post("/api/user/delete-request", async (req, res) => {
-    const { email, reason } = req.body;
-    if (!email) return res.status(400).json({ error: "Email required" });
+  app2.post("/api/user/delete-request", requireUser, async (req, res) => {
+    const email = req.verifiedEmail;
+    const { reason } = req.body || {};
     try {
       const db2 = getFirestore();
       await db2.collection("deletion_requests").add({
@@ -207135,19 +207147,22 @@ ${text}
     }
     return res.json(DEFAULT_CATEGORIES3.filter((c) => c.is_active !== false));
   });
-  app2.get("/api/characters", async (req, res) => {
-    const { userId } = req.query;
+  const findVaultOwnerId = async (pool, email) => {
+    if (pool) {
+      const result = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
+      return result.rows[0]?.id || null;
+    }
+    return memoryDb11.users.find((u) => u.email === email)?.id || null;
+  };
+  app2.get("/api/characters", requireUser, async (req, res) => {
     const pool = getDbPool();
     if (pool) {
       try {
-        let query = "SELECT * FROM character_vault";
-        const params = [];
-        if (userId && isValidUuid5(String(userId))) {
-          query += " WHERE user_id = $1 OR is_global = true";
-          params.push(userId);
-        }
-        query += " ORDER BY created_at DESC";
-        const result = await pool.query(query, params);
+        const ownerId2 = await findVaultOwnerId(pool, req.verifiedEmail);
+        const result = await pool.query(
+          "SELECT * FROM character_vault WHERE user_id = $1 OR is_global = true ORDER BY created_at DESC",
+          [ownerId2]
+        );
         return res.json(result.rows);
       } catch (err) {
         console.warn("Database list characters query soft-fallback:", err.message);
@@ -207156,11 +207171,8 @@ ${text}
         }
       }
     }
-    let filtered = memoryDb11.character_vault;
-    if (userId) {
-      filtered = memoryDb11.character_vault.filter((c) => c.user_id === userId || c.is_global === true);
-    }
-    return res.json(filtered);
+    const ownerId = await findVaultOwnerId(null, req.verifiedEmail);
+    return res.json(memoryDb11.character_vault.filter((c) => c.is_global === true || ownerId && c.user_id === ownerId));
   });
   app2.post("/api/characters", async (req, res) => {
     const { userId, name, roleType, description, imageUrl, spatialVectors } = req.body;
@@ -207199,12 +207211,14 @@ ${text}
     memoryDb11.character_vault.push(newItem);
     return res.json(newItem);
   });
-  app2.delete("/api/characters/:id", async (req, res) => {
+  app2.delete("/api/characters/:id", requireUser, async (req, res) => {
     const { id } = req.params;
     const pool = getDbPool();
     if (pool) {
       try {
-        await pool.query("DELETE FROM character_vault WHERE id = $1", [id]);
+        const ownerId2 = await findVaultOwnerId(pool, req.verifiedEmail);
+        const result = await pool.query("DELETE FROM character_vault WHERE id = $1 AND user_id = $2", [id, ownerId2]);
+        if (!result.rowCount) return res.status(404).json({ error: "Character not found" });
         return res.json({ success: true });
       } catch (err) {
         console.warn("Database delete character query soft-fallback:", err.message);
@@ -207213,10 +207227,10 @@ ${text}
         }
       }
     }
-    const index = memoryDb11.character_vault.findIndex((c) => c.id === id);
-    if (index !== -1) {
-      memoryDb11.character_vault.splice(index, 1);
-    }
+    const ownerId = await findVaultOwnerId(null, req.verifiedEmail);
+    const index = memoryDb11.character_vault.findIndex((c) => c.id === id && ownerId && c.user_id === ownerId);
+    if (index === -1) return res.status(404).json({ error: "Character not found" });
+    memoryDb11.character_vault.splice(index, 1);
     return res.json({ success: true });
   });
   app2.post("/api/projects", async (req, res) => {

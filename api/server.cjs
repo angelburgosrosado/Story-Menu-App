@@ -205196,7 +205196,11 @@ ADDITIONAL MULTIVERSE DIRECTIONS/CONTEXT (USER PROVIDED): ${creativeDirectives}.
 \u{1F3AF} CHAPTER ${pageNum} DIRECT GOAL & NARRATIVE GUIDELINE: "${activeBlueprintNode.title ? activeBlueprintNode.title + " - " : ""}${activeBlueprintNode.goal}". You MUST focus this page's script, events, dialogue, and caption to fulfill this specific goal seamlessly!`;
     }
     if (isFinalPage) {
-      instruction += " FINAL PAGE. KARMIC CLIFFHANGER REQUIRED. You MUST explicitly reference the User's choice from PAGE 3 in the narrative and show how that specific philosophy led to this conclusion. Text must end with 'TO BE CONTINUED...' (or localized equivalent).";
+      instruction += " FINAL PAGE. RESOLVE THE STORY: settle the main problem, show how the characters have changed, and give a clear ending. Do not end on a cliffhanger unless the goal for this page asks for one.";
+      const readerChoice = history.find((p) => p.resolvedChoice);
+      if (readerChoice) {
+        instruction += ` Show how the reader's choice on page ${readerChoice.pageIndex}, "${readerChoice.resolvedChoice}", led to this ending.`;
+      }
     } else if (isDecisionPage) {
       instruction += " End with a PSYCHOLOGICAL choice about VALUES, RELATIONSHIPS, or RISK. (e.g., Truth vs. Safety, Forgive vs. Avenge). The options must NOT be simple physical actions like 'Go Left'.";
     } else {
@@ -205420,11 +205424,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       console.log("Image generation request routed to LlamaGen.ai Comic API");
       const apiKey = process.env.LLAMAGEN_API_KEY;
       if (!apiKey) {
-        console.warn("LLAMAGEN_API_KEY is not defined. Falling back to mock generator.");
-        return res.json({
-          imageUrl: "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=500&q=80",
-          info: "Mocked: LLAMAGEN_API_KEY is required to trigger actual LlamaGen generations."
-        });
+        console.warn("LLAMAGEN_API_KEY is not defined.");
+        return res.status(503).json({ error: "Image generation with LlamaGen is not set up yet. Ask an admin to add its key, or choose another image provider." });
       }
       try {
         let llamagenResult = null;
@@ -205543,10 +205544,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
           throw new Error(`ComfyUI connection failed at ${comfyUrl}`);
         }
         const comfyData = await comfyResponse.json();
-        return res.json({
-          imageUrl: "https://images.unsplash.com/photo-1509281373149-e957c6296406?auto=format&fit=crop&w=500&q=80",
-          info: `ComfyUI Queue Accepted. Prompt ID: ${comfyData.prompt_id}`
-        });
+        console.log(`ComfyUI queue accepted. Prompt ID: ${comfyData.prompt_id}`);
+        return res.status(501).json({ error: "ComfyUI accepted the picture, but this app cannot collect it yet. Choose another image provider." });
       } catch (err) {
         console.warn("ComfyUI server offline. Error:", err.message);
         return res.status(500).json({ error: `ComfyUI offline: ${err.message}` });
@@ -205575,16 +205574,10 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       if (!uploadRes.ok) throw new Error(`Upload to S3 failed: ${await uploadRes.text()}`);
       return uploadDetails.id;
     };
-    if (provider === "leonardo") {
+    if (provider === "leonardo" && !process.env.LEONARDO_API_KEY) console.warn("LEONARDO_API_KEY is not defined. Drawing with Google instead.");
+    if (provider === "leonardo" && process.env.LEONARDO_API_KEY) {
       console.log("Image generation request routed to Leonardo.ai Platform API");
       const apiKey = process.env.LEONARDO_API_KEY;
-      if (!apiKey) {
-        console.warn("LEONARDO_API_KEY is not defined. Falling back to mock generator.");
-        return res.json({
-          imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=500&q=80",
-          info: "Mocked: LEONARDO_API_KEY is required to trigger actual Leonardo generations."
-        });
-      }
       try {
         const controlnets = [];
         const processCharacterRef = async (charRef) => {
@@ -205627,10 +205620,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
           const data = await response.json();
           const generationId = data.sdGenerationJob?.generationId;
           if (!generationId) {
-            return res.json({
-              imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=500&q=80",
-              info: "Leonardo API did not return a generationId."
-            });
+            return res.status(502).json({ error: "Leonardo did not start the picture. Please try again." });
           }
           console.log(`Leonardo generation started. Job ID: ${generationId}. Waiting for completion...`);
           let finalUrl = null;
@@ -205658,11 +205648,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             }
           }
           if (!finalUrl) {
-            return res.json({
-              imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=500&q=80",
-              jobId: generationId,
-              info: "Generation timed out."
-            });
+            return res.status(504).json({ error: "The picture took too long to draw. Please try again.", jobId: generationId });
           }
           const replicateToken = process.env.REPLICATE_API_TOKEN;
           if (replicateToken && focusRef?.base64) {
@@ -205723,15 +205709,16 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     }
     try {
       const ai = getAIClient3(req.headers["x-gemini-key"]);
-      const resObj = await ai.models.generateImages({
-        model: routeImage.modelSlug,
-        prompt: promptText.substring(0, 480),
-        // Imagen prompts usually have a length limit
-        config: { numberOfImages: 1, aspectRatio: "3:4", outputMimeType: "image/jpeg" }
-      });
-      const base64Data = resObj?.generatedImages?.[0]?.image?.imageBytes;
-      if (base64Data) {
-        return res.json({ imageUrl: `data:image/jpeg;base64,${base64Data}` });
+      const model = /^gemini-.*image/.test(routeImage.modelSlug) ? routeImage.modelSlug : "gemini-2.5-flash-image";
+      const response = await callGeminiSafely(ai, {
+        safetySettings: applyModeration(req, promptText),
+        model,
+        contents,
+        config: { imageConfig: { aspectRatio: "3:4" } }
+      }, req.body?.userEmail || req.body?.email || "unknown", req.path);
+      const picture = response.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+      if (picture?.data) {
+        return res.json({ imageUrl: `data:${picture.mimeType || "image/png"};base64,${picture.data}` });
       }
       return res.status(500).json({ error: "Failed to generate comic image" });
     } catch (e2) {
@@ -207577,10 +207564,13 @@ var server_default = app;
 /**
  * Screen Name: Backend Server Controller
  * Purpose: Central API backend, Gemini LLM integrations, provider-agnostic AI routing, and system orchestrator
- * Version: 2.3.2
+ * Version: 2.3.3
  * Date: 2026-12-23
  * Phase: Phase 6 - Production Launch Stability
  * What changed in this revision:
+ *   - Google pictures use a current model with the character reference pictures, and stand in for Leonardo when it has no key
+ *   - A picture that cannot be drawn now returns an error instead of a stock photo
+ *   - The last page resolves the story, and mentions the reader's choice only when one was made
  *   - Story pages now receive each character's name, personality and look, and the chosen language and style
  *   - The likeness photo and face swap follow the character the page is about, including the villain
  *   - Admin login no longer accepts a password written in the code; it uses ADMIN_LOGIN_PASSWORD

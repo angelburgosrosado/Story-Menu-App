@@ -27,6 +27,7 @@ import { SetupStep1Format } from './components/setup/SetupStep1Format';
 import { SetupStep8Review } from './components/setup/SetupStep8Review';
 import { playPageTurnSFX, playSparkleSFX } from './audio';
 import { fileToBase64 } from './imageUtils';
+import { buildDefaultPlan } from './storyPages';
 import { getPersonaLook, getPersonaPhoto, normalizePersona, savePersonaPhoto } from './storyCast';
 
 interface LaunchConfig {
@@ -294,14 +295,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
         props.onVoiceChange(voiceStyle);
         props.onSoundtrackChange(soundtrackTheme !== 'None');
 
-        const defaultBlueprint: ChapterGoal[] = [
-            { chapterNum: 1, title: "Inciting Incident", goal: `Introduce characters inside the ${wizardGenre} setting.` },
-            { chapterNum: 2, title: "Initial Pursuit", goal: `Establish the primary objective: ${fullStoryGoal}` },
-            { chapterNum: 3, title: "The Crossroads", goal: "Introduce a central obstacle or choice related to the premise." },
-            { chapterNum: 4, title: "Confrontation & Growth", goal: "Resolve the story objective, delivering the core learning message." }
-        ];
-
-        props.onStoryBlueprintChange(defaultBlueprint);
+        props.onStoryBlueprintChange(buildDefaultPlan(wizardGenre, fullStoryGoal));
         playSparkleSFX();
 
         props.onLaunch({

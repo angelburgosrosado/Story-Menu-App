@@ -182,7 +182,7 @@ describe('who does the work', () => {
 describe('drawing with FLUX', () => {
     const cast = [{ id: 'person-1', name: 'Mia', description: 'Curly red hair, green coat' }];
     const places = [{ id: 'place-1', name: 'Kitchen', description: 'Small and sunny.', landmarks: ['stove', 'window', 'blue door'] }];
-    const panel = { number: 2, placeId: 'place-1', shot: 'medium', characters: [{ id: 'person-1', side: 'left' }], action: 'Mia opens the oven', caption: 'SECRET CAPTION', dialogue: [{ characterId: 'person-1', text: 'SECRET LINE' }] };
+    const panel = { number: 2, placeId: 'place-1', shot: 'medium', time: 'evening', characters: [{ id: 'person-1', side: 'left' }], action: 'Mia opens the oven', caption: 'SECRET CAPTION', dialogue: [{ characterId: 'person-1', text: 'SECRET LINE' }] };
     const request = {
         panel, cast, places, artStyle: 'Watercolor', containsMinors: false,
         references: [{ role: 'character', id: 'person-1', image: `data:image/jpeg;base64,${PNG}` }, { role: 'place', id: 'place-1', image: JPEG }, { role: 'previous-panel', image: JPEG }],
@@ -202,7 +202,7 @@ describe('drawing with FLUX', () => {
         expect(body.images).toEqual([`data:image/png;base64,${PNG}`, `data:image/jpeg;base64,${JPEG}`, `data:image/jpeg;base64,${JPEG}`]);
         expect(body.aspect_ratio).toBe('3:4');
         expect(body.prompt).toMatch(/Image 1: character sheet of Mia.*Image 2: Kitchen.*Image 3: the panel just before/);
-        for (const part of ['stove, window, blue door', 'left side: Mia', 'Mia opens the oven', 'Watercolor', 'Do not draw any lettering']) expect(body.prompt).toContain(part);
+        for (const part of ['stove, window, blue door', 'left side: Mia', 'TIME OF DAY: evening', 'Mia opens the oven', 'Watercolor', 'Do not draw any lettering']) expect(body.prompt).toContain(part);
         expect(body.prompt).not.toContain('SECRET');
         // The key goes to the company only, not to wherever the picture is stored
         expect(calls.at(-1)!.headers['x-key']).toBeUndefined();
@@ -297,13 +297,13 @@ describe('photos to storyboard', () => {
     it('finds the people and places, with ids the app can rely on', async () => {
         answer = () => openaiText(JSON.stringify({
             people: [{ description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2, 9] }],
-            places: [{ description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
+            places: [{ name: 'Old pier', description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
             photos: [{ photo: 2, summary: 'He waves' }],
         }));
         const res = await send('/api/ai/read-photos', { photos: [JPEG, PNG], containsMinors: false });
         expect(await res.json()).toEqual({
             people: [{ id: 'person-1', description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2] }],
-            places: [{ id: 'place-1', description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
+            places: [{ id: 'place-1', name: 'Old pier', description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
             photos: [{ photo: 1, summary: '' }, { photo: 2, summary: 'He waves' }],
             provider: 'openai', model: 'gpt-6-luna',
         });
@@ -311,14 +311,15 @@ describe('photos to storyboard', () => {
     });
 
     const plan = { premise: 'A lost boat', panelCount: 2, language: 'Spanish', cast: [{ id: 'person-1', name: 'Leo', description: 'Gray beard' }], places: [{ id: 'place-1', description: 'A pier', landmarks: ['boat', 'lamp'] }] };
-    const panel = { placeId: 'place-1', shot: 'wide', characters: [{ id: 'person-1', side: 'left' }, { id: 'ghost', side: 'right' }], action: 'Leo looks out', caption: '', dialogue: [{ characterId: 'person-1', text: 'Hola' }] };
+    const panel = { placeId: 'place-1', shot: 'wide', time: 'night', characters: [{ id: 'person-1', side: 'left' }, { id: 'ghost', side: 'right' }], action: 'Leo looks out', caption: '', dialogue: [{ characterId: 'person-1', text: 'Hola' }] };
 
     it('plans the panels in order, using only the given cast and places', async () => {
-        answer = () => openaiText(JSON.stringify({ title: 'El barco', panels: [panel, { ...panel, placeId: 'moon' }, panel] }));
+        answer = () => openaiText(JSON.stringify({ title: 'El barco', panels: [panel, { ...panel, placeId: 'moon', time: 'noonish' }, panel] }));
         const board = await (await send('/api/ai/storyboard', plan)).json();
         expect(board.title).toBe('El barco');
         expect(board.panels.map((p: any) => p.number)).toEqual([1, 2]);
         expect(board.panels[1].placeId).toBe('place-1');
+        expect(board.panels.map((p: any) => p.time)).toEqual(['night', 'day']);
         expect(board.panels[0].characters).toEqual([{ id: 'person-1', side: 'left' }]);
         const prompt = calls[0].body.input[0].content[0].text;
         for (const part of ['A lost boat', 'exactly 2 panels', 'boat, lamp', 'Spanish']) expect(prompt).toContain(part);

@@ -8,9 +8,8 @@
  *   - Injected global fetch routing for VITE_API_URL to automatically target external Render backend when deployed on Vercel
  */
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
 import { AdminApp } from './AdminApp';
 import { MainLayout } from './MainLayout';
 import './index.css';
@@ -93,6 +92,11 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
     }
 }
 
+// Each part loads when it is opened, so a reading link does not download the whole Studio
+const App = React.lazy(() => import('./App'));
+const SharedReader = React.lazy(() => import('./studio/SharedReader').then(m => ({ default: m.SharedReader })));
+const readingToken = window.location.pathname.match(/^\/read\/([\w-]+)\/?$/)?.[1];
+
 const container = document.getElementById('root');
 if (container) {
     const root = createRoot(container);
@@ -103,6 +107,14 @@ if (container) {
             <HelmetProvider>
                 <ErrorBoundary>
                     <AdminApp />
+                </ErrorBoundary>
+            </HelmetProvider>
+        );
+    } else if (readingToken) {
+        root.render(
+            <HelmetProvider>
+                <ErrorBoundary>
+                    <Suspense fallback={null}><SharedReader token={readingToken} /></Suspense>
                 </ErrorBoundary>
             </HelmetProvider>
         );

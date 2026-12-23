@@ -37,6 +37,7 @@ import { drawingRequest, isDrawingRequest, photoRequest, storyboardRequest, tidy
 import { getDbPool, isDatabaseConnected, initializeDatabaseSchema, markDatabaseOffline, resetConnectionState } from './db';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
+import { createStoriesRouter } from './routes/stories';
 import classroomRouter from './routes/classroom';
 import adminRoutesRouter from './routes/admin';
 import adminAiRouter from './routes/admin-ai';
@@ -1953,6 +1954,7 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     // been migrated to extracted routers and removed from this file.
     app.use('/api/v1', apiV1Router);
     app.use('/api/classroom', classroomRouter);
+    app.use('/api/stories', createStoriesRouter({ getPool: () => process.env.DATABASE_URL ? getDbPool() : null, requireUser }));
     app.use('/api/admin', requireAdmin, adminRoutesRouter);
     app.use('/api/admin', requireAdmin, adminAiRouter);
     app.use('/api/admin', requireAdmin, adminUsersRouter);

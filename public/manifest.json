@@ -1,7 +1,7 @@
 {
   "name": "Story.Menu — AI Comic Book & Story Creator",
   "short_name": "Story.Menu",
-  "description": "Create stunning AI-generated comic books and interactive stories in minutes. Powered by Gemini.",
+  "description": "Turn your photos into a comic. Story.Menu plans the story with you, then draws it one panel at a time.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0c0e14",

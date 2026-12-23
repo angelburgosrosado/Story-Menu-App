@@ -38,7 +38,7 @@ var require_main = __commonJS({
     var fs5 = require("fs");
     var path5 = require("path");
     var os2 = require("os");
-    var crypto14 = require("crypto");
+    var crypto15 = require("crypto");
     var TIPS = [
       "\u25C8 encrypted .env [www.dotenvx.com]",
       "\u25C8 secrets for agents [www.dotenvx.com]",
@@ -61,8 +61,8 @@ var require_main = __commonJS({
     function supportsAnsi() {
       return process.stdout.isTTY;
     }
-    function dim(text2) {
-      return supportsAnsi() ? `\x1B[2m${text2}\x1B[0m` : text2;
+    function dim(text3) {
+      return supportsAnsi() ? `\x1B[2m${text3}\x1B[0m` : text3;
     }
     var LINE = /(?:^|^)\s*(?:export\s+)?([\w.-]+)(?:\s*=\s*?|:\s+?)(\s*'(?:\\'|[^'])*'|\s*"(?:\\"|[^"])*"|\s*`(?:\\`|[^`])*`|[^#\r\n]+)?\s*(?:#.*)?(?:$|$)/mg;
     function parse2(src) {
@@ -282,7 +282,7 @@ var require_main = __commonJS({
       const authTag = ciphertext.subarray(-16);
       ciphertext = ciphertext.subarray(12, -16);
       try {
-        const aesgcm = crypto14.createDecipheriv("aes-256-gcm", key, nonce);
+        const aesgcm = crypto15.createDecipheriv("aes-256-gcm", key, nonce);
         aesgcm.setAuthTag(authTag);
         return `${aesgcm.update(ciphertext)}${aesgcm.final()}`;
       } catch (error) {
@@ -376,7 +376,7 @@ var init_i18nModeration = __esm({
     getModerationConfig = (region = "GLOBAL") => {
       return REGIONAL_MODERATION_SETTINGS[region] || REGIONAL_MODERATION_SETTINGS["GLOBAL"];
     };
-    passesLocalFilter = (text2) => {
+    passesLocalFilter = (text3) => {
       return true;
     };
   }
@@ -417,11 +417,11 @@ var init_core = __esm({
     };
     toDataUrl = (picture) => `data:${picture.mimeType};base64,${picture.data}`;
     PHOTO_IN_TEXT = /(?:data:image\/[\w.+-]+;base64,)?[A-Za-z0-9+/]{200,}=*/;
-    takePhotoOutOfText = (text2) => {
-      if (typeof text2 !== "string") return { text: text2 };
-      const photo = text2.match(PHOTO_IN_TEXT)?.[0];
-      if (!photo) return { text: text2 };
-      const rest = text2.replace(new RegExp(PHOTO_IN_TEXT, "g"), "").replace(/whose appearance is defined by this photo:\s*/i, "").trim();
+    takePhotoOutOfText = (text3) => {
+      if (typeof text3 !== "string") return { text: text3 };
+      const photo = text3.match(PHOTO_IN_TEXT)?.[0];
+      if (!photo) return { text: text3 };
+      const rest = text3.replace(new RegExp(PHOTO_IN_TEXT, "g"), "").replace(/whose appearance is defined by this photo:\s*/i, "").trim();
       return { text: rest, photo };
     };
   }
@@ -833,9 +833,9 @@ var init_values = __esm({
       return n;
     };
     CREDENTIAL_OPTIONS = ["apiKey", "authToken", "credentials", "config", "profile"];
-    safeJSON = (text2) => {
+    safeJSON = (text3) => {
       try {
-        return JSON.parse(text2);
+        return JSON.parse(text3);
       } catch (err) {
         return void 0;
       }
@@ -2996,7 +2996,7 @@ async function* _iterSSEMessages(response, controller, idleTimeout) {
     throw new AnthropicError(`Attempted to iterate over a response with no body`);
   }
   const decoder2 = new TextDecoder("utf-8", { ignoreBOM: true });
-  let text2 = "";
+  let text3 = "";
   let endsWithCR = false;
   let event = null;
   let data = [];
@@ -3031,39 +3031,39 @@ async function* _iterSSEMessages(response, controller, idleTimeout) {
     if (chunk == null)
       continue;
     const decoded = decoder2.decode(typeof chunk === "string" ? encodeUTF8(chunk) : chunk, { stream: true });
-    text2 += decoded;
+    text3 += decoded;
     if (!endsWithCR && !decoded.includes("\n") && !decoded.includes("\r"))
       continue;
     let start = 0;
-    if (!text2.includes("\r")) {
+    if (!text3.includes("\r")) {
       let end;
-      while ((end = text2.indexOf("\n", start)) !== -1) {
-        const sse = takeLine(text2.slice(start, end));
+      while ((end = text3.indexOf("\n", start)) !== -1) {
+        const sse = takeLine(text3.slice(start, end));
         start = end + 1;
         if (sse)
           yield sse;
       }
     } else {
-      for (let i2 = 0; i2 < text2.length; i2++) {
-        const char = text2[i2];
+      for (let i2 = 0; i2 < text3.length; i2++) {
+        const char = text3[i2];
         if (char !== "\n" && char !== "\r")
           continue;
-        if (char === "\r" && i2 + 1 === text2.length)
+        if (char === "\r" && i2 + 1 === text3.length)
           break;
-        const sse = takeLine(text2.slice(start, i2));
-        if (char === "\r" && text2[i2 + 1] === "\n")
+        const sse = takeLine(text3.slice(start, i2));
+        if (char === "\r" && text3[i2 + 1] === "\n")
           i2++;
         start = i2 + 1;
         if (sse)
           yield sse;
       }
     }
-    text2 = text2.slice(start);
-    endsWithCR = text2.endsWith("\r");
+    text3 = text3.slice(start);
+    endsWithCR = text3.endsWith("\r");
   }
-  text2 += decoder2.decode();
-  if (text2) {
-    for (const line of text2.replace(/\r$/, "").split(/\r\n|[\n\r]/)) {
+  text3 += decoder2.decode();
+  if (text3) {
+    for (const line of text3.replace(/\r$/, "").split(/\r\n|[\n\r]/)) {
       const sse = takeLine(line);
       if (sse)
         yield sse;
@@ -3542,8 +3542,8 @@ function headerValue(value, type) {
   return typeof type === "object" ? items : value;
 }
 function summedEntries(data, { over, types: types3, otherwise }) {
-  const list2 = dig(data, over);
-  const entries = Array.isArray(list2) ? list2.filter((entry) => types3.includes(entry?.type)) : [];
+  const list3 = dig(data, over);
+  const entries = Array.isArray(list3) ? list3.filter((entry) => types3.includes(entry?.type)) : [];
   return entries.length > 0 ? entries : [dig(data, otherwise)];
 }
 function serverAttributes(url) {
@@ -3919,8 +3919,8 @@ async function defaultParseResponse(client, props) {
       const json = await readBody(props, () => response.json());
       return addResponseIDs(json, response);
     }
-    const text2 = await readBody(props, () => response.text());
-    return text2;
+    const text3 = await readBody(props, () => response.text());
+    return text3;
   })().finally(() => {
     if (!props.options.stream && !props.options.__binaryResponse) {
       releaseRequestSignal(props.controller);
@@ -4261,8 +4261,8 @@ function setContentAttributes(span, attributes, limit2) {
   };
   const values = {};
   const blocks = toolResult?.map((block) => JSON.stringify(block));
-  const length = [...stopSequences ?? [], ...blocks ?? []].reduce((sum, text2) => sum + text2.length + 1, 2) + serialize(others, values) + serialize(messages, values);
-  const sizeOf = 3 * length <= limit2 ? (text2) => 3 * text2.length : utf8Length;
+  const length = [...stopSequences ?? [], ...blocks ?? []].reduce((sum, text3) => sum + text3.length + 1, 2) + serialize(others, values) + serialize(messages, values);
+  const sizeOf = 3 * length <= limit2 ? (text3) => 3 * text3.length : utf8Length;
   const sizeOfMessages = () => Object.keys(messages).reduce((sum, key) => sum + sizeOf(values[key] ?? ""), 0);
   const stopSequencesSize = stopSequences?.reduce((sum, each) => sum + sizeOf(each), 0) ?? 0;
   const keepsStopSequences = stopSequences !== void 0 && stopSequencesSize <= limit2;
@@ -4381,15 +4381,15 @@ function truncateToolResultContent(blocks, limit2, sizeOf) {
   }
   return { json: "[" + kept.join(",") + "]", size, truncated: kept.length < blocks.length };
 }
-function utf8Length(text2) {
+function utf8Length(text3) {
   let size = 0;
-  for (let index = 0; index < text2.length; index++) {
-    const unit = text2.charCodeAt(index);
+  for (let index = 0; index < text3.length; index++) {
+    const unit = text3.charCodeAt(index);
     if (unit < 128) {
       size += 1;
     } else if (unit < 2048) {
       size += 2;
-    } else if (unit >= 55296 && unit < 56320 && (text2.charCodeAt(index + 1) & 64512) === 56320) {
+    } else if (unit >= 55296 && unit < 56320 && (text3.charCodeAt(index + 1) & 64512) === 56320) {
       size += 4;
       index++;
     } else {
@@ -8387,13 +8387,13 @@ var uuid4;
 var init_uuid = __esm({
   "node_modules/@anthropic-ai/sdk/internal/utils/uuid.mjs"() {
     uuid4 = function() {
-      const { crypto: crypto14 } = globalThis;
-      if (crypto14?.randomUUID) {
-        uuid4 = crypto14.randomUUID.bind(crypto14);
-        return crypto14.randomUUID();
+      const { crypto: crypto15 } = globalThis;
+      if (crypto15?.randomUUID) {
+        uuid4 = crypto15.randomUUID.bind(crypto15);
+        return crypto15.randomUUID();
       }
       const u8 = new Uint8Array(1);
-      const randomByte = crypto14 ? () => crypto14.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
+      const randomByte = crypto15 ? () => crypto15.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
       return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ randomByte() & 15 >> +c / 4).toString(16));
     };
   }
@@ -8898,11 +8898,11 @@ var init_ToolError = __esm({
 });
 
 // node_modules/@anthropic-ai/sdk/lib/internal/toolsets/sanitize.mjs
-function wellFormed(text2) {
-  return text2.replace(LONE_SURROGATE_RE, "\uFFFD");
+function wellFormed(text3) {
+  return text3.replace(LONE_SURROGATE_RE, "\uFFFD");
 }
-function oneLine(text2, limit2 = FIELD_MAX) {
-  return cutPoints(wellFormed(text2).replace(CONTROL_RE, " ").trim(), limit2);
+function oneLine(text3, limit2 = FIELD_MAX) {
+  return cutPoints(wellFormed(text3).replace(CONTROL_RE, " ").trim(), limit2);
 }
 function logSafe(name) {
   return oneLine(name, LOG_MAX);
@@ -8916,18 +8916,18 @@ function thrownErrorText(e2) {
 function errorText(error) {
   return cutPoints(wellFormed(thrownErrorText(error)), FIELD_MAX);
 }
-function cutPoints(text2, limit2) {
-  if (text2.length <= limit2)
-    return text2;
+function cutPoints(text3, limit2) {
+  if (text3.length <= limit2)
+    return text3;
   let end = 0;
   let points = 0;
-  for (const ch of text2) {
+  for (const ch of text3) {
     if (points === limit2)
       break;
     points += 1;
     end += ch.length;
   }
-  return text2.slice(0, end);
+  return text3.slice(0, end);
 }
 function errorTextContent(content) {
   if (typeof content === "string")
@@ -8996,8 +8996,8 @@ function toSendable(call2, outcome) {
     JSON.stringify(sent);
     return { ...outcome, content, sent };
   } catch {
-    const text2 = `tool '${call2.name}' returned neither a string nor content blocks`;
-    return { content: text2, isError: true, sent: toSessionContent(text2) };
+    const text3 = `tool '${call2.name}' returned neither a string nor content blocks`;
+    return { content: text3, isError: true, sent: toSessionContent(text3) };
   }
 }
 function toSessionContent(content) {
@@ -9687,8 +9687,8 @@ var init_SessionToolRunner = __esm({
           if (!failure2)
             return { result, posted: true };
           if (failure2 instanceof APIError && (failure2.status === 400 || failure2.status === 413)) {
-            const text2 = `The API refused the result of tool '${call2.name}': ${failure2.message}`;
-            const errorResult = buildResultEvent(call2, [{ type: "text", text: text2 }], true);
+            const text3 = `The API refused the result of tool '${call2.name}': ${failure2.message}`;
+            const errorResult = buildResultEvent(call2, [{ type: "text", text: text3 }], true);
             if (!await __classPrivateFieldGet(this, _ResultPoster_instances, "m", _ResultPoster_send).call(this, errorResult))
               return { result: errorResult, posted: true };
           }
@@ -10825,33 +10825,33 @@ var init_node3 = __esm({
 
 // node_modules/@anthropic-ai/sdk/internal/secure-process/node.mjs
 function args(strings, ...values) {
-  const list2 = [];
+  const list3 = [];
   strings.forEach((literal, i2) => {
     const words2 = literal.split(/[ \t\n\v\f\r]+/);
     if (i2 > 0 && (words2.shift() !== "" || words2.length === 0 && i2 < values.length)) {
       throw invalid("value " + i2 + " must be followed by whitespace");
     }
     const prefix = i2 < values.length ? words2.pop() : "";
-    list2.push(...words2.filter((word) => word !== ""));
+    list3.push(...words2.filter((word) => word !== ""));
     if (i2 === values.length)
       return;
     const value = values[i2];
     const position = "value " + (i2 + 1);
-    const text2 = value instanceof TrustedPath || value instanceof SubprocessPath ? value.value : value;
-    if (typeof text2 !== "string")
+    const text3 = value instanceof TrustedPath || value instanceof SubprocessPath ? value.value : value;
+    if (typeof text3 !== "string")
       throw invalid(position + " is not a string, a TrustedPath or a SubprocessPath");
-    if (text2.includes("\0"))
+    if (text3.includes("\0"))
       throw invalid(position + " contains a NUL");
-    if (new RegExp("\\p{Cs}", "u").test(text2))
+    if (new RegExp("\\p{Cs}", "u").test(text3))
       throw invalid(position + " is not Unicode text");
     if (/^-+$/.test(prefix))
       throw invalid(position + " would name the option itself");
-    if (prefix === "" && text2.startsWith("-")) {
+    if (prefix === "" && text3.startsWith("-")) {
       throw invalid(position + " starts with '-'. Attach it to literal text, as in --option=${value} or ./${value}");
     }
-    list2.push(prefix + text2);
+    list3.push(prefix + text3);
   });
-  return new Args(list2);
+  return new Args(list3);
 }
 async function run(program, args2, options) {
   const name = program.parts.name;
@@ -10891,11 +10891,11 @@ async function run(program, args2, options) {
     throw new SecureProcessError("unexpected-exit", name, { ...facts, fact: ending.code });
   return { exit: options.exits[ending.code], stdout: stdout.text() };
 }
-function sweep(children, list2) {
+function sweep(children, list3) {
   const end = performance.now() + REAP_MS;
   let more = true;
   while (more) {
-    const table = list2();
+    const table = list3();
     more = children.map((child) => child.sweep(table)).includes(true) && LINUX && performance.now() < end;
   }
 }
@@ -11088,9 +11088,9 @@ var init_node4 = __esm({
     })();
     Args = /* @__PURE__ */ (() => {
       class Args2 {
-        constructor(list2) {
+        constructor(list3) {
           _Args_list.set(this, void 0);
-          __classPrivateFieldSet(this, _Args_list, list2, "f");
+          __classPrivateFieldSet(this, _Args_list, list3, "f");
         }
         get list() {
           return __classPrivateFieldGet(this, _Args_list, "f");
@@ -11163,8 +11163,8 @@ var init_node4 = __esm({
         if (options.signal?.aborted)
           throw new SecureProcessError("aborted", __classPrivateFieldGet(this, _Session_name, "f"), { cause: options.signal.reason });
         const marker = "end-" + crypto2.randomBytes(16).toString("hex");
-        const text2 = input(marker);
-        if (new RegExp("\\p{Cs}", "u").test(text2))
+        const text3 = input(marker);
+        if (new RegExp("\\p{Cs}", "u").test(text3))
           throw invalid("input is not Unicode text", __classPrivateFieldGet(this, _Session_name, "f"));
         if (this.closed) {
           await __classPrivateFieldGet(this, _Session_instances, "m", _Session_stop).call(this, "closed");
@@ -11178,7 +11178,7 @@ var init_node4 = __esm({
           await new Promise((resolve, reject) => {
             __classPrivateFieldSet(this, _Session_waiting, { stdout, stderr, resolve, reject }, "f");
             unlimit = limits(options, (why) => void __classPrivateFieldGet(this, _Session_instances, "m", _Session_stop).call(this, why, { cause: options.signal?.reason }));
-            __classPrivateFieldGet(this, _Session_child, "f").proc.stdin.write(text2);
+            __classPrivateFieldGet(this, _Session_child, "f").proc.stdin.write(text3);
           });
         } finally {
           unlimit();
@@ -11583,8 +11583,8 @@ function markerSha(memoryStoreId) {
   return sha256(`version ${MARKER_VERSION}
 ${memoryStoreId}`);
 }
-function sha256(text2) {
-  return crypto2.createHash("sha256").update(text2, "utf-8").digest("hex");
+function sha256(text3) {
+  return crypto2.createHash("sha256").update(text3, "utf-8").digest("hex");
 }
 function fold2(p) {
   return foldName(p, false);
@@ -12851,7 +12851,7 @@ async function readRangeStreaming(root, rel, filePath, startLine, endLine, limit
   const lines = new LineRangeCollector(filePath, startLine, endLine, limit2);
   if (lines.rangeIsEmpty())
     return "";
-  const text2 = await root.readStream(rel, async ({ chunks }) => {
+  const text3 = await root.readStream(rel, async ({ chunks }) => {
     for await (const chunk of chunks) {
       lines.collectFrom(chunk);
       if (lines.rangeIsCollected())
@@ -12859,7 +12859,7 @@ async function readRangeStreaming(root, rel, filePath, startLine, endLine, limit
     }
     return lines.text();
   });
-  return text2 ?? "";
+  return text3 ?? "";
 }
 function betaWriteTool(ctx) {
   rejectUnrestrictedPaths(ctx.unrestrictedPaths);
@@ -13018,9 +13018,9 @@ function parseGlob(pattern) {
   return [...patterns].map((p) => path2.posix.normalize(`./${p}`).replace(/(^|\/)\*\*$/, "$&/*").split("/").map((part) => part === "**" ? part : nameRegExp(part)));
 }
 function nameRegExp(glob) {
-  const escape2 = (text2) => text2.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-  const [first, ...rest] = glob.split(/\*+/).map((text2) => text2.replace(/\[([!^]?)([^\]]+)\]|./gsu, (char, not, set) => set ? `[${not && "^"}${escape2(set)}]` : char === "?" ? "." : escape2(char)));
-  const stars = rest.map((text2, i2) => i2 < rest.length - 1 ? `(?=(.*?${text2}))\\${i2 + 1}` : `.*${text2}`);
+  const escape2 = (text3) => text3.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const [first, ...rest] = glob.split(/\*+/).map((text3) => text3.replace(/\[([!^]?)([^\]]+)\]|./gsu, (char, not, set) => set ? `[${not && "^"}${escape2(set)}]` : char === "?" ? "." : escape2(char)));
+  const stars = rest.map((text3, i2) => i2 < rest.length - 1 ? `(?=(.*?${text3}))\\${i2 + 1}` : `.*${text3}`);
   const start = /^[*?[]/.test(glob) ? "^(?!\\.)" : "^";
   const flags2 = ["darwin", "win32"].includes(process.platform) ? "isu" : "su";
   try {
@@ -13409,15 +13409,15 @@ command timed out after ${timeoutMs / 1e3}s
           __classPrivateFieldSet(this, _SavedOutput_liveDirs, liveDirs, "f");
         }
         /** Resolves with the sentence that names the file, which is empty if it could not be written. */
-        replace(text2, cut) {
+        replace(text3, cut) {
           const saved = this.remove().then(async () => {
             const tmp = Root.at(TrustedPath.trust(os.tmpdir()), ROOT_OPTIONS2);
             __classPrivateFieldSet(this, _SavedOutput_root, await tmp.createRoot(`bash-output-${crypto2.randomUUID()}`), "f");
             __classPrivateFieldSet(this, _SavedOutput_dir, (await __classPrivateFieldGet(this, _SavedOutput_root, "f").pathForSubprocess("")).value, "f");
             __classPrivateFieldGet(this, _SavedOutput_liveDirs, "f").add(__classPrivateFieldGet(this, _SavedOutput_dir, "f"));
             const file = `${crypto2.randomUUID()}.txt`;
-            const bytes = Buffer.alloc(Math.min(Buffer.byteLength(text2), BASH_SAVED_OUTPUT_BYTES));
-            await __classPrivateFieldGet(this, _SavedOutput_root, "f").write(file, bytes.subarray(0, bytes.write(text2)), { ifExists: "refuse" });
+            const bytes = Buffer.alloc(Math.min(Buffer.byteLength(text3), BASH_SAVED_OUTPUT_BYTES));
+            await __classPrivateFieldGet(this, _SavedOutput_root, "f").write(file, bytes.subarray(0, bytes.write(text3)), { ifExists: "refuse" });
             const what = cut ? `First ${BASH_SAVED_OUTPUT_BYTES >> 20} MiB of output` : "Full output";
             const where = path2.join(__classPrivateFieldGet(this, _SavedOutput_dir, "f"), file);
             return `${what} saved to: ${where} \u2014 use read with view_range to read specific portions. `;
@@ -13465,15 +13465,15 @@ command timed out after ${timeoutMs / 1e3}s
             throw new ToolError(BASH_COMMAND_NOT_RUN);
           const savedOutput = __classPrivateFieldGet(this, _Shell_savedOutput, "f");
           const { output, exitCode } = await bash.run(command, { timeoutMs, signal, savedOutput });
-          let text2 = bash.closed ? `${output || "(no output)"}
+          let text3 = bash.closed ? `${output || "(no output)"}
 ${BASH_SHELL_GONE}` : output;
           const note = await __classPrivateFieldGet(this, _Shell_ctx, "f")._saveMemoryFiles?.(signal);
           if (note)
-            text2 = `${text2 || "(no output)"}
+            text3 = `${text3 || "(no output)"}
 ${note}`;
           if (exitCode !== 0)
-            throw new ToolError(text2 || "(no output)");
-          return text2;
+            throw new ToolError(text3 || "(no output)");
+          return text3;
         }
         async restart() {
           await this.kill();
@@ -39098,12 +39098,12 @@ function requireSecureTokenEndpoint(baseURL) {
   throw new WorkloadIdentityError(`Refusing to send credential over non-https token endpoint "${baseURL}"`);
 }
 async function parseTokenResponse(resp, requestId) {
-  const text2 = await readLimitedText(resp);
+  const text3 = await readLimitedText(resp);
   let data;
   try {
-    data = JSON.parse(text2);
+    data = JSON.parse(text3);
   } catch {
-    throw new WorkloadIdentityError(`Token endpoint returned non-JSON response (status ${resp.status})`, resp.status, redactSensitive(text2), requestId);
+    throw new WorkloadIdentityError(`Token endpoint returned non-JSON response (status ${resp.status})`, resp.status, redactSensitive(text3), requestId);
   }
   if (!data.access_token) {
     throw new WorkloadIdentityError(`Token endpoint response missing access_token: ${JSON.stringify(redactSensitive(data))}`, resp.status, redactSensitive(data), requestId);
@@ -39551,8 +39551,8 @@ function oidcFederationProvider(config) {
     }
     const requestId = resp.headers.get("Request-Id");
     if (!resp.ok) {
-      const text2 = await resp.text().catch(() => "");
-      const redacted = redactSensitive(text2);
+      const text3 = await resp.text().catch(() => "");
+      const redacted = redactSensitive(text3);
       let hint = "";
       if (resp.status === 401) {
         const hintMiddle = config.workspaceId ? "" : "If your federation rule is scoped to multiple workspaces, set the ANTHROPIC_WORKSPACE_ID environment variable, the 'workspace_id' config key, or the `workspaceId` option. ";
@@ -39640,8 +39640,8 @@ function userOAuthProvider(config) {
     }
     const requestId = resp.headers.get("Request-Id");
     if (!resp.ok) {
-      const text2 = await resp.text().catch(() => "");
-      throw new WorkloadIdentityError(`User OAuth refresh failed (HTTP ${resp.status}): ${redactSensitive(text2)}`, resp.status, redactSensitive(text2), requestId);
+      const text3 = await resp.text().catch(() => "");
+      throw new WorkloadIdentityError(`User OAuth refresh failed (HTTP ${resp.status}): ${redactSensitive(text3)}`, resp.status, redactSensitive(text3), requestId);
     }
     const data = await parseTokenResponse(resp, requestId);
     const expiresIn = Number(data.expires_in);
@@ -40090,8 +40090,8 @@ var init_client = __esm({
           const given = { apiKey, authToken, ...opts };
           const passed = CREDENTIAL_OPTIONS.filter((name) => given[name] != null);
           if (passed.length > 1) {
-            const list2 = (names) => names.map((name) => `\`${name}\``).join(", ");
-            throw new TypeError(`Pass at most one of ${list2(CREDENTIAL_OPTIONS)}. Received ${list2(passed)}.`);
+            const list3 = (names) => names.map((name) => `\`${name}\``).join(", ");
+            throw new TypeError(`Pass at most one of ${list3(CREDENTIAL_OPTIONS)}. Received ${list3(passed)}.`);
           }
           const [passedName] = passed;
           const env2 = passedName != null ? null : {
@@ -41174,9 +41174,9 @@ ${prompt}` : prompt;
         const data = await response.json();
         const parts = (data.output || []).flatMap((item) => item.content || []);
         if (parts.some((part) => part.type === "refusal")) throw new AiError("blocked", "OpenAI would not write this. Try describing it differently.");
-        const text2 = parts.filter((part) => part.type === "output_text").map((part) => part.text).join("");
-        if (!text2 || data.status === "incomplete") throw new AiError("failed", "OpenAI did not finish writing. Please try again.");
-        return { text: text2, usage: { tokensIn: data.usage?.input_tokens || 0, tokensOut: data.usage?.output_tokens || 0 } };
+        const text3 = parts.filter((part) => part.type === "output_text").map((part) => part.text).join("");
+        if (!text3 || data.status === "incomplete") throw new AiError("failed", "OpenAI did not finish writing. Please try again.");
+        return { text: text3, usage: { tokensIn: data.usage?.input_tokens || 0, tokensOut: data.usage?.output_tokens || 0 } };
       },
       async draw({ prompt, references = [], aspectRatio = "3:4", draft }) {
         checkReferenceCount("OpenAI", references, 16);
@@ -41222,9 +41222,9 @@ ${prompt}` : prompt;
           throw new AiError("failed", "Anthropic Claude could not be reached.");
         }
         if (message2.stop_reason === "refusal") throw new AiError("blocked", "Anthropic Claude would not write this. Try describing it differently.");
-        const text2 = message2.content.map((block) => block.type === "text" ? block.text : "").join("");
-        if (!text2 || message2.stop_reason !== "end_turn") throw new AiError("failed", "Anthropic Claude did not finish writing. Please try again.");
-        return { text: text2, usage: { tokensIn: message2.usage.input_tokens, tokensOut: message2.usage.output_tokens } };
+        const text3 = message2.content.map((block) => block.type === "text" ? block.text : "").join("");
+        if (!text3 || message2.stop_reason !== "end_turn") throw new AiError("failed", "Anthropic Claude did not finish writing. Please try again.");
+        return { text: text3, usage: { tokensIn: message2.usage.input_tokens, tokensOut: message2.usage.output_tokens } };
       }
     };
     isBflAddress = (address) => {
@@ -41283,15 +41283,15 @@ ${prompt}` : prompt;
       keyNames: ["ELEVENLABS_API_KEY"],
       minors: { canApprove: false, note: "Reads text aloud and never receives photos." },
       model: () => "eleven_flash_v2_5",
-      async speak({ text: text2 }) {
+      async speak({ text: text3 }) {
         const voice = env("ELEVENLABS_VOICE_ID") || "JBFqnCBsd6RMkjVDRZzb";
         const response = await postJson(
           "ElevenLabs",
           `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=pcm_24000`,
           { "xi-api-key": env("ELEVENLABS_API_KEY") },
-          { text: text2, model_id: elevenlabs.model("speech", {}) }
+          { text: text3, model_id: elevenlabs.model("speech", {}) }
         );
-        return { pcm: Buffer.from(await response.arrayBuffer()).toString("base64"), usage: { tokensIn: text2.length, tokensOut: 0 } };
+        return { pcm: Buffer.from(await response.arrayBuffer()).toString("base64"), usage: { tokensIn: text3.length, tokensOut: 0 } };
       }
     };
     SAFETY_CATEGORIES = [
@@ -41361,8 +41361,8 @@ ${prompt}` : prompt;
         if (!picture?.data) throw new AiError("failed", "Google did not return a picture. Please try again.");
         return { picture: { mimeType: picture.mimeType || "image/png", data: picture.data }, usage };
       },
-      async speak({ text: text2, voice }, ctx) {
-        const { response, usage } = await askGoogle(ctx, google.model("speech", ctx), [{ parts: [{ text: text2 }] }], {
+      async speak({ text: text3, voice }, ctx) {
+        const { response, usage } = await askGoogle(ctx, google.model("speech", ctx), [{ parts: [{ text: text3 }] }], {
           responseModalities: ["AUDIO"],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || "Zephyr" } } }
         });
@@ -41409,21 +41409,21 @@ var init_ai = __esm({
       if (usable.length) throw new AiError("not_allowed_for_minors", "None of the AI services set up here is approved for photos of people under 18. An admin can approve one in the server settings.");
       throw new AiError("not_configured", `No AI service is set up for ${JOB[capability]}. Ask an admin to add a key.`);
     };
-    checkWords = (text2) => {
-      if (!passesLocalFilter(text2)) throw new AiError("blocked", "This contains words the app does not allow.");
+    checkWords = (text3) => {
+      if (!passesLocalFilter(text3)) throw new AiError("blocked", "This contains words the app does not allow.");
     };
     describe = (provider, capability, ctx) => ({ provider: provider.id, model: provider.model(capability, ctx) });
     writeText2 = async (request, choice = {}, ctx = {}) => {
       const provider = chooseProvider("text", choice, ctx);
       checkWords(request.prompt);
-      const { text: text2, usage } = await provider.write(request, ctx);
-      return { text: text2.trim(), usage, ...describe(provider, "text", ctx) };
+      const { text: text3, usage } = await provider.write(request, ctx);
+      return { text: text3.trim(), usage, ...describe(provider, "text", ctx) };
     };
-    parseJson = (text2) => JSON.parse(text2.replace(/```(?:json)?/gi, "").trim());
+    parseJson = (text3) => JSON.parse(text3.replace(/```(?:json)?/gi, "").trim());
     writeJson = async (request, choice = {}, ctx = {}) => {
-      const { text: text2, ...rest } = await writeText2(request, choice, ctx);
+      const { text: text3, ...rest } = await writeText2(request, choice, ctx);
       try {
-        return { value: parseJson(text2), ...rest };
+        return { value: parseJson(text3), ...rest };
       } catch {
         throw new AiError("failed", "The writer sent back something unreadable. Please try again.");
       }
@@ -41866,8 +41866,8 @@ var require_common = __commonJS({
       }
       function redactString(obj, key) {
         if (typeof obj === "object" && obj !== null && typeof obj[key] === "string") {
-          const text2 = obj[key];
-          if (/grant_type=/i.test(text2) || /assertion=/i.test(text2) || /secret/i.test(text2)) {
+          const text3 = obj[key];
+          if (/grant_type=/i.test(text3) || /assertion=/i.test(text3) || /secret/i.test(text3)) {
             obj[key] = REDACT;
           }
         }
@@ -48524,8 +48524,8 @@ var init_body = __esm({
        * @return  Promise
        */
       async json() {
-        const text2 = await this.text();
-        return JSON.parse(text2);
+        const text3 = await this.text();
+        return JSON.parse(text3);
       }
       /**
        * Decode response as text
@@ -51677,18 +51677,18 @@ var require_parse = __commonJS({
         n: "\n",
         r: "\r",
         t: "	"
-      }, text2, error = function(m2) {
+      }, text3, error = function(m2) {
         throw {
           name: "SyntaxError",
           message: m2,
           at,
-          text: text2
+          text: text3
         };
       }, next = function(c) {
         if (c && c !== ch) {
           error("Expected '" + c + "' instead of '" + ch + "'");
         }
-        ch = text2.charAt(at);
+        ch = text3.charAt(at);
         at += 1;
         return ch;
       }, number = function() {
@@ -51735,12 +51735,12 @@ var require_parse = __commonJS({
           var startAt = at;
           while (next()) {
             if (ch === '"') {
-              if (at - 1 > startAt) string2 += text2.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
               next();
               return string2;
             }
             if (ch === "\\") {
-              if (at - 1 > startAt) string2 += text2.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
               next();
               if (ch === "u") {
                 uffff = 0;
@@ -51873,7 +51873,7 @@ var require_parse = __commonJS({
       };
       return function(source, reviver) {
         var result;
-        text2 = source + "";
+        text3 = source + "";
         at = 0;
         ch = " ";
         result = value();
@@ -52775,8 +52775,8 @@ var require_crypto = __commonJS({
         const result = new TextDecoder().decode(uint8array);
         return result;
       }
-      encodeBase64StringUtf8(text2) {
-        const uint8array = new TextEncoder().encode(text2);
+      encodeBase64StringUtf8(text3) {
+        const uint8array = new TextEncoder().encode(text3);
         const result = base64js.fromByteArray(uint8array);
         return result;
       }
@@ -52821,22 +52821,22 @@ var require_crypto2 = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NodeCrypto = void 0;
-    var crypto14 = require("crypto");
+    var crypto15 = require("crypto");
     var NodeCrypto = class {
       async sha256DigestBase64(str) {
-        return crypto14.createHash("sha256").update(str).digest("base64");
+        return crypto15.createHash("sha256").update(str).digest("base64");
       }
       randomBytesBase64(count2) {
-        return crypto14.randomBytes(count2).toString("base64");
+        return crypto15.randomBytes(count2).toString("base64");
       }
       async verify(pubkey, data, signature) {
-        const verifier = crypto14.createVerify("RSA-SHA256");
+        const verifier = crypto15.createVerify("RSA-SHA256");
         verifier.update(data);
         verifier.end();
         return verifier.verify(pubkey, signature, "base64");
       }
       async sign(privateKey, data) {
-        const signer = crypto14.createSign("RSA-SHA256");
+        const signer = crypto15.createSign("RSA-SHA256");
         signer.update(data);
         signer.end();
         return signer.sign(privateKey, "base64");
@@ -52844,8 +52844,8 @@ var require_crypto2 = __commonJS({
       decodeBase64StringUtf8(base64) {
         return Buffer.from(base64, "base64").toString("utf-8");
       }
-      encodeBase64StringUtf8(text2) {
-        return Buffer.from(text2, "utf-8").toString("base64");
+      encodeBase64StringUtf8(text3) {
+        return Buffer.from(text3, "utf-8").toString("base64");
       }
       /**
        * Computes the SHA-256 hash of the provided string.
@@ -52854,7 +52854,7 @@ var require_crypto2 = __commonJS({
        *   string in hexadecimal encoding.
        */
       async sha256DigestHex(str) {
-        return crypto14.createHash("sha256").update(str).digest("hex");
+        return crypto15.createHash("sha256").update(str).digest("hex");
       }
       /**
        * Computes the HMAC hash of a message using the provided crypto key and the
@@ -52866,7 +52866,7 @@ var require_crypto2 = __commonJS({
        */
       async signWithHmacSha256(key, msg) {
         const cryptoKey = typeof key === "string" ? key : toBuffer(key);
-        return toArrayBuffer(crypto14.createHmac("sha256", cryptoKey).update(msg).digest());
+        return toArrayBuffer(crypto15.createHmac("sha256", cryptoKey).update(msg).digest());
       }
     };
     exports2.NodeCrypto = NodeCrypto;
@@ -53781,10 +53781,10 @@ var require_oauth2client = __commonJS({
        * https://github.com/googleapis/google-auth-library-nodejs/blob/main/samples/oauth2-codeVerifier.js
        */
       async generateCodeVerifierAsync() {
-        const crypto14 = (0, crypto_1.createCrypto)();
-        const randomString = crypto14.randomBytesBase64(96);
+        const crypto15 = (0, crypto_1.createCrypto)();
+        const randomString = crypto15.randomBytesBase64(96);
         const codeVerifier = randomString.replace(/\+/g, "~").replace(/=/g, "_").replace(/\//g, "-");
-        const unencodedCodeChallenge = await crypto14.sha256DigestBase64(codeVerifier);
+        const unencodedCodeChallenge = await crypto15.sha256DigestBase64(codeVerifier);
         const codeChallenge = unencodedCodeChallenge.split("=")[0].replace(/\+/g, "-").replace(/\//g, "_");
         return { codeVerifier, codeChallenge };
       }
@@ -54225,7 +54225,7 @@ var require_oauth2client = __commonJS({
        * @return Returns a promise resolving to LoginTicket on verification.
        */
       async verifySignedJwtWithCertsAsync(jwt, certs, requiredAudience, issuers, maxExpiry) {
-        const crypto14 = (0, crypto_1.createCrypto)();
+        const crypto15 = (0, crypto_1.createCrypto)();
         if (!maxExpiry) {
           maxExpiry = _OAuth2Client.DEFAULT_MAX_TOKEN_LIFETIME_SECS_;
         }
@@ -54238,7 +54238,7 @@ var require_oauth2client = __commonJS({
         let envelope;
         let payload;
         try {
-          envelope = JSON.parse(crypto14.decodeBase64StringUtf8(segments[0]));
+          envelope = JSON.parse(crypto15.decodeBase64StringUtf8(segments[0]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token envelope: ${segments[0]}': ${err.message}`;
@@ -54249,7 +54249,7 @@ var require_oauth2client = __commonJS({
           throw new Error("Can't parse token envelope: " + segments[0]);
         }
         try {
-          payload = JSON.parse(crypto14.decodeBase64StringUtf8(segments[1]));
+          payload = JSON.parse(crypto15.decodeBase64StringUtf8(segments[1]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token payload '${segments[0]}`;
@@ -54266,7 +54266,7 @@ var require_oauth2client = __commonJS({
         if (envelope.alg === "ES256") {
           signature = formatEcdsa.joseToDer(signature, "ES256").toString("base64");
         }
-        const verified = await crypto14.verify(cert2, signed, signature);
+        const verified = await crypto15.verify(cert2, signed, signature);
         if (!verified) {
           throw new Error("Invalid token signature: " + jwt);
         }
@@ -54641,14 +54641,14 @@ var require_buffer_equal_constant_time = __commonJS({
 var require_jwa = __commonJS({
   "node_modules/jwa/index.js"(exports2, module2) {
     var Buffer4 = require_safe_buffer().Buffer;
-    var crypto14 = require("crypto");
+    var crypto15 = require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
     var util2 = require("util");
     var MSG_INVALID_ALGORITHM = '"%s" is not a valid algorithm.\n  Supported algorithms are:\n  "HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512" and "none".';
     var MSG_INVALID_SECRET = "secret must be a string or buffer";
     var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
     var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
-    var supportsKeyObjects = typeof crypto14.createPublicKey === "function";
+    var supportsKeyObjects = typeof crypto15.createPublicKey === "function";
     if (supportsKeyObjects) {
       MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
       MSG_INVALID_SECRET += "or a KeyObject";
@@ -54738,17 +54738,17 @@ var require_jwa = __commonJS({
       return function sign2(thing, secret) {
         checkIsSecretKey(secret);
         thing = normalizeInput(thing);
-        var hmac = crypto14.createHmac("sha" + bits, secret);
+        var hmac = crypto15.createHmac("sha" + bits, secret);
         var sig = (hmac.update(thing), hmac.digest("base64"));
         return fromBase642(sig);
       };
     }
     var bufferEqual;
-    var timingSafeEqual2 = "timingSafeEqual" in crypto14 ? function timingSafeEqual3(a, b) {
+    var timingSafeEqual2 = "timingSafeEqual" in crypto15 ? function timingSafeEqual3(a, b) {
       if (a.byteLength !== b.byteLength) {
         return false;
       }
-      return crypto14.timingSafeEqual(a, b);
+      return crypto15.timingSafeEqual(a, b);
     } : function timingSafeEqual3(a, b) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
@@ -54765,7 +54765,7 @@ var require_jwa = __commonJS({
       return function sign2(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto14.createSign("RSA-SHA" + bits);
+        var signer = crypto15.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign(privateKey, "base64"));
         return fromBase642(sig);
       };
@@ -54775,7 +54775,7 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto14.createVerify("RSA-SHA" + bits);
+        var verifier = crypto15.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify(publicKey, signature, "base64");
       };
@@ -54784,11 +54784,11 @@ var require_jwa = __commonJS({
       return function sign2(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto14.createSign("RSA-SHA" + bits);
+        var signer = crypto15.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign({
           key: privateKey,
-          padding: crypto14.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto14.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto15.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto15.constants.RSA_PSS_SALTLEN_DIGEST
         }, "base64"));
         return fromBase642(sig);
       };
@@ -54798,12 +54798,12 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto14.createVerify("RSA-SHA" + bits);
+        var verifier = crypto15.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify({
           key: publicKey,
-          padding: crypto14.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto14.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto15.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto15.constants.RSA_PSS_SALTLEN_DIGEST
         }, signature, "base64");
       };
     }
@@ -57379,14 +57379,14 @@ var require_awsrequestsigner = __commonJS({
       }
     };
     exports2.AwsRequestSigner = AwsRequestSigner;
-    async function sign2(crypto14, key, msg) {
-      return await crypto14.signWithHmacSha256(key, msg);
+    async function sign2(crypto15, key, msg) {
+      return await crypto15.signWithHmacSha256(key, msg);
     }
-    async function getSigningKey(crypto14, key, dateStamp, region, serviceName) {
-      const kDate = await sign2(crypto14, `AWS4${key}`, dateStamp);
-      const kRegion = await sign2(crypto14, kDate, region);
-      const kService = await sign2(crypto14, kRegion, serviceName);
-      const kSigning = await sign2(crypto14, kService, "aws4_request");
+    async function getSigningKey(crypto15, key, dateStamp, region, serviceName) {
+      const kDate = await sign2(crypto15, `AWS4${key}`, dateStamp);
+      const kRegion = await sign2(crypto15, kDate, region);
+      const kService = await sign2(crypto15, kRegion, serviceName);
+      const kSigning = await sign2(crypto15, kService, "aws4_request");
       return kSigning;
     }
     async function generateAuthenticationHeaderMap(options) {
@@ -59105,24 +59105,24 @@ var require_googleauth = __commonJS({
           const signed = await client.sign(data);
           return signed.signedBlob;
         }
-        const crypto14 = (0, crypto_1.createCrypto)();
+        const crypto15 = (0, crypto_1.createCrypto)();
         if (client instanceof jwtclient_1.JWT && client.key) {
-          const sign2 = await crypto14.sign(client.key, data);
+          const sign2 = await crypto15.sign(client.key, data);
           return sign2;
         }
         const creds = await this.getCredentials();
         if (!creds.client_email) {
           throw new Error("Cannot sign data without `client_email`.");
         }
-        return this.signBlob(crypto14, creds.client_email, data, endpoint);
+        return this.signBlob(crypto15, creds.client_email, data, endpoint);
       }
-      async signBlob(crypto14, emailOrUniqueId, data, endpoint) {
+      async signBlob(crypto15, emailOrUniqueId, data, endpoint) {
         const url = new URL(endpoint + `${emailOrUniqueId}:signBlob`);
         const res = await this.request({
           method: "POST",
           url: url.href,
           data: {
-            payload: crypto14.encodeBase64StringUtf8(data)
+            payload: crypto15.encodeBase64StringUtf8(data)
           },
           retry: true,
           retryConfig: {
@@ -61373,7 +61373,7 @@ var require_firestore_client_config = __commonJS({
 var require_object_hash = __commonJS({
   "node_modules/object-hash/index.js"(exports2, module2) {
     "use strict";
-    var crypto14 = require("crypto");
+    var crypto15 = require("crypto");
     exports2 = module2.exports = objectHash;
     function objectHash(object2, options) {
       options = applyDefaults(object2, options);
@@ -61391,7 +61391,7 @@ var require_object_hash = __commonJS({
     exports2.keysMD5 = function(object2) {
       return objectHash(object2, { algorithm: "md5", encoding: "hex", excludeValues: true });
     };
-    var hashes = crypto14.getHashes ? crypto14.getHashes().slice() : ["sha1", "md5"];
+    var hashes = crypto15.getHashes ? crypto15.getHashes().slice() : ["sha1", "md5"];
     hashes.push("passthrough");
     var encodings = ["buffer", "hex", "binary", "base64"];
     function applyDefaults(object2, sourceOptions) {
@@ -61437,7 +61437,7 @@ var require_object_hash = __commonJS({
     function hash(object2, options) {
       var hashingStream;
       if (options.algorithm !== "passthrough") {
-        hashingStream = crypto14.createHash(options.algorithm);
+        hashingStream = crypto15.createHash(options.algorithm);
       } else {
         hashingStream = new PassThrough3();
       }
@@ -68992,8 +68992,8 @@ var require_crypto4 = __commonJS({
         const result = new TextDecoder().decode(uint8array);
         return result;
       }
-      encodeBase64StringUtf8(text2) {
-        const uint8array = new TextEncoder().encode(text2);
+      encodeBase64StringUtf8(text3) {
+        const uint8array = new TextEncoder().encode(text3);
         const result = base64js.fromByteArray(uint8array);
         return result;
       }
@@ -69038,22 +69038,22 @@ var require_crypto5 = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NodeCrypto = void 0;
-    var crypto14 = require("crypto");
+    var crypto15 = require("crypto");
     var NodeCrypto = class {
       async sha256DigestBase64(str) {
-        return crypto14.createHash("sha256").update(str).digest("base64");
+        return crypto15.createHash("sha256").update(str).digest("base64");
       }
       randomBytesBase64(count2) {
-        return crypto14.randomBytes(count2).toString("base64");
+        return crypto15.randomBytes(count2).toString("base64");
       }
       async verify(pubkey, data, signature) {
-        const verifier = crypto14.createVerify("RSA-SHA256");
+        const verifier = crypto15.createVerify("RSA-SHA256");
         verifier.update(data);
         verifier.end();
         return verifier.verify(pubkey, signature, "base64");
       }
       async sign(privateKey, data) {
-        const signer = crypto14.createSign("RSA-SHA256");
+        const signer = crypto15.createSign("RSA-SHA256");
         signer.update(data);
         signer.end();
         return signer.sign(privateKey, "base64");
@@ -69061,8 +69061,8 @@ var require_crypto5 = __commonJS({
       decodeBase64StringUtf8(base64) {
         return Buffer.from(base64, "base64").toString("utf-8");
       }
-      encodeBase64StringUtf8(text2) {
-        return Buffer.from(text2, "utf-8").toString("base64");
+      encodeBase64StringUtf8(text3) {
+        return Buffer.from(text3, "utf-8").toString("base64");
       }
       /**
        * Computes the SHA-256 hash of the provided string.
@@ -69071,7 +69071,7 @@ var require_crypto5 = __commonJS({
        *   string in hexadecimal encoding.
        */
       async sha256DigestHex(str) {
-        return crypto14.createHash("sha256").update(str).digest("hex");
+        return crypto15.createHash("sha256").update(str).digest("hex");
       }
       /**
        * Computes the HMAC hash of a message using the provided crypto key and the
@@ -69083,7 +69083,7 @@ var require_crypto5 = __commonJS({
        */
       async signWithHmacSha256(key, msg) {
         const cryptoKey = typeof key === "string" ? key : toBuffer(key);
-        return toArrayBuffer(crypto14.createHmac("sha256", cryptoKey).update(msg).digest());
+        return toArrayBuffer(crypto15.createHmac("sha256", cryptoKey).update(msg).digest());
       }
     };
     exports2.NodeCrypto = NodeCrypto;
@@ -69767,10 +69767,10 @@ var require_oauth2client2 = __commonJS({
        * https://github.com/googleapis/google-auth-library-nodejs/blob/main/samples/oauth2-codeVerifier.js
        */
       async generateCodeVerifierAsync() {
-        const crypto14 = (0, crypto_1.createCrypto)();
-        const randomString = crypto14.randomBytesBase64(96);
+        const crypto15 = (0, crypto_1.createCrypto)();
+        const randomString = crypto15.randomBytesBase64(96);
         const codeVerifier = randomString.replace(/\+/g, "~").replace(/=/g, "_").replace(/\//g, "-");
-        const unencodedCodeChallenge = await crypto14.sha256DigestBase64(codeVerifier);
+        const unencodedCodeChallenge = await crypto15.sha256DigestBase64(codeVerifier);
         const codeChallenge = unencodedCodeChallenge.split("=")[0].replace(/\+/g, "-").replace(/\//g, "_");
         return { codeVerifier, codeChallenge };
       }
@@ -70211,7 +70211,7 @@ var require_oauth2client2 = __commonJS({
        * @return Returns a promise resolving to LoginTicket on verification.
        */
       async verifySignedJwtWithCertsAsync(jwt, certs, requiredAudience, issuers, maxExpiry) {
-        const crypto14 = (0, crypto_1.createCrypto)();
+        const crypto15 = (0, crypto_1.createCrypto)();
         if (!maxExpiry) {
           maxExpiry = _OAuth2Client.DEFAULT_MAX_TOKEN_LIFETIME_SECS_;
         }
@@ -70224,7 +70224,7 @@ var require_oauth2client2 = __commonJS({
         let envelope;
         let payload;
         try {
-          envelope = JSON.parse(crypto14.decodeBase64StringUtf8(segments[0]));
+          envelope = JSON.parse(crypto15.decodeBase64StringUtf8(segments[0]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token envelope: ${segments[0]}': ${err.message}`;
@@ -70235,7 +70235,7 @@ var require_oauth2client2 = __commonJS({
           throw new Error("Can't parse token envelope: " + segments[0]);
         }
         try {
-          payload = JSON.parse(crypto14.decodeBase64StringUtf8(segments[1]));
+          payload = JSON.parse(crypto15.decodeBase64StringUtf8(segments[1]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token payload '${segments[0]}`;
@@ -70252,7 +70252,7 @@ var require_oauth2client2 = __commonJS({
         if (envelope.alg === "ES256") {
           signature = formatEcdsa.joseToDer(signature, "ES256").toString("base64");
         }
-        const verified = await crypto14.verify(cert2, signed, signature);
+        const verified = await crypto15.verify(cert2, signed, signature);
         if (!verified) {
           throw new Error("Invalid token signature: " + jwt);
         }
@@ -73044,14 +73044,14 @@ var require_awsrequestsigner2 = __commonJS({
       }
     };
     exports2.AwsRequestSigner = AwsRequestSigner;
-    async function sign2(crypto14, key, msg) {
-      return await crypto14.signWithHmacSha256(key, msg);
+    async function sign2(crypto15, key, msg) {
+      return await crypto15.signWithHmacSha256(key, msg);
     }
-    async function getSigningKey(crypto14, key, dateStamp, region, serviceName) {
-      const kDate = await sign2(crypto14, `AWS4${key}`, dateStamp);
-      const kRegion = await sign2(crypto14, kDate, region);
-      const kService = await sign2(crypto14, kRegion, serviceName);
-      const kSigning = await sign2(crypto14, kService, "aws4_request");
+    async function getSigningKey(crypto15, key, dateStamp, region, serviceName) {
+      const kDate = await sign2(crypto15, `AWS4${key}`, dateStamp);
+      const kRegion = await sign2(crypto15, kDate, region);
+      const kService = await sign2(crypto15, kRegion, serviceName);
+      const kSigning = await sign2(crypto15, kService, "aws4_request");
       return kSigning;
     }
     async function generateAuthenticationHeaderMap(options) {
@@ -74765,24 +74765,24 @@ var require_googleauth2 = __commonJS({
           const signed = await client.sign(data);
           return signed.signedBlob;
         }
-        const crypto14 = (0, crypto_1.createCrypto)();
+        const crypto15 = (0, crypto_1.createCrypto)();
         if (client instanceof jwtclient_1.JWT && client.key) {
-          const sign2 = await crypto14.sign(client.key, data);
+          const sign2 = await crypto15.sign(client.key, data);
           return sign2;
         }
         const creds = await this.getCredentials();
         if (!creds.client_email) {
           throw new Error("Cannot sign data without `client_email`.");
         }
-        return this.signBlob(crypto14, creds.client_email, data, endpoint);
+        return this.signBlob(crypto15, creds.client_email, data, endpoint);
       }
-      async signBlob(crypto14, emailOrUniqueId, data, endpoint) {
+      async signBlob(crypto15, emailOrUniqueId, data, endpoint) {
         const url = new URL(endpoint + `${emailOrUniqueId}:signBlob`);
         const res = await this.request({
           method: "POST",
           url: url.href,
           data: {
-            payload: crypto14.encodeBase64StringUtf8(data)
+            payload: crypto15.encodeBase64StringUtf8(data)
           },
           retry: true,
           retryConfig: {
@@ -93217,9 +93217,9 @@ var require_logging = __commonJS({
       }
     }
     var allEnabled = enabledTracers.has("all");
-    function trace2(severity, tracer, text2) {
+    function trace2(severity, tracer, text3) {
       if (isTracerEnabled(tracer)) {
-        (0, exports2.log)(severity, (/* @__PURE__ */ new Date()).toISOString() + " | v" + clientVersion + " " + process_1.pid + " | " + tracer + " | " + text2);
+        (0, exports2.log)(severity, (/* @__PURE__ */ new Date()).toISOString() + " | v" + clientVersion + " " + process_1.pid + " | " + tracer + " | " + text3);
       }
     }
     function isTracerEnabled(tracer) {
@@ -94757,8 +94757,8 @@ var require_backoff_timeout = __commonJS({
       static getNextId() {
         return this.nextId++;
       }
-      trace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "{" + this.id + "} " + text2);
+      trace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "{" + this.id + "} " + text3);
       }
       runTimer(delay) {
         var _a2, _b;
@@ -95001,8 +95001,8 @@ var require_resolving_load_balancer = __commonJS({
     var uri_parser_1 = require_uri_parser();
     var load_balancer_child_handler_1 = require_load_balancer_child_handler();
     var TRACER_NAME = "resolving_load_balancer";
-    function trace2(text2) {
-      logging.trace(constants_2.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_2.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var NAME_MATCH_LEVEL_ORDER = [
       "SERVICE_AND_METHOD",
@@ -101679,11 +101679,11 @@ var require_subchannel = __commonJS({
           target: this.subchannelAddressString
         };
       }
-      trace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text2);
+      trace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text3);
       }
-      refTrace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, "subchannel_refcount", "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text2);
+      refTrace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, "subchannel_refcount", "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text3);
       }
       handleBackoffTimer() {
         if (this.continueConnecting) {
@@ -101961,8 +101961,8 @@ var require_resolver_dns = __commonJS({
     var backoff_timeout_1 = require_backoff_timeout();
     var environment_1 = require_environment();
     var TRACER_NAME = "dns_resolver";
-    function trace2(text2) {
-      logging.trace(constants_2.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_2.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     exports2.DEFAULT_PORT = 443;
     var DEFAULT_MIN_TIME_BETWEEN_RESOLUTIONS_MS = 3e4;
@@ -102247,8 +102247,8 @@ var require_http_proxy = __commonJS({
     var url_1 = require("url");
     var resolver_dns_1 = require_resolver_dns();
     var TRACER_NAME = "proxy";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     function getProxyInfo() {
       let proxyEnv = "";
@@ -102763,8 +102763,8 @@ var require_subchannel_call = __commonJS({
           this.http2Stream.resume();
         }
       }
-      trace(text2) {
-        logging.trace(constants_2.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callId + "] " + text2);
+      trace(text3) {
+        logging.trace(constants_2.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callId + "] " + text3);
       }
       /**
        * On first call, emits a 'status' event with the given StatusObject.
@@ -103087,17 +103087,17 @@ var require_transport = __commonJS({
         };
         return socketInfo;
       }
-      trace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text2);
+      trace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text3);
       }
-      keepaliveTrace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, "keepalive", "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text2);
+      keepaliveTrace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, "keepalive", "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text3);
       }
-      flowControlTrace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, FLOW_CONTROL_TRACER_NAME, "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text2);
+      flowControlTrace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, FLOW_CONTROL_TRACER_NAME, "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text3);
       }
-      internalsTrace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, "transport_internals", "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text2);
+      internalsTrace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, "transport_internals", "(" + this.channelzRef.id + ") " + this.subchannelAddressString + " " + text3);
       }
       /**
        * Indicate to the owner of this object that this transport should no longer
@@ -103321,8 +103321,8 @@ var require_transport = __commonJS({
         this.session = null;
         this.isShutdown = false;
       }
-      trace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, (0, uri_parser_1.uriToString)(this.channelTarget) + " " + text2);
+      trace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, (0, uri_parser_1.uriToString)(this.channelTarget) + " " + text3);
       }
       createSession(secureConnectResult, address, options) {
         if (this.isShutdown) {
@@ -103628,8 +103628,8 @@ var require_load_balancing_call = __commonJS({
         }
         return deadlineInfo;
       }
-      trace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callNumber + "] " + text2);
+      trace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callNumber + "] " + text3);
       }
       outputStatus(status, progress) {
         var _a2, _b;
@@ -103860,8 +103860,8 @@ var require_resolving_call = __commonJS({
         this.trace("Created");
         this.runDeadlineTimer();
       }
-      trace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callNumber + "] " + text2);
+      trace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callNumber + "] " + text3);
       }
       runDeadlineTimer() {
         clearTimeout(this.deadlineTimer);
@@ -104226,8 +104226,8 @@ var require_retrying_call = __commonJS({
       getCallNumber() {
         return this.callNumber;
       }
-      trace(text2) {
-        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callNumber + "] " + text2);
+      trace(text3) {
+        logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "[" + this.callNumber + "] " + text3);
       }
       reportStatus(statusObject) {
         this.trace("ended with status: code=" + statusObject.code + ' details="' + statusObject.details + '" start time=' + this.startTime.toISOString());
@@ -104325,8 +104325,8 @@ var require_retrying_call = __commonJS({
           this.commitCall(callWithMostMessages);
         }
       }
-      isStatusCodeInList(list2, code) {
-        return list2.some((value) => {
+      isStatusCodeInList(list3, code) {
+        return list3.some((value) => {
           var _a2;
           return value === code || value.toString().toLowerCase() === ((_a2 = constants_1.Status[code]) === null || _a2 === void 0 ? void 0 : _a2.toLowerCase());
         });
@@ -105063,8 +105063,8 @@ var require_internal_channel = __commonJS({
         }
         this.lastActivityTimestamp = /* @__PURE__ */ new Date();
       }
-      trace(text2, verbosityOverride) {
-        (0, logging_1.trace)(verbosityOverride !== null && verbosityOverride !== void 0 ? verbosityOverride : constants_1.LogVerbosity.DEBUG, "channel", "(" + this.channelzRef.id + ") " + (0, uri_parser_1.uriToString)(this.target) + " " + text2);
+      trace(text3, verbosityOverride) {
+        (0, logging_1.trace)(verbosityOverride !== null && verbosityOverride !== void 0 ? verbosityOverride : constants_1.LogVerbosity.DEBUG, "channel", "(" + this.channelzRef.id + ") " + (0, uri_parser_1.uriToString)(this.target) + " " + text3);
       }
       callRefTimerRef() {
         var _a2, _b, _c, _d;
@@ -106261,8 +106261,8 @@ var require_server_interceptors = __commonJS({
     var tls_1 = require("tls");
     var orca_1 = require_orca();
     var TRACER_NAME = "server_call";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var ServerListenerBuilder = class {
       constructor() {
@@ -107058,8 +107058,8 @@ var require_server = __commonJS({
     var { HTTP2_HEADER_PATH } = http22.constants;
     var TRACER_NAME = "server";
     var kMaxAge = Buffer.from("max_age");
-    function serverCallTrace(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, "server_call", text2);
+    function serverCallTrace(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, "server_call", text3);
     }
     function noop3() {
     }
@@ -107198,11 +107198,11 @@ var require_server = __commonJS({
           };
           return socketInfo;
         }
-        trace(text2) {
-          logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "(" + this.channelzRef.id + ") " + text2);
+        trace(text3) {
+          logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, "(" + this.channelzRef.id + ") " + text3);
         }
-        keepaliveTrace(text2) {
-          logging.trace(constants_1.LogVerbosity.DEBUG, "keepalive", "(" + this.channelzRef.id + ") " + text2);
+        keepaliveTrace(text3) {
+          logging.trace(constants_1.LogVerbosity.DEBUG, "keepalive", "(" + this.channelzRef.id + ") " + text3);
         }
         addProtoService() {
           throw new Error("Not implemented. Use addService() instead");
@@ -108517,8 +108517,8 @@ var require_load_balancer_pick_first = __commonJS({
     var net_1 = require("net");
     var call_interface_1 = require_call_interface();
     var TRACER_NAME = "pick_first";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var TYPE_NAME = "pick_first";
     var CONNECTION_DELAY_INTERVAL_MS = 250;
@@ -108562,8 +108562,8 @@ var require_load_balancer_pick_first = __commonJS({
         };
       }
     };
-    function shuffled(list2) {
-      const result = list2.slice();
+    function shuffled(list3) {
+      const result = list3.slice();
       for (let i2 = result.length - 1; i2 > 1; i2--) {
         const j = Math.floor(Math.random() * (i2 + 1));
         const temp = result[i2];
@@ -108929,8 +108929,8 @@ var require_certificate_provider = __commonJS({
     var constants_1 = require_constants();
     var util_1 = require("util");
     var TRACER_NAME = "certificate_provider";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var readFilePromise = (0, util_1.promisify)(fs5.readFile);
     var FileWatcherCertificateProvider = class {
@@ -109229,8 +109229,8 @@ var require_resolver_ip = __commonJS({
     var uri_parser_1 = require_uri_parser();
     var logging = require_logging();
     var TRACER_NAME = "ip_resolver";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var IPV4_SCHEME = "ipv4";
     var IPV6_SCHEME = "ipv6";
@@ -109320,8 +109320,8 @@ var require_load_balancer_round_robin = __commonJS({
     var subchannel_address_1 = require_subchannel_address();
     var load_balancer_pick_first_1 = require_load_balancer_pick_first();
     var TRACER_NAME = "round_robin";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var TYPE_NAME = "round_robin";
     var RoundRobinLoadBalancingConfig = class _RoundRobinLoadBalancingConfig {
@@ -109359,8 +109359,8 @@ var require_load_balancer_round_robin = __commonJS({
         return this.children[this.nextIndex].endpoint;
       }
     };
-    function rotateArray(list2, startIndex) {
-      return [...list2.slice(startIndex), ...list2.slice(0, startIndex)];
+    function rotateArray(list3, startIndex) {
+      return [...list3.slice(startIndex), ...list3.slice(0, startIndex)];
     }
     var RoundRobinLoadBalancer = class {
       constructor(channelControlHelper) {
@@ -109499,8 +109499,8 @@ var require_load_balancer_outlier_detection = __commonJS({
     var subchannel_interface_1 = require_subchannel_interface();
     var logging = require_logging();
     var TRACER_NAME = "outlier_detection";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var TYPE_NAME = "outlier_detection";
     var OUTLIER_DETECTION_ENABLED = ((_a2 = process.env.GRPC_EXPERIMENTAL_ENABLE_OUTLIER_DETECTION) !== null && _a2 !== void 0 ? _a2 : "true") === "true";
@@ -110099,8 +110099,8 @@ var require_load_balancer_weighted_round_robin = __commonJS({
     var priority_queue_1 = require_priority_queue();
     var subchannel_address_1 = require_subchannel_address();
     var TRACER_NAME = "weighted_round_robin";
-    function trace2(text2) {
-      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text2);
+    function trace2(text3) {
+      logging.trace(constants_1.LogVerbosity.DEBUG, TRACER_NAME, text3);
     }
     var TYPE_NAME = "weighted_round_robin";
     var DEFAULT_OOB_REPORTING_PERIOD_MS = 1e4;
@@ -142382,14 +142382,14 @@ __export(admin_exports, {
 function setMemoryDb(db2) {
   memoryDb = db2;
 }
-var import_express3, import_path109, import_fs, router3, memoryDb, admin_default;
+var import_express4, import_path109, import_fs, router3, memoryDb, admin_default;
 var init_admin = __esm({
   "routes/admin.ts"() {
-    import_express3 = require("express");
+    import_express4 = require("express");
     import_path109 = __toESM(require("path"), 1);
     import_fs = __toESM(require("fs"), 1);
     init_db();
-    router3 = (0, import_express3.Router)();
+    router3 = (0, import_express4.Router)();
     memoryDb = {};
     router3.get("/settings", async (req, res) => {
       if (!isDatabaseConnected()) {
@@ -142642,11 +142642,11 @@ function memoryCrud(collection, idPrefix) {
     }
   };
 }
-var import_express4, router4, memoryDb2, resolveAIRoute, providers, models, workflows, rules, admin_ai_default;
+var import_express5, router4, memoryDb2, resolveAIRoute, providers, models, workflows, rules, admin_ai_default;
 var init_admin_ai = __esm({
   "routes/admin-ai.ts"() {
-    import_express4 = require("express");
-    router4 = (0, import_express4.Router)();
+    import_express5 = require("express");
+    router4 = (0, import_express5.Router)();
     memoryDb2 = {};
     resolveAIRoute = () => ({});
     providers = memoryCrud("ai_providers", "prov");
@@ -142786,12 +142786,12 @@ function isValidUuid(val) {
   return UUID_REGEX.test(val);
 }
 function hashPassword(password, salt) {
-  return import_crypto.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+  return import_crypto2.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
 }
-var import_crypto, memoryDb3, UUID_REGEX;
+var import_crypto2, memoryDb3, UUID_REGEX;
 var init_admin_helpers = __esm({
   "admin-helpers.ts"() {
-    import_crypto = __toESM(require("crypto"), 1);
+    import_crypto2 = __toESM(require("crypto"), 1);
     init_firestore();
     memoryDb3 = {};
     UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -142807,15 +142807,15 @@ __export(admin_users_exports, {
 function setMemoryDb4(db2) {
   memoryDb4 = db2;
 }
-var import_express5, import_crypto2, router5, memoryDb4, admin_users_default;
+var import_express6, import_crypto3, router5, memoryDb4, admin_users_default;
 var init_admin_users = __esm({
   "routes/admin-users.ts"() {
-    import_express5 = require("express");
+    import_express6 = require("express");
     init_db();
     init_firestore();
-    import_crypto2 = __toESM(require("crypto"), 1);
+    import_crypto3 = __toESM(require("crypto"), 1);
     init_admin_helpers();
-    router5 = (0, import_express5.Router)();
+    router5 = (0, import_express6.Router)();
     memoryDb4 = {};
     router5.get("/system/users", async (req, res) => {
       try {
@@ -142849,7 +142849,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto2.default.randomBytes(16).toString("hex");
+        const salt = import_crypto3.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -143091,7 +143091,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto2.default.randomBytes(16).toString("hex");
+        const salt = import_crypto3.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -143751,15 +143751,15 @@ __export(admin_content_exports, {
 function setMemoryDb5(db2) {
   memoryDb5 = db2;
 }
-var import_express6, import_crypto3, router6, memoryDb5, admin_content_default;
+var import_express7, import_crypto4, router6, memoryDb5, admin_content_default;
 var init_admin_content = __esm({
   "routes/admin-content.ts"() {
-    import_express6 = require("express");
+    import_express7 = require("express");
     init_db();
     init_firestore();
-    import_crypto3 = __toESM(require("crypto"), 1);
+    import_crypto4 = __toESM(require("crypto"), 1);
     init_admin_constants();
-    router6 = (0, import_express6.Router)();
+    router6 = (0, import_express7.Router)();
     memoryDb5 = {};
     router6.get("/personas", async (_req, res) => {
       if (!isDatabaseConnected()) return res.json(memoryDb5.personas || []);
@@ -143878,7 +143878,7 @@ var init_admin_content = __esm({
     });
     router6.post("/flows", async (req, res) => {
       const { id, slug, title, short_description, best_for, output_hint, related_formats, visibility_state, show_in_onboarding, featured, sort_order } = req.body;
-      const itemId = id || import_crypto3.default.randomUUID();
+      const itemId = id || import_crypto4.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -143978,7 +143978,7 @@ var init_admin_content = __esm({
     });
     router6.post("/goals", async (req, res) => {
       const { id, slug, title, short_description, category, tags, related_formats, related_creator_flows, importance, visibility_state, show_in_wizard, show_in_homeschool, show_in_teacher_flows, featured, sort_order } = req.body;
-      const itemId = id || import_crypto3.default.randomUUID();
+      const itemId = id || import_crypto4.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -144092,7 +144092,7 @@ var init_admin_content = __esm({
     });
     router6.post("/usage-modes", async (req, res) => {
       const { label, slug, shortDescription, generationBehaviorHint, safetyNotes, visibleInWizard, sortOrder, status } = req.body;
-      const id = import_crypto3.default.randomUUID();
+      const id = import_crypto4.default.randomUUID();
       const data = {
         id,
         slug: slug || label.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -144172,7 +144172,7 @@ var init_admin_content = __esm({
     });
     router6.post("/glossary", async (req, res) => {
       const body = req.body;
-      const id = import_crypto3.default.randomUUID();
+      const id = import_crypto4.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.sourceTerm.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -144287,15 +144287,15 @@ __export(admin_creative_exports, {
 function setMemoryDb6(db2) {
   memoryDb6 = db2;
 }
-var import_express7, import_crypto4, router7, memoryDb6, admin_creative_default;
+var import_express8, import_crypto5, router7, memoryDb6, admin_creative_default;
 var init_admin_creative = __esm({
   "routes/admin-creative.ts"() {
-    import_express7 = require("express");
+    import_express8 = require("express");
     init_db();
-    import_crypto4 = __toESM(require("crypto"), 1);
+    import_crypto5 = __toESM(require("crypto"), 1);
     init_ai();
     init_admin_constants();
-    router7 = (0, import_express7.Router)();
+    router7 = (0, import_express8.Router)();
     memoryDb6 = {};
     router7.get("/voices", async (req, res) => {
       if (!isDatabaseConnected()) return res.json(memoryDb6.voices || DEFAULT_VOICES);
@@ -144313,7 +144313,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/voices", async (req, res) => {
       const body = req.body;
-      const id = import_crypto4.default.randomUUID();
+      const id = import_crypto5.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.displayName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -144414,7 +144414,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/soundtracks", async (req, res) => {
       const body = req.body;
-      const id = import_crypto4.default.randomUUID();
+      const id = import_crypto5.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -144499,7 +144499,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/languages", async (req, res) => {
       const body = req.body;
-      const id = import_crypto4.default.randomUUID();
+      const id = import_crypto5.default.randomUUID();
       const data = {
         id,
         code: body.code,
@@ -144591,7 +144591,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/styles", async (req, res) => {
       const body = req.body;
-      const id = import_crypto4.default.randomUUID();
+      const id = import_crypto5.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -144684,7 +144684,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/prompt-templates", async (req, res) => {
       const body = req.body;
-      const id = import_crypto4.default.randomUUID();
+      const id = import_crypto5.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -144778,7 +144778,7 @@ var init_admin_creative = __esm({
       const { name, category_type, emoji, prompt_instruction, is_featured } = req.body;
       if (!isDatabaseConnected()) {
         const newItem = {
-          id: import_crypto4.default.randomUUID(),
+          id: import_crypto5.default.randomUUID(),
           name,
           category_type,
           emoji: emoji || "\u{1F4D6}",
@@ -144896,12 +144896,12 @@ __export(admin_moderation_exports, {
 function setMemoryDb7(db2) {
   memoryDb7 = db2;
 }
-var import_express8, router8, memoryDb7, admin_moderation_default;
+var import_express9, router8, memoryDb7, admin_moderation_default;
 var init_admin_moderation = __esm({
   "routes/admin-moderation.ts"() {
-    import_express8 = require("express");
+    import_express9 = require("express");
     init_db();
-    router8 = (0, import_express8.Router)();
+    router8 = (0, import_express9.Router)();
     memoryDb7 = {};
     router8.get("/moderation", async (req, res) => {
       const pool = getDbPool();
@@ -145157,17 +145157,17 @@ __export(admin_system_exports, {
 function setMemoryDb8(db2) {
   memoryDb8 = db2;
 }
-var import_express9, import_stripe, router9, memoryDb8, admin_system_default;
+var import_express10, import_stripe, router9, memoryDb8, admin_system_default;
 var init_admin_system = __esm({
   "routes/admin-system.ts"() {
-    import_express9 = require("express");
+    import_express10 = require("express");
     init_db();
     import_stripe = __toESM(require("stripe"), 1);
     init_admin_helpers();
     init_ai();
     init_featureFlags();
     init_rateLimit();
-    router9 = (0, import_express9.Router)();
+    router9 = (0, import_express10.Router)();
     memoryDb8 = {};
     router9.get("/health", async (req, res) => {
       const start = Date.now();
@@ -145201,8 +145201,8 @@ var init_admin_system = __esm({
         health.status = "warning";
       }
       if (process.env.GEMINI_API_KEY || process.env.API_KEY) health.integrations.gemini = { status: "ok", message: "Configured in .env" };
-      const { text: text2, image, speech } = listProviders();
-      for (const service of [...text2, ...image, ...speech]) {
+      const { text: text3, image, speech } = listProviders();
+      for (const service of [...text3, ...image, ...speech]) {
         if (service.id === "google") continue;
         health.integrations[service.id] = service.configured ? { status: "ok", message: "Configured in .env" } : { status: "missing", message: "Not configured" };
       }
@@ -145406,12 +145406,12 @@ __export(admin_analytics_exports, {
 function setMemoryDb9(db2) {
   memoryDb9 = db2;
 }
-var import_express10, router10, memoryDb9, admin_analytics_default;
+var import_express11, router10, memoryDb9, admin_analytics_default;
 var init_admin_analytics = __esm({
   "routes/admin-analytics.ts"() {
-    import_express10 = require("express");
+    import_express11 = require("express");
     init_db();
-    router10 = (0, import_express10.Router)();
+    router10 = (0, import_express11.Router)();
     memoryDb9 = {};
     router10.get("/analytics/costs", async (req, res) => {
       const pool = getDbPool();
@@ -145469,12 +145469,12 @@ __export(admin_characters_exports, {
 function setMemoryDb10(db2) {
   memoryDb10 = db2;
 }
-var import_express11, router11, memoryDb10, admin_characters_default;
+var import_express12, router11, memoryDb10, admin_characters_default;
 var init_admin_characters = __esm({
   "routes/admin-characters.ts"() {
-    import_express11 = require("express");
+    import_express12 = require("express");
     init_db();
-    router11 = (0, import_express11.Router)();
+    router11 = (0, import_express12.Router)();
     memoryDb10 = {};
     router11.get("/characters/global", async (req, res) => {
       const pool = getDbPool();
@@ -146777,11 +146777,11 @@ var require_decodeText = __commonJS({
         return typeof data === "string" ? data : data.toString();
       }
     };
-    function decodeText(text2, sourceEncoding, destEncoding) {
-      if (text2) {
-        return getDecoder(destEncoding)(text2, sourceEncoding);
+    function decodeText(text3, sourceEncoding, destEncoding) {
+      if (text3) {
+        return getDecoder(destEncoding)(text3, sourceEncoding);
       }
-      return text2;
+      return text3;
     }
     module2.exports = decodeText;
   }
@@ -152582,8 +152582,8 @@ var require_crypto_signer = __commonJS({
        * @inheritDoc
        */
       sign(buffer2) {
-        const crypto14 = require("node:crypto");
-        const sign2 = crypto14.createSign("RSA-SHA256");
+        const crypto15 = require("node:crypto");
+        const sign2 = crypto15.createSign("RSA-SHA256");
         sign2.update(buffer2);
         return Promise.resolve(sign2.sign(this.credential.privateKey));
       }
@@ -153663,7 +153663,7 @@ var require_sort = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/sort.js"(exports2, module2) {
     "use strict";
     var compareBuild = require_compare_build();
-    var sort = (list2, loose) => list2.sort((a, b) => compareBuild(a, b, loose));
+    var sort = (list3, loose) => list3.sort((a, b) => compareBuild(a, b, loose));
     module2.exports = sort;
   }
 });
@@ -153673,7 +153673,7 @@ var require_rsort = __commonJS({
   "node_modules/jsonwebtoken/node_modules/semver/functions/rsort.js"(exports2, module2) {
     "use strict";
     var compareBuild = require_compare_build();
-    var rsort = (list2, loose) => list2.sort((a, b) => compareBuild(b, a, loose));
+    var rsort = (list3, loose) => list3.sort((a, b) => compareBuild(b, a, loose));
     module2.exports = rsort;
   }
 });
@@ -168410,8 +168410,8 @@ var require_common4 = __commonJS({
       }
       function redactString(obj, key) {
         if (typeof obj === "object" && obj !== null && typeof obj[key] === "string") {
-          const text2 = obj[key];
-          if (/grant_type=/i.test(text2) || /assertion=/i.test(text2) || /secret/i.test(text2)) {
+          const text3 = obj[key];
+          if (/grant_type=/i.test(text3) || /assertion=/i.test(text3) || /secret/i.test(text3)) {
             obj[key] = REDACT;
           }
         }
@@ -168568,15 +168568,15 @@ var require_retry2 = __commonJS({
 // node_modules/uuid/dist/esm-node/rng.js
 function rng() {
   if (poolPtr > rnds8Pool.length - 16) {
-    import_crypto6.default.randomFillSync(rnds8Pool);
+    import_crypto7.default.randomFillSync(rnds8Pool);
     poolPtr = 0;
   }
   return rnds8Pool.slice(poolPtr, poolPtr += 16);
 }
-var import_crypto6, rnds8Pool, poolPtr;
+var import_crypto7, rnds8Pool, poolPtr;
 var init_rng = __esm({
   "node_modules/uuid/dist/esm-node/rng.js"() {
-    import_crypto6 = __toESM(require("crypto"));
+    import_crypto7 = __toESM(require("crypto"));
     rnds8Pool = new Uint8Array(256);
     poolPtr = rnds8Pool.length;
   }
@@ -168779,12 +168779,12 @@ function md5(bytes) {
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return import_crypto7.default.createHash("md5").update(bytes).digest();
+  return import_crypto8.default.createHash("md5").update(bytes).digest();
 }
-var import_crypto7, md5_default;
+var import_crypto8, md5_default;
 var init_md5 = __esm({
   "node_modules/uuid/dist/esm-node/md5.js"() {
-    import_crypto7 = __toESM(require("crypto"));
+    import_crypto8 = __toESM(require("crypto"));
     md5_default = md5;
   }
 });
@@ -168801,12 +168801,12 @@ var init_v3 = __esm({
 });
 
 // node_modules/uuid/dist/esm-node/native.js
-var import_crypto8, native_default;
+var import_crypto9, native_default;
 var init_native = __esm({
   "node_modules/uuid/dist/esm-node/native.js"() {
-    import_crypto8 = __toESM(require("crypto"));
+    import_crypto9 = __toESM(require("crypto"));
     native_default = {
-      randomUUID: import_crypto8.default.randomUUID
+      randomUUID: import_crypto9.default.randomUUID
     };
   }
 });
@@ -168846,12 +168846,12 @@ function sha1(bytes) {
   } else if (typeof bytes === "string") {
     bytes = Buffer.from(bytes, "utf8");
   }
-  return import_crypto9.default.createHash("sha1").update(bytes).digest();
+  return import_crypto10.default.createHash("sha1").update(bytes).digest();
 }
-var import_crypto9, sha1_default;
+var import_crypto10, sha1_default;
 var init_sha1 = __esm({
   "node_modules/uuid/dist/esm-node/sha1.js"() {
-    import_crypto9 = __toESM(require("crypto"));
+    import_crypto10 = __toESM(require("crypto"));
     sha1_default = sha1;
   }
 });
@@ -170107,8 +170107,8 @@ var require_crypto7 = __commonJS({
         const result = new TextDecoder().decode(uint8array);
         return result;
       }
-      encodeBase64StringUtf8(text2) {
-        const uint8array = new TextEncoder().encode(text2);
+      encodeBase64StringUtf8(text3) {
+        const uint8array = new TextEncoder().encode(text3);
         const result = base64js.fromByteArray(uint8array);
         return result;
       }
@@ -170153,22 +170153,22 @@ var require_crypto8 = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.NodeCrypto = void 0;
-    var crypto14 = require("crypto");
+    var crypto15 = require("crypto");
     var NodeCrypto = class {
       async sha256DigestBase64(str) {
-        return crypto14.createHash("sha256").update(str).digest("base64");
+        return crypto15.createHash("sha256").update(str).digest("base64");
       }
       randomBytesBase64(count2) {
-        return crypto14.randomBytes(count2).toString("base64");
+        return crypto15.randomBytes(count2).toString("base64");
       }
       async verify(pubkey, data, signature) {
-        const verifier = crypto14.createVerify("RSA-SHA256");
+        const verifier = crypto15.createVerify("RSA-SHA256");
         verifier.update(data);
         verifier.end();
         return verifier.verify(pubkey, signature, "base64");
       }
       async sign(privateKey, data) {
-        const signer = crypto14.createSign("RSA-SHA256");
+        const signer = crypto15.createSign("RSA-SHA256");
         signer.update(data);
         signer.end();
         return signer.sign(privateKey, "base64");
@@ -170176,8 +170176,8 @@ var require_crypto8 = __commonJS({
       decodeBase64StringUtf8(base64) {
         return Buffer.from(base64, "base64").toString("utf-8");
       }
-      encodeBase64StringUtf8(text2) {
-        return Buffer.from(text2, "utf-8").toString("base64");
+      encodeBase64StringUtf8(text3) {
+        return Buffer.from(text3, "utf-8").toString("base64");
       }
       /**
        * Computes the SHA-256 hash of the provided string.
@@ -170186,7 +170186,7 @@ var require_crypto8 = __commonJS({
        *   string in hexadecimal encoding.
        */
       async sha256DigestHex(str) {
-        return crypto14.createHash("sha256").update(str).digest("hex");
+        return crypto15.createHash("sha256").update(str).digest("hex");
       }
       /**
        * Computes the HMAC hash of a message using the provided crypto key and the
@@ -170198,7 +170198,7 @@ var require_crypto8 = __commonJS({
        */
       async signWithHmacSha256(key, msg) {
         const cryptoKey = typeof key === "string" ? key : toBuffer(key);
-        return toArrayBuffer(crypto14.createHmac("sha256", cryptoKey).update(msg).digest());
+        return toArrayBuffer(crypto15.createHmac("sha256", cryptoKey).update(msg).digest());
       }
     };
     exports2.NodeCrypto = NodeCrypto;
@@ -170754,10 +170754,10 @@ var require_oauth2client3 = __commonJS({
        * https://github.com/googleapis/google-auth-library-nodejs/blob/main/samples/oauth2-codeVerifier.js
        */
       async generateCodeVerifierAsync() {
-        const crypto14 = (0, crypto_1.createCrypto)();
-        const randomString = crypto14.randomBytesBase64(96);
+        const crypto15 = (0, crypto_1.createCrypto)();
+        const randomString = crypto15.randomBytesBase64(96);
         const codeVerifier = randomString.replace(/\+/g, "~").replace(/=/g, "_").replace(/\//g, "-");
-        const unencodedCodeChallenge = await crypto14.sha256DigestBase64(codeVerifier);
+        const unencodedCodeChallenge = await crypto15.sha256DigestBase64(codeVerifier);
         const codeChallenge = unencodedCodeChallenge.split("=")[0].replace(/\+/g, "-").replace(/\//g, "_");
         return { codeVerifier, codeChallenge };
       }
@@ -171201,7 +171201,7 @@ var require_oauth2client3 = __commonJS({
        * @return Returns a promise resolving to LoginTicket on verification.
        */
       async verifySignedJwtWithCertsAsync(jwt, certs, requiredAudience, issuers, maxExpiry) {
-        const crypto14 = (0, crypto_1.createCrypto)();
+        const crypto15 = (0, crypto_1.createCrypto)();
         if (!maxExpiry) {
           maxExpiry = _OAuth2Client.DEFAULT_MAX_TOKEN_LIFETIME_SECS_;
         }
@@ -171214,7 +171214,7 @@ var require_oauth2client3 = __commonJS({
         let envelope;
         let payload;
         try {
-          envelope = JSON.parse(crypto14.decodeBase64StringUtf8(segments[0]));
+          envelope = JSON.parse(crypto15.decodeBase64StringUtf8(segments[0]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token envelope: ${segments[0]}': ${err.message}`;
@@ -171225,7 +171225,7 @@ var require_oauth2client3 = __commonJS({
           throw new Error("Can't parse token envelope: " + segments[0]);
         }
         try {
-          payload = JSON.parse(crypto14.decodeBase64StringUtf8(segments[1]));
+          payload = JSON.parse(crypto15.decodeBase64StringUtf8(segments[1]));
         } catch (err) {
           if (err instanceof Error) {
             err.message = `Can't parse token payload '${segments[0]}`;
@@ -171242,7 +171242,7 @@ var require_oauth2client3 = __commonJS({
         if (envelope.alg === "ES256") {
           signature = formatEcdsa.joseToDer(signature, "ES256").toString("base64");
         }
-        const verified = await crypto14.verify(cert2, signed, signature);
+        const verified = await crypto15.verify(cert2, signed, signature);
         if (!verified) {
           throw new Error("Invalid token signature: " + jwt);
         }
@@ -172966,8 +172966,8 @@ var require_common5 = __commonJS({
       }
       function redactString(obj, key) {
         if (typeof obj === "object" && obj !== null && typeof obj[key] === "string") {
-          const text2 = obj[key];
-          if (/grant_type=/i.test(text2) || /assertion=/i.test(text2) || /secret/i.test(text2)) {
+          const text3 = obj[key];
+          if (/grant_type=/i.test(text3) || /assertion=/i.test(text3) || /secret/i.test(text3)) {
             obj[key] = REDACT;
           }
         }
@@ -175460,14 +175460,14 @@ var require_awsrequestsigner3 = __commonJS({
       }
     };
     exports2.AwsRequestSigner = AwsRequestSigner;
-    async function sign2(crypto14, key, msg) {
-      return await crypto14.signWithHmacSha256(key, msg);
+    async function sign2(crypto15, key, msg) {
+      return await crypto15.signWithHmacSha256(key, msg);
     }
-    async function getSigningKey(crypto14, key, dateStamp, region, serviceName) {
-      const kDate = await sign2(crypto14, `AWS4${key}`, dateStamp);
-      const kRegion = await sign2(crypto14, kDate, region);
-      const kService = await sign2(crypto14, kRegion, serviceName);
-      const kSigning = await sign2(crypto14, kService, "aws4_request");
+    async function getSigningKey(crypto15, key, dateStamp, region, serviceName) {
+      const kDate = await sign2(crypto15, `AWS4${key}`, dateStamp);
+      const kRegion = await sign2(crypto15, kDate, region);
+      const kService = await sign2(crypto15, kRegion, serviceName);
+      const kSigning = await sign2(crypto15, kService, "aws4_request");
       return kSigning;
     }
     async function generateAuthenticationHeaderMap(options) {
@@ -177052,24 +177052,24 @@ var require_googleauth3 = __commonJS({
           const signed = await client.sign(data);
           return signed.signedBlob;
         }
-        const crypto14 = (0, crypto_1.createCrypto)();
+        const crypto15 = (0, crypto_1.createCrypto)();
         if (client instanceof jwtclient_1.JWT && client.key) {
-          const sign2 = await crypto14.sign(client.key, data);
+          const sign2 = await crypto15.sign(client.key, data);
           return sign2;
         }
         const creds = await this.getCredentials();
         if (!creds.client_email) {
           throw new Error("Cannot sign data without `client_email`.");
         }
-        return this.signBlob(crypto14, creds.client_email, data, endpoint);
+        return this.signBlob(crypto15, creds.client_email, data, endpoint);
       }
-      async signBlob(crypto14, emailOrUniqueId, data, endpoint) {
+      async signBlob(crypto15, emailOrUniqueId, data, endpoint) {
         const url = new URL(endpoint + `${emailOrUniqueId}:signBlob`);
         const res = await this.request({
           method: "POST",
           url: url.href,
           data: {
-            payload: crypto14.encodeBase64StringUtf8(data)
+            payload: crypto15.encodeBase64StringUtf8(data)
           },
           retry: true,
           retryConfig: {
@@ -177666,15 +177666,15 @@ var require_commonjs = __commonJS({
       level: "all",
       numeric: "decimal"
     };
-    function encode4(text2, _a2) {
+    function encode4(text3, _a2) {
       var _b = _a2 === void 0 ? defaultEncodeOptions : _a2, _c = _b.mode, mode = _c === void 0 ? "specialChars" : _c, _d = _b.numeric, numeric = _d === void 0 ? "decimal" : _d, _e = _b.level, level = _e === void 0 ? "all" : _e;
-      if (!text2) {
+      if (!text3) {
         return "";
       }
       var encodeRegExp = encodeRegExps[mode];
       var references = allNamedReferences[level].characters;
       var isHex2 = numeric === "hexadecimal";
-      return String.prototype.replace.call(text2, encodeRegExp, function(input) {
+      return String.prototype.replace.call(text3, encodeRegExp, function(input) {
         var result = references[input];
         if (!result) {
           var code = input.length > 1 ? (0, surrogate_pairs_js_1.getCodePoint)(input, 0) : input.charCodeAt(0);
@@ -177738,16 +177738,16 @@ var require_commonjs = __commonJS({
       }
       return getDecodedEntity(entity, allNamedReferences[level].entities, false, false);
     }
-    function decode2(text2, _a2) {
+    function decode2(text3, _a2) {
       var _b = _a2 === void 0 ? defaultDecodeOptions : _a2, _c = _b.level, level = _c === void 0 ? "all" : _c, _d = _b.scope, scope = _d === void 0 ? level === "xml" ? "strict" : "body" : _d;
-      if (!text2) {
+      if (!text3) {
         return "";
       }
       var decodeRegExp = decodeRegExps[level][scope];
       var references = allNamedReferences[level].entities;
       var isAttribute = scope === "attribute";
       var isStrict = scope === "strict";
-      return text2.replace(decodeRegExp, function(entity) {
+      return text3.replace(decodeRegExp, function(entity) {
         return getDecodedEntity(entity, references, isAttribute, isStrict);
       });
     }
@@ -180181,9 +180181,9 @@ Content-Type: ${part["Content-Type"]}\r
             });
             return;
           }
-          res.text().then((text2) => {
-            response.body = text2;
-            callback(null, response, text2);
+          res.text().then((text3) => {
+            response.body = text3;
+            callback(null, response, text3);
           }, (err) => {
             callback(err, response, body);
           });
@@ -180242,10 +180242,10 @@ Content-Type: ${part["Content-Type"]}\r
           });
           return;
         }
-        res.text().then((text2) => {
+        res.text().then((text3) => {
           const response2 = fetchToRequestResponse(options, res);
-          response2.body = text2;
-          callback(null, response2, text2);
+          response2.body = text3;
+          callback(null, response2, text3);
         }, (err) => {
           callback(err, response, body);
         });
@@ -180702,7 +180702,7 @@ var require_util13 = __commonJS({
     var retry_request_1 = __importDefault2(require_retry_request2());
     var stream_1 = require("stream");
     var teeny_request_1 = require_src23();
-    var crypto14 = __importStar2(require("crypto"));
+    var crypto15 = __importStar2(require("crypto"));
     var service_js_1 = require_service3();
     var util_js_1 = require_util12();
     var duplexify_1 = __importDefault2(require_duplexify());
@@ -181242,7 +181242,7 @@ var require_util13 = __commonJS({
       _getDefaultHeaders(gcclGcsCmd) {
         const headers = {
           "User-Agent": (0, util_js_1.getUserAgentString)(),
-          "x-goog-api-client": `${(0, util_js_1.getRuntimeTrackingString)()} gccl/${packageJson.version}-${(0, util_js_1.getModuleFormat)()} gccl-invocation-id/${crypto14.randomUUID()}`
+          "x-goog-api-client": `${(0, util_js_1.getRuntimeTrackingString)()} gccl/${packageJson.version}-${(0, util_js_1.getModuleFormat)()} gccl-invocation-id/${crypto15.randomUUID()}`
         };
         if (gcclGcsCmd) {
           headers["x-goog-api-client"] += ` gccl-gcs-cmd/${gcclGcsCmd}`;
@@ -181313,7 +181313,7 @@ var require_service3 = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.Service = exports2.DEFAULT_PROJECT_ID_TOKEN = void 0;
     var google_auth_library_1 = require_src20();
-    var crypto14 = __importStar2(require("crypto"));
+    var crypto15 = __importStar2(require("crypto"));
     var util_js_1 = require_util13();
     var util_js_2 = require_util12();
     exports2.DEFAULT_PROJECT_ID_TOKEN = "{{projectId}}";
@@ -181429,7 +181429,7 @@ var require_service3 = __commonJS({
         reqOpts.headers = {
           ...reqOpts.headers,
           "User-Agent": userAgent,
-          "x-goog-api-client": `${(0, util_js_2.getRuntimeTrackingString)()} gccl/${pkg.version}-${(0, util_js_2.getModuleFormat)()} gccl-invocation-id/${crypto14.randomUUID()}`
+          "x-goog-api-client": `${(0, util_js_2.getRuntimeTrackingString)()} gccl/${pkg.version}-${(0, util_js_2.getModuleFormat)()} gccl-invocation-id/${crypto15.randomUUID()}`
         };
         if (reqOpts[util_js_1.GCCL_GCS_CMD_KEY]) {
           reqOpts.headers["x-goog-api-client"] += ` gccl-gcs-cmd/${reqOpts[util_js_1.GCCL_GCS_CMD_KEY]}`;
@@ -184347,7 +184347,7 @@ var require_resumable_upload = __commonJS({
     var google_auth_library_1 = require_src20();
     var stream_1 = require("stream");
     var async_retry_1 = __importDefault2(require_lib7());
-    var crypto14 = __importStar2(require("crypto"));
+    var crypto15 = __importStar2(require("crypto"));
     var util_js_1 = require_util12();
     var util_js_2 = require_util13();
     var file_js_1 = require_file();
@@ -184365,9 +184365,9 @@ var require_resumable_upload = __commonJS({
         this.numBytesWritten = 0;
         this.numRetries = 0;
         this.currentInvocationId = {
-          checkUploadStatus: crypto14.randomUUID(),
-          chunk: crypto14.randomUUID(),
-          uri: crypto14.randomUUID()
+          checkUploadStatus: crypto15.randomUUID(),
+          chunk: crypto15.randomUUID(),
+          uri: crypto15.randomUUID()
         };
         this.writeBuffers = [];
         this.numChunksReadInRequest = 0;
@@ -184679,7 +184679,7 @@ var require_resumable_upload = __commonJS({
           var _a2, _b, _c;
           try {
             const res = await this.makeRequest(reqOpts);
-            this.currentInvocationId.uri = crypto14.randomUUID();
+            this.currentInvocationId.uri = crypto15.randomUUID();
             return res.headers.location;
           } catch (err) {
             const e2 = err;
@@ -184837,7 +184837,7 @@ var require_resumable_upload = __commonJS({
           this.destroy(resp.data.error);
           return;
         }
-        this.currentInvocationId.chunk = crypto14.randomUUID();
+        this.currentInvocationId.chunk = crypto15.randomUUID();
         const moreDataToUpload = await this.waitForNextChunk();
         const shouldContinueWithNextMultiChunkRequest = this.chunkSize && resp.status === RESUMABLE_INCOMPLETE_STATUS_CODE && resp.headers.range && moreDataToUpload;
         const shouldContinueUploadInAnotherRequest = this.isPartialUpload && resp.status === RESUMABLE_INCOMPLETE_STATUS_CODE && !moreDataToUpload;
@@ -184904,7 +184904,7 @@ var require_resumable_upload = __commonJS({
         };
         try {
           const resp = await this.makeRequest(opts);
-          this.currentInvocationId.checkUploadStatus = crypto14.randomUUID();
+          this.currentInvocationId.checkUploadStatus = crypto15.randomUUID();
           return resp;
         } catch (e2) {
           if (config.retry === false || !(e2 instanceof Error) || !this.retryOptions.retryableErrorFn(e2)) {
@@ -185158,7 +185158,7 @@ var require_signer = __commonJS({
     })();
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.SigningError = exports2.URLSigner = exports2.PATH_STYLED_HOST = exports2.SignerExceptionMessages = void 0;
-    var crypto14 = __importStar2(require("crypto"));
+    var crypto15 = __importStar2(require("crypto"));
     var url = __importStar2(require("url"));
     var storage_js_1 = require_storage();
     var util_js_1 = require_util12();
@@ -185295,7 +185295,7 @@ var require_signer = __commonJS({
           };
           const canonicalQueryParams = this.getCanonicalQueryParams(queryParams);
           const canonicalRequest = this.getCanonicalRequest(config.method, this.getResourcePath(!!config.cname, config.bucket, config.file), canonicalQueryParams, extensionHeadersString, signedHeaders, contentSha256);
-          const hash = crypto14.createHash("sha256").update(canonicalRequest).digest("hex");
+          const hash = crypto15.createHash("sha256").update(canonicalRequest).digest("hex");
           const blobToSign = [
             "GOOG4-RSA-SHA256",
             dateISO,
@@ -185448,7 +185448,7 @@ var require_file = __commonJS({
     exports2.File = exports2.FileExceptionMessages = exports2.RequestError = exports2.SkipReason = exports2.STORAGE_POST_POLICY_BASE_URL = exports2.ActionToHTTPMethod = void 0;
     var index_js_1 = require_nodejs_common();
     var promisify_1 = require_src24();
-    var crypto14 = __importStar2(require("crypto"));
+    var crypto15 = __importStar2(require("crypto"));
     var fs5 = __importStar2(require("fs"));
     var mime_1 = __importDefault2(require_mime());
     var resumableUpload = __importStar2(require_resumable_upload());
@@ -187059,7 +187059,7 @@ var require_file = __commonJS({
       setEncryptionKey(encryptionKey) {
         this.encryptionKey = encryptionKey;
         this.encryptionKeyBase64 = Buffer.from(encryptionKey).toString("base64");
-        this.encryptionKeyHash = crypto14.createHash("sha256").update(this.encryptionKeyBase64, "base64").digest("base64");
+        this.encryptionKeyHash = crypto15.createHash("sha256").update(this.encryptionKeyBase64, "base64").digest("base64");
         this.encryptionKeyInterceptor = {
           request: (reqOpts) => {
             reqOpts.headers = reqOpts.headers || {};
@@ -199172,7 +199172,7 @@ var require_sort2 = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/sort.js"(exports2, module2) {
     "use strict";
     var compareBuild = require_compare_build2();
-    var sort = (list2, loose) => list2.sort((a, b) => compareBuild(a, b, loose));
+    var sort = (list3, loose) => list3.sort((a, b) => compareBuild(a, b, loose));
     module2.exports = sort;
   }
 });
@@ -199182,7 +199182,7 @@ var require_rsort2 = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/rsort.js"(exports2, module2) {
     "use strict";
     var compareBuild = require_compare_build2();
-    var rsort = (list2, loose) => list2.sort((a, b) => compareBuild(b, a, loose));
+    var rsort = (list3, loose) => list3.sort((a, b) => compareBuild(b, a, loose));
     module2.exports = rsort;
   }
 });
@@ -206344,8 +206344,8 @@ var require_job = __commonJS({
         const score = await client.zscore(this.queue.toKey(set), this.id);
         return score !== null;
       }
-      async isInList(list2) {
-        return this.scripts.isJobInList(this.queue.toKey(list2), this.id);
+      async isInList(list3) {
+        return this.scripts.isJobInList(this.queue.toKey(list3), this.id);
       }
       /**
        * Adds the job to Redis.
@@ -214439,48 +214439,48 @@ var require_parser = __commonJS({
       }
     }
     function concatBulkString(parser) {
-      const list2 = parser.bufferCache;
+      const list3 = parser.bufferCache;
       const oldOffset = parser.offset;
-      var chunks = list2.length;
+      var chunks = list3.length;
       var offset = parser.bigStrSize - parser.totalChunkSize;
       parser.offset = offset;
       if (offset <= 2) {
         if (chunks === 2) {
-          return list2[0].toString("utf8", oldOffset, list2[0].length + offset - 2);
+          return list3[0].toString("utf8", oldOffset, list3[0].length + offset - 2);
         }
         chunks--;
-        offset = list2[list2.length - 2].length + offset;
+        offset = list3[list3.length - 2].length + offset;
       }
-      var res = decoder2.write(list2[0].slice(oldOffset));
+      var res = decoder2.write(list3[0].slice(oldOffset));
       for (var i2 = 1; i2 < chunks - 1; i2++) {
-        res += decoder2.write(list2[i2]);
+        res += decoder2.write(list3[i2]);
       }
-      res += decoder2.end(list2[i2].slice(0, offset - 2));
+      res += decoder2.end(list3[i2].slice(0, offset - 2));
       return res;
     }
     function concatBulkBuffer(parser) {
-      const list2 = parser.bufferCache;
+      const list3 = parser.bufferCache;
       const oldOffset = parser.offset;
       const length = parser.bigStrSize - oldOffset - 2;
-      var chunks = list2.length;
+      var chunks = list3.length;
       var offset = parser.bigStrSize - parser.totalChunkSize;
       parser.offset = offset;
       if (offset <= 2) {
         if (chunks === 2) {
-          return list2[0].slice(oldOffset, list2[0].length + offset - 2);
+          return list3[0].slice(oldOffset, list3[0].length + offset - 2);
         }
         chunks--;
-        offset = list2[list2.length - 2].length + offset;
+        offset = list3[list3.length - 2].length + offset;
       }
       resizeBuffer(length);
       const start = bufferOffset;
-      list2[0].copy(bufferPool, start, oldOffset, list2[0].length);
-      bufferOffset += list2[0].length - oldOffset;
+      list3[0].copy(bufferPool, start, oldOffset, list3[0].length);
+      bufferOffset += list3[0].length - oldOffset;
       for (var i2 = 1; i2 < chunks - 1; i2++) {
-        list2[i2].copy(bufferPool, bufferOffset);
-        bufferOffset += list2[i2].length;
+        list3[i2].copy(bufferPool, bufferOffset);
+        bufferOffset += list3[i2].length;
       }
-      list2[i2].copy(bufferPool, bufferOffset, 0, offset - 2);
+      list3[i2].copy(bufferPool, bufferOffset, 0, offset - 2);
       bufferOffset += offset - 2;
       return bufferPool.slice(start, bufferOffset);
     }
@@ -232083,12 +232083,12 @@ var require_luxon = __commonJS({
        * @example Duration.fromISO('P5Y3M').toObject() //=> { years: 5, months: 3 }
        * @return {Duration}
        */
-      static fromISO(text2, opts) {
-        const [parsed] = parseISODuration(text2);
+      static fromISO(text3, opts) {
+        const [parsed] = parseISODuration(text3);
         if (parsed) {
           return _Duration.fromObject(parsed, opts);
         } else {
-          return _Duration.invalid("unparsable", `the input "${text2}" can't be parsed as ISO 8601`);
+          return _Duration.invalid("unparsable", `the input "${text3}" can't be parsed as ISO 8601`);
         }
       }
       /**
@@ -232107,12 +232107,12 @@ var require_luxon = __commonJS({
        * @example Duration.fromISOTime('T1100').toObject() //=> { hours: 11, minutes: 0, seconds: 0 }
        * @return {Duration}
        */
-      static fromISOTime(text2, opts) {
-        const [parsed] = parseISOTimeOnly(text2);
+      static fromISOTime(text3, opts) {
+        const [parsed] = parseISOTimeOnly(text3);
         if (parsed) {
           return _Duration.fromObject(parsed, opts);
         } else {
-          return _Duration.invalid("unparsable", `the input "${text2}" can't be parsed as ISO 8601`);
+          return _Duration.invalid("unparsable", `the input "${text3}" can't be parsed as ISO 8601`);
         }
       }
       /**
@@ -232777,8 +232777,8 @@ var require_luxon = __commonJS({
        * @see https://en.wikipedia.org/wiki/ISO_8601#Time_intervals
        * @return {Interval}
        */
-      static fromISO(text2, opts) {
-        const [s3, e2] = (text2 || "").split("/", 2);
+      static fromISO(text3, opts) {
+        const [s3, e2] = (text3 || "").split("/", 2);
         if (s3 && e2) {
           let start, startIsValid;
           try {
@@ -232809,7 +232809,7 @@ var require_luxon = __commonJS({
             }
           }
         }
-        return _Interval.invalid("unparsable", `the input "${text2}" can't be parsed as ISO 8601`);
+        return _Interval.invalid("unparsable", `the input "${text3}" can't be parsed as ISO 8601`);
       }
       /**
        * Check if an object is an Interval. Works across context boundaries
@@ -234039,7 +234039,7 @@ var require_luxon = __commonJS({
         o
       };
     }
-    function parseDataToDateTime(parsed, parsedZone, opts, format, text2, specificOffset) {
+    function parseDataToDateTime(parsed, parsedZone, opts, format, text3, specificOffset) {
       const {
         setZone,
         zone
@@ -234052,7 +234052,7 @@ var require_luxon = __commonJS({
         });
         return setZone ? inst : inst.setZone(zone);
       } else {
-        return DateTime.invalid(new Invalid("unparsable", `the input "${text2}" can't be parsed as ${format}`));
+        return DateTime.invalid(new Invalid("unparsable", `the input "${text3}" can't be parsed as ${format}`));
       }
     }
     function toTechFormat(dt, format, allowZ = true) {
@@ -234574,9 +234574,9 @@ var require_luxon = __commonJS({
        * @example DateTime.fromISO('2016-W05-4')
        * @return {DateTime}
        */
-      static fromISO(text2, opts = {}) {
-        const [vals, parsedZone] = parseISODate(text2);
-        return parseDataToDateTime(vals, parsedZone, opts, "ISO 8601", text2);
+      static fromISO(text3, opts = {}) {
+        const [vals, parsedZone] = parseISODate(text3);
+        return parseDataToDateTime(vals, parsedZone, opts, "ISO 8601", text3);
       }
       /**
        * Create a DateTime from an RFC 2822 string
@@ -234593,9 +234593,9 @@ var require_luxon = __commonJS({
        * @example DateTime.fromRFC2822('25 Nov 2016 13:23 Z')
        * @return {DateTime}
        */
-      static fromRFC2822(text2, opts = {}) {
-        const [vals, parsedZone] = parseRFC2822Date(text2);
-        return parseDataToDateTime(vals, parsedZone, opts, "RFC 2822", text2);
+      static fromRFC2822(text3, opts = {}) {
+        const [vals, parsedZone] = parseRFC2822Date(text3);
+        return parseDataToDateTime(vals, parsedZone, opts, "RFC 2822", text3);
       }
       /**
        * Create a DateTime from an HTTP header date
@@ -234613,8 +234613,8 @@ var require_luxon = __commonJS({
        * @example DateTime.fromHTTP('Sun Nov  6 08:49:37 1994')
        * @return {DateTime}
        */
-      static fromHTTP(text2, opts = {}) {
-        const [vals, parsedZone] = parseHTTPDate(text2);
+      static fromHTTP(text3, opts = {}) {
+        const [vals, parsedZone] = parseHTTPDate(text3);
         return parseDataToDateTime(vals, parsedZone, opts, "HTTP", opts);
       }
       /**
@@ -234631,8 +234631,8 @@ var require_luxon = __commonJS({
        * @param {string} opts.outputCalendar - the output calendar to set on the resulting DateTime instance
        * @return {DateTime}
        */
-      static fromFormat(text2, fmt, opts = {}) {
-        if (isUndefined(text2) || isUndefined(fmt)) {
+      static fromFormat(text3, fmt, opts = {}) {
+        if (isUndefined(text3) || isUndefined(fmt)) {
           throw new InvalidArgumentError("fromFormat requires an input string and a format");
         }
         const {
@@ -234642,18 +234642,18 @@ var require_luxon = __commonJS({
           locale,
           numberingSystem,
           defaultToEN: true
-        }), [vals, parsedZone, specificOffset, invalid2] = parseFromTokens(localeToUse, text2, fmt);
+        }), [vals, parsedZone, specificOffset, invalid2] = parseFromTokens(localeToUse, text3, fmt);
         if (invalid2) {
           return _DateTime.invalid(invalid2);
         } else {
-          return parseDataToDateTime(vals, parsedZone, opts, `format ${fmt}`, text2, specificOffset);
+          return parseDataToDateTime(vals, parsedZone, opts, `format ${fmt}`, text3, specificOffset);
         }
       }
       /**
        * @deprecated use fromFormat instead
        */
-      static fromString(text2, fmt, opts = {}) {
-        return _DateTime.fromFormat(text2, fmt, opts);
+      static fromString(text3, fmt, opts = {}) {
+        return _DateTime.fromFormat(text3, fmt, opts);
       }
       /**
        * Create a DateTime from a SQL date, time, or datetime
@@ -234676,9 +234676,9 @@ var require_luxon = __commonJS({
        * @example DateTime.fromSQL('09:12:34.342')
        * @return {DateTime}
        */
-      static fromSQL(text2, opts = {}) {
-        const [vals, parsedZone] = parseSQL(text2);
-        return parseDataToDateTime(vals, parsedZone, opts, "SQL", text2);
+      static fromSQL(text3, opts = {}) {
+        const [vals, parsedZone] = parseSQL(text3);
+        return parseDataToDateTime(vals, parsedZone, opts, "SQL", text3);
       }
       /**
        * Create an invalid DateTime.
@@ -235863,7 +235863,7 @@ var require_luxon = __commonJS({
        * @param {Object} options - options taken by fromFormat()
        * @return {Object}
        */
-      static fromFormatExplain(text2, fmt, options = {}) {
+      static fromFormatExplain(text3, fmt, options = {}) {
         const {
           locale = null,
           numberingSystem = null
@@ -235872,13 +235872,13 @@ var require_luxon = __commonJS({
           numberingSystem,
           defaultToEN: true
         });
-        return explainFromTokens(localeToUse, text2, fmt);
+        return explainFromTokens(localeToUse, text3, fmt);
       }
       /**
        * @deprecated use fromFormatExplain instead
        */
-      static fromStringExplain(text2, fmt, options = {}) {
-        return _DateTime.fromFormatExplain(text2, fmt, options);
+      static fromStringExplain(text3, fmt, options = {}) {
+        return _DateTime.fromFormatExplain(text3, fmt, options);
       }
       /**
        * Build a parser for `fmt` using the given locale. This parser can be passed
@@ -235913,8 +235913,8 @@ var require_luxon = __commonJS({
        * @param {Object} opts - options taken by fromFormat()
        * @returns {DateTime}
        */
-      static fromFormatParser(text2, formatParser, opts = {}) {
-        if (isUndefined(text2) || isUndefined(formatParser)) {
+      static fromFormatParser(text3, formatParser, opts = {}) {
+        if (isUndefined(text3) || isUndefined(formatParser)) {
           throw new InvalidArgumentError("fromFormatParser requires an input string and a format parser");
         }
         const {
@@ -235933,11 +235933,11 @@ var require_luxon = __commonJS({
           zone,
           specificOffset,
           invalidReason
-        } = formatParser.explainFromTokens(text2);
+        } = formatParser.explainFromTokens(text3);
         if (invalidReason) {
           return _DateTime.invalid(invalidReason);
         } else {
-          return parseDataToDateTime(result, zone, opts, `format ${formatParser.format}`, text2, specificOffset);
+          return parseDataToDateTime(result, zone, opts, `format ${formatParser.format}`, text3, specificOffset);
         }
       }
       // FORMAT PRESETS
@@ -238302,8 +238302,8 @@ var require_queue_getters = __commonJS({
             for (let nodeIndex = 0; nodeIndex < clusterNodes.length; nodeIndex++) {
               const node = clusterNodes[nodeIndex];
               const clients = typeof node.clientList === "function" ? await node.clientList() : await node.client("LIST");
-              const list2 = this.parseClientList(clients, matcher);
-              clientsPerNode.push(list2);
+              const list3 = this.parseClientList(clients, matcher);
+              clientsPerNode.push(list3);
             }
             const clientsFromNodeWithMostConnections = clientsPerNode.reduce((prev, current) => {
               return prev.length > current.length ? prev : current;
@@ -238311,8 +238311,8 @@ var require_queue_getters = __commonJS({
             return clientsFromNodeWithMostConnections;
           } else {
             const clients = await client.clientList();
-            const list2 = this.parseClientList(clients, matcher);
-            return list2;
+            const list3 = this.parseClientList(clients, matcher);
+            return list3;
           }
         } catch (err) {
           if (!utils_1.clientCommandMessageReg.test(err.message)) {
@@ -238382,8 +238382,8 @@ var require_queue_getters = __commonJS({
           count: count2
         };
       }
-      parseClientList(list2, matcher) {
-        const lines = list2.split(/\r?\n/);
+      parseClientList(list3, matcher) {
+        const lines = list3.split(/\r?\n/);
         const clients = [];
         lines.forEach((line) => {
           const client = {};
@@ -240822,11 +240822,11 @@ __export(server_exports, {
 });
 module.exports = __toCommonJS(server_exports);
 var import_dotenv = __toESM(require_main(), 1);
-var import_express12 = __toESM(require("express"), 1);
+var import_express13 = __toESM(require("express"), 1);
 var import_cors = __toESM(require("cors"), 1);
 var import_path110 = __toESM(require("path"), 1);
 var import_fs2 = __toESM(require("fs"), 1);
-var import_crypto11 = __toESM(require("crypto"), 1);
+var import_crypto12 = __toESM(require("crypto"), 1);
 var import_url = require("url");
 init_ai();
 
@@ -241232,10 +241232,221 @@ router.get("/openapi.json", (_req, res) => {
 });
 var v1_default = router;
 
-// routes/classroom.ts
+// routes/stories.ts
 var import_express2 = require("express");
+var import_crypto = __toESM(require("crypto"), 1);
+
+// studio/story.ts
+var originalWords = (p) => JSON.stringify([p.caption, p.dialogue.map((d) => d.text)]);
+var wordsOf = (story, panel) => {
+  const t2 = story.readIn !== story.language ? story.translations?.[story.readIn]?.panels?.[panel.id] : void 0;
+  if (!t2 || t2.from !== originalWords(panel)) return { caption: panel.caption, dialogue: panel.dialogue };
+  return { caption: t2.caption, dialogue: panel.dialogue.map((d, i2) => ({ ...d, text: t2.lines[i2] ?? d.text })) };
+};
+var titleOf = (story) => story.readIn !== story.language && story.translations?.[story.readIn]?.title || story.title;
+var spokenWords = (story, panel) => {
+  const { caption, dialogue } = wordsOf(story, panel);
+  return [caption, ...dialogue.map((d) => d.text)].map((l) => l.trim()).filter(Boolean).join("\n");
+};
+var clip = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
+var list2 = (value) => Array.isArray(value) ? value : [];
+var publicStory = (story) => ({
+  title: clip(titleOf(story), 200),
+  language: clip(story.readIn, 20),
+  panels: list2(story.panels).filter((p) => p?.picture).map((p) => {
+    const safe = { ...p, characters: list2(p.characters), dialogue: list2(p.dialogue) };
+    const words2 = wordsOf(story, safe);
+    const current = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
+    return {
+      id: clip(p.id, 64),
+      shot: clip(p.shot, 40),
+      picture: clip(p.picture, 64),
+      narration: current ? clip(p.narration.file, 64) : null,
+      description: clip(p.action, 1e3),
+      caption: clip(words2.caption, 600),
+      dialogue: words2.dialogue.slice(0, 6).map((d) => ({ side: safe.characters.find((c) => c.id === d.characterId)?.side || "center", text: clip(d.text, 400) }))
+    };
+  })
+});
+
+// routes/stories.ts
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var FILE_ID = /^[\w-]{1,64}$/;
+var TOKEN = /^[\w-]{32}$/;
+var MAX_STORY_BYTES = 5e5;
+var MAX_FILE_BYTES = 3e6;
+var MAX_STORIES = 200;
+var MAX_FILES = 250;
+var FILE_TYPES = {
+  "image/jpeg": (b) => b.subarray(0, 3).equals(Buffer.from([255, 216, 255])),
+  "image/png": (b) => b.subarray(1, 4).toString("latin1") === "PNG",
+  "image/webp": (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP",
+  "audio/wav": (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WAVE"
+};
+var STORIES_SCHEMA = `
+    CREATE TABLE IF NOT EXISTS comics (
+        id UUID PRIMARY KEY,
+        owner_email VARCHAR(255) NOT NULL,
+        title VARCHAR(200) NOT NULL DEFAULT '',
+        story JSONB NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 1,
+        share_token VARCHAR(64) UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_comics_owner ON comics(owner_email, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS comic_files (
+        comic_id UUID NOT NULL REFERENCES comics(id) ON DELETE CASCADE,
+        id VARCHAR(64) NOT NULL,
+        mime_type VARCHAR(40) NOT NULL,
+        bytes BYTEA NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (comic_id, id)
+    );
+`;
+var isUuid = (value) => typeof value === "string" && UUID.test(value);
+var text2 = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
+var publicFileIds = (story) => new Set(publicStory(story).panels.flatMap((p) => [p.picture, p.narration]).filter(Boolean));
+var createStoriesRouter = ({ getPool, requireUser }) => {
+  const router12 = (0, import_express2.Router)();
+  let tablesReady = null;
+  const withDb = (work) => async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const db2 = getPool();
+    if (!db2) return res.status(503).json({ error: "Saving to your account is not available right now.", code: "no_storage" });
+    try {
+      tablesReady ??= db2.query(STORIES_SCHEMA);
+      await tablesReady;
+    } catch (e2) {
+      tablesReady = null;
+      console.error("[comics] could not prepare storage:", e2.message);
+      return res.status(503).json({ error: "Saving to your account is not available right now.", code: "no_storage" });
+    }
+    try {
+      await work(db2, req, res);
+    } catch (e2) {
+      console.error("[comics] request failed:", e2.message);
+      if (!res.headersSent) res.status(500).json({ error: "That did not work. Please try again.", code: "failed" });
+    }
+  };
+  const owner = (req) => String(req.verifiedEmail).toLowerCase();
+  const notFound = (res) => res.status(404).json({ error: "That comic was not found.", code: "not_found" });
+  const sendFile = (res, file) => {
+    if (!file) return notFound(res);
+    res.set("Content-Type", file.mime_type);
+    res.set("X-Content-Type-Options", "nosniff");
+    return res.send(Buffer.from(file.bytes));
+  };
+  const findShared = async (db2, token) => TOKEN.test(token) ? (await db2.query("SELECT id, story FROM comics WHERE share_token = $1", [token])).rows[0] : void 0;
+  router12.get("/shared/:token", withDb(async (db2, req, res) => {
+    res.set("X-Robots-Tag", "noindex");
+    const comic = await findShared(db2, req.params.token);
+    return comic ? res.json(publicStory(comic.story)) : notFound(res);
+  }));
+  router12.get("/shared/:token/files/:fileId", withDb(async (db2, req, res) => {
+    res.set("X-Robots-Tag", "noindex");
+    const comic = await findShared(db2, req.params.token);
+    if (!comic || !publicFileIds(comic.story).has(req.params.fileId)) return notFound(res);
+    const { rows } = await db2.query("SELECT mime_type, bytes FROM comic_files WHERE comic_id = $1 AND id = $2", [comic.id, req.params.fileId]);
+    return sendFile(res, rows[0]);
+  }));
+  router12.use(requireUser);
+  router12.param("id", (_req, res, next, id) => isUuid(id) ? next() : notFound(res));
+  router12.get("/", withDb(async (db2, req, res) => {
+    const { rows } = await db2.query(
+      "SELECT id, title, revision, updated_at, share_token IS NOT NULL AS shared FROM comics WHERE owner_email = $1 ORDER BY updated_at DESC LIMIT $2",
+      [owner(req), MAX_STORIES]
+    );
+    return res.json(rows.map((row) => ({ id: row.id, title: row.title, revision: row.revision, updatedAt: row.updated_at, shared: row.shared })));
+  }));
+  router12.get("/:id", withDb(async (db2, req, res) => {
+    const { rows } = await db2.query("SELECT story, revision, share_token FROM comics WHERE id = $1 AND owner_email = $2", [req.params.id, owner(req)]);
+    if (!rows[0]) return notFound(res);
+    const files = await db2.query("SELECT id FROM comic_files WHERE comic_id = $1", [req.params.id]);
+    return res.json({ story: rows[0].story, revision: rows[0].revision, shareToken: rows[0].share_token, files: files.rows.map((f3) => f3.id) });
+  }));
+  router12.put("/:id", withDb(async (db2, req, res) => {
+    const { story, revision } = req.body || {};
+    if (!story || typeof story !== "object" || Array.isArray(story) || !Number.isInteger(revision)) {
+      return res.status(400).json({ error: "The story could not be read.", code: "bad_request" });
+    }
+    const json = JSON.stringify(story);
+    if (Buffer.byteLength(json) > MAX_STORY_BYTES) return res.status(413).json({ error: "This story is too long to save.", code: "too_large" });
+    const [id, email, title] = [req.params.id, owner(req), text2(story.title, 200)];
+    if (revision === 0) {
+      const { rows: [{ count: count2 }] } = await db2.query("SELECT COUNT(*)::int AS count FROM comics WHERE owner_email = $1", [email]);
+      if (count2 >= MAX_STORIES) return res.status(409).json({ error: `You can keep up to ${MAX_STORIES} comics. Delete one to save this.`, code: "too_many" });
+      const created = await db2.query(
+        "INSERT INTO comics (id, owner_email, title, story) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING RETURNING revision",
+        [id, email, title, json]
+      );
+      if (created.rows[0]) return res.json({ revision: created.rows[0].revision });
+    } else {
+      const saved = await db2.query(
+        "UPDATE comics SET title = $3, story = $4, revision = revision + 1, updated_at = NOW() WHERE id = $1 AND owner_email = $2 AND revision = $5 RETURNING revision",
+        [id, email, title, json, revision]
+      );
+      if (saved.rows[0]) return res.json({ revision: saved.rows[0].revision });
+    }
+    const { rows } = await db2.query("SELECT revision FROM comics WHERE id = $1 AND owner_email = $2", [id, email]);
+    if (!rows[0]) return notFound(res);
+    return res.status(409).json({ error: "This comic was changed on another device.", code: "changed_elsewhere", revision: rows[0].revision });
+  }));
+  router12.delete("/:id", withDb(async (db2, req, res) => {
+    const { rowCount } = await db2.query("DELETE FROM comics WHERE id = $1 AND owner_email = $2", [req.params.id, owner(req)]);
+    return rowCount ? res.json({ deleted: true }) : notFound(res);
+  }));
+  router12.put("/:id/share", withDb(async (db2, req, res) => {
+    const token = req.body?.on === true ? import_crypto.default.randomBytes(24).toString("base64url") : null;
+    const { rows } = await db2.query(
+      "UPDATE comics SET share_token = CASE WHEN $3::text IS NULL THEN NULL ELSE COALESCE(share_token, $3::text) END WHERE id = $1 AND owner_email = $2 RETURNING share_token",
+      [req.params.id, owner(req), token]
+    );
+    return rows[0] ? res.json({ shareToken: rows[0].share_token }) : notFound(res);
+  }));
+  router12.get("/:id/files/:fileId", withDb(async (db2, req, res) => {
+    const { rows } = await db2.query(
+      "SELECT f.mime_type, f.bytes FROM comic_files f JOIN comics c ON c.id = f.comic_id WHERE c.id = $1 AND c.owner_email = $2 AND f.id = $3",
+      [req.params.id, owner(req), req.params.fileId]
+    );
+    return sendFile(res, rows[0]);
+  }));
+  router12.put("/:id/files/:fileId", withDb(async (db2, req, res) => {
+    const { mimeType, base64 } = req.body || {};
+    const { id, fileId } = req.params;
+    const looksRight = typeof mimeType === "string" && Object.hasOwn(FILE_TYPES, mimeType) && FILE_TYPES[mimeType];
+    if (!FILE_ID.test(fileId) || !looksRight || typeof base64 !== "string") return res.status(400).json({ error: "That file cannot be saved.", code: "bad_request" });
+    const bytes = Buffer.from(base64, "base64");
+    if (bytes.length > MAX_FILE_BYTES) return res.status(413).json({ error: "That file is too large to save.", code: "too_large" });
+    if (!looksRight(bytes)) return res.status(400).json({ error: "That file cannot be saved.", code: "bad_request" });
+    const { rows } = await db2.query(
+      "SELECT (SELECT COUNT(*)::int FROM comic_files WHERE comic_id = c.id) AS files FROM comics c WHERE id = $1 AND owner_email = $2",
+      [id, owner(req)]
+    );
+    if (!rows[0]) return notFound(res);
+    if (rows[0].files >= MAX_FILES) return res.status(409).json({ error: "This comic has too many saved drawings.", code: "too_many" });
+    await db2.query(
+      "INSERT INTO comic_files (comic_id, id, mime_type, bytes) VALUES ($1, $2, $3, $4) ON CONFLICT (comic_id, id) DO UPDATE SET mime_type = EXCLUDED.mime_type, bytes = EXCLUDED.bytes",
+      [id, fileId, mimeType, bytes]
+    );
+    return res.json({ saved: true });
+  }));
+  router12.post("/:id/tidy", withDb(async (db2, req, res) => {
+    const keep = Array.isArray(req.body?.keep) ? req.body.keep.filter((f3) => typeof f3 === "string") : null;
+    if (!keep || !Number.isInteger(req.body.revision)) return res.status(400).json({ error: "Say which files to keep.", code: "bad_request" });
+    const { rowCount } = await db2.query(
+      "DELETE FROM comic_files f USING comics c WHERE c.id = f.comic_id AND c.id = $1 AND c.owner_email = $2 AND c.revision = $4 AND f.created_at < NOW() - INTERVAL '1 day' AND NOT (f.id = ANY($3::text[]))",
+      [req.params.id, owner(req), keep, req.body.revision]
+    );
+    return res.json({ removed: rowCount || 0 });
+  }));
+  return router12;
+};
+
+// routes/classroom.ts
+var import_express3 = require("express");
 init_firestore();
-var router2 = (0, import_express2.Router)();
+var router2 = (0, import_express3.Router)();
 router2.post("/create", async (req, res) => {
   const { teacherId, className, subject, gradeLevel, maxStudents = 30 } = req.body;
   if (!teacherId || !className) {
@@ -241390,16 +241601,16 @@ init_admin_analytics();
 init_admin_characters();
 
 // adminLogin.ts
-var import_crypto5 = __toESM(require("crypto"), 1);
+var import_crypto6 = __toESM(require("crypto"), 1);
 var MIN_PASSWORD_LENGTH = 12;
 var RETIRED_PASSWORD_SHA256 = "d1963dc7f323921112832712c66df9de811c3939b288796feef9aaee7d78b37d";
-var sha2562 = (text2) => import_crypto5.default.createHash("sha256").update(text2).digest();
+var sha2562 = (text3) => import_crypto6.default.createHash("sha256").update(text3).digest();
 var isRetiredPassword = (password) => sha2562(password).toString("hex") === RETIRED_PASSWORD_SHA256;
 var matchesConfiguredAdmin = (username, password, env2 = process.env) => {
   const configured = env2.ADMIN_LOGIN_PASSWORD || "";
   if (configured.length < MIN_PASSWORD_LENGTH || isRetiredPassword(configured)) return false;
   const admins = (env2.ADMIN_EMAIL || "").split(",").map((e2) => e2.trim().toLowerCase()).filter(Boolean);
-  return admins.includes(username.trim().toLowerCase()) && import_crypto5.default.timingSafeEqual(sha2562(password), sha2562(configured));
+  return admins.includes(username.trim().toLowerCase()) && import_crypto6.default.timingSafeEqual(sha2562(password), sha2562(configured));
 };
 
 // server.ts
@@ -241796,7 +242007,7 @@ jobQueue.on("cleanup-presence", async (payload) => {
 var import_bullmq = __toESM(require_cjs2(), 1);
 
 // jobs/processor.ts
-var import_crypto10 = __toESM(require("crypto"), 1);
+var import_crypto11 = __toESM(require("crypto"), 1);
 init_db();
 var PANEL_PREVIEW_URLS = [
   "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&q=80&w=300",
@@ -241874,8 +242085,8 @@ async function processCoverJob(pool, data) {
 }
 async function processAudioJob(pool, data) {
   const { jobId, assetId, payload } = data;
-  const { text: text2, voiceId, projectId, parentContentId } = payload;
-  const unitId = data.requestId || import_crypto10.default.randomUUID();
+  const { text: text3, voiceId, projectId, parentContentId } = payload;
+  const unitId = data.requestId || import_crypto11.default.randomUUID();
   await pool.query(
     `UPDATE narration_jobs
          SET status = 'Completed', resultBindingIds = $1
@@ -241885,7 +242096,7 @@ async function processAudioJob(pool, data) {
   await pool.query(
     `INSERT INTO narration_units (id, projectId, parentContentType, parentContentId, textBindingId, sourceText, languageCode, assignedVoiceId, narrationMode, pacingMode, status, reviewStatus, outputAssetId, overrideApplied)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-    [unitId, projectId || "current-project", "Panel", parentContentId || "current-panel", "caption-text", text2, "en-US", voiceId || "voice-narrator-1", "narrator-only", "standard", "Completed", "Approved", assetId, false]
+    [unitId, projectId || "current-project", "Panel", parentContentId || "current-panel", "caption-text", text3, "en-US", voiceId || "voice-narrator-1", "narrator-only", "standard", "Completed", "Approved", assetId, false]
   );
   await pool.query(
     `INSERT INTO audio_assets (id, assetType, sourceJobId, sourceUnitId, previewUrl, status, selected, approved, archived, moderationState, durationMs, createdAt)
@@ -241982,7 +242193,7 @@ if (!process.env.VERCEL) {
     console.error("\u26A0\uFE0F UNHANDLED PROMISE REJECTION:", reason);
   });
 }
-var app = (0, import_express12.default)();
+var app = (0, import_express13.default)();
 var _filename = "";
 var _dirname = "";
 if (typeof __filename !== "undefined" && __filename) {
@@ -242054,7 +242265,7 @@ async function consumeTokens(email, amount) {
         return true;
       }
     } else if (adminNow) {
-      memoryDb11.users.push({ id: import_crypto11.default.randomUUID(), email, tokens: -amount, created_at: (/* @__PURE__ */ new Date()).toISOString() });
+      memoryDb11.users.push({ id: import_crypto12.default.randomUUID(), email, tokens: -amount, created_at: (/* @__PURE__ */ new Date()).toISOString() });
       return true;
     }
     return false;
@@ -243297,8 +243508,8 @@ jobQueue.on("generate-image", async (data) => {
 });
 jobQueue.on("generate-audio", async (data) => {
   const { jobId, requestId, assetId, payload } = data;
-  const { text: text2, voiceId, projectId, parentContentId } = payload;
-  const unitId = requestId || import_crypto11.default.randomUUID();
+  const { text: text3, voiceId, projectId, parentContentId } = payload;
+  const unitId = requestId || import_crypto12.default.randomUUID();
   const job = memoryDb11.narration_jobs.find((j) => j.id === jobId);
   if (job) {
     job.status = "Completed";
@@ -243311,7 +243522,7 @@ jobQueue.on("generate-audio", async (data) => {
     parentContentType: "Panel",
     parentContentId: parentContentId || "current-panel",
     textBindingId: "caption-text",
-    sourceText: text2,
+    sourceText: text3,
     languageCode: "en-US",
     assignedVoiceId: voiceId || "voice-narrator-1",
     narrationMode: "narrator-only",
@@ -243899,7 +244110,7 @@ async function configureApp(app2) {
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "x-user-id"]
   }));
-  app2.use(import_express12.default.json({
+  app2.use(import_express13.default.json({
     limit: "50mb",
     verify: (req, _res, buf) => {
       if (req.originalUrl && req.originalUrl.startsWith("/api/webhooks/stripe")) {
@@ -243907,7 +244118,7 @@ async function configureApp(app2) {
       }
     }
   }));
-  app2.use(import_express12.default.urlencoded({ extended: true, limit: "50mb" }));
+  app2.use(import_express13.default.urlencoded({ extended: true, limit: "50mb" }));
   app2.use(securityHeaders);
   app2.use("/api/", generalLimiter);
   app2.use(logger.requestMiddleware);
@@ -243987,7 +244198,7 @@ async function configureApp(app2) {
     }
   };
   function hashPassword3(password, salt) {
-    return import_crypto11.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+    return import_crypto12.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
   }
   app2.post("/api/admin/login", authLimiter, async (req, res) => {
     const { username, password } = req.body;
@@ -244021,7 +244232,7 @@ async function configureApp(app2) {
       if (!configuredAdmin && (!userResult || hashPassword3(password, userResult.salt) !== userResult.password_hash)) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
-      const token = import_crypto11.default.randomBytes(32).toString("hex");
+      const token = import_crypto12.default.randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3);
       if (isDatabaseConnected()) {
         const pool = getDbPool();
@@ -244040,6 +244251,7 @@ async function configureApp(app2) {
   });
   app2.use("/api/v1", v1_default);
   app2.use("/api/classroom", classroom_default);
+  app2.use("/api/stories", createStoriesRouter({ getPool: () => process.env.DATABASE_URL ? getDbPool() : null, requireUser }));
   app2.use("/api/admin", requireAdmin, admin_default);
   app2.use("/api/admin", requireAdmin, admin_ai_default);
   app2.use("/api/admin", requireAdmin, admin_users_default);
@@ -244366,9 +244578,9 @@ Sitemap: https://storymenu.app/sitemap.xml`
     const body = req.body;
     if (body && typeof body === "object") {
       for (const field of ["heroVisuals", "friendVisuals", "villainVisuals"]) {
-        const { text: text2, photo } = takePhotoOutOfText(body[field]);
+        const { text: text3, photo } = takePhotoOutOfText(body[field]);
         if (!photo) continue;
-        body[field] = text2;
+        body[field] = text3;
         if (field === "heroVisuals") req.kidPhoto = photo;
       }
       for (const member of Object.values(body.cast && !Array.isArray(body.cast) ? body.cast : {})) {
@@ -244393,11 +244605,11 @@ Sitemap: https://storymenu.app/sitemap.xml`
     return res.json({ ...tidyStoryboard(value, plan), provider, model });
   }));
   app2.post(aiPaths("speech"), aiGenerationLimiter, aiHandler("Speech generation", async (req, res) => {
-    const { text: text2, voiceName, provider } = req.body;
-    if (!text2) return res.status(400).json({ error: "Text prompt is required." });
+    const { text: text3, voiceName, provider } = req.body;
+    if (!text3) return res.status(400).json({ error: "Text prompt is required." });
     const ctx = aiContext(req, "narration", await getUserTier(req.verifiedEmail));
     await chargeFor(req, "speech", { provider }, ctx, 1);
-    const { pcm } = logged(req, await speakText({ text: text2, voice: voiceName }, { provider }, ctx));
+    const { pcm } = logged(req, await speakText({ text: text3, voice: voiceName }, { provider }, ctx));
     return res.json({ base64Audio: pcm });
   }));
   const uploadToLeonardo = async (base64Str, apiKey) => {
@@ -244701,8 +244913,8 @@ Your task:
 3. Incentivize the kid by making the story sound epic and structured, showing them how their raw thoughts can turn into a real story!
 4. Return ONLY the final enhanced story paragraph, no introductory text, no quotes. Make it a few sentences long (max 50 words).
 `;
-    const { text: text2 } = logged(req, await writeText2({ prompt: promptField }, { provider }, ctx));
-    return res.json({ enhancedStory: text2 });
+    const { text: text3 } = logged(req, await writeText2({ prompt: promptField }, { provider }, ctx));
+    return res.json({ enhancedStory: text3 });
   }));
   function compileSystemPrompt(character, environmentContext) {
     const { persistence_layer, adaptive_layer, rendering_directives } = character;
@@ -244881,11 +245093,11 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     const pictures = [toPicture(imageBase64)];
     const [choice, ctx] = [{ provider, containsMinors: containsMinors === true }, aiContext(req, "beat", await getUserTier(req.verifiedEmail))];
     await chargeFor(req, "text", choice, ctx, 1e3);
-    const { text: text2 } = logged(req, await writeText2({
+    const { text: text3 } = logged(req, await writeText2({
       prompt: prompt || "Describe this image in detail. Focus on the art style, characters, mood, and narrative elements visible.",
       pictures
     }, choice, ctx));
-    return res.json({ analysis: text2 });
+    return res.json({ analysis: text3 });
   }));
   app2.post(aiPaths("image"), aiGenerationLimiter, aiHandler("Drawing the picture", async (req, res) => {
     if (isDrawingRequest(req.body)) {
@@ -244944,11 +245156,11 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     const getPhysicalTraits = async (base64Img, characterRole) => {
       if (!base64Img) return "";
       try {
-        const { text: text2 } = logged(req, await writeText2({
+        const { text: text3 } = logged(req, await writeText2({
           prompt: `Analyze this face and provide a highly concise physical description (age, gender, hair style, eye color, jawline, facial hair, skin tone) formatted as a single sentence. Focus only on permanent facial/head features. Do not describe the background or image quality.`,
           pictures: [toPicture(base64Img)]
         }, { containsMinors: choice.containsMinors }, aiContext(req, "beat", userTier)));
-        return text2 ? `[Physical traits for ${characterRole}: ${text2}]` : "";
+        return text3 ? `[Physical traits for ${characterRole}: ${text3}]` : "";
       } catch (e2) {
         console.error(`Failed to extract traits for ${characterRole}:`, e2.message);
         return "";
@@ -245406,12 +245618,12 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     }
   });
   app2.post("/api/moderate/check", async (req, res) => {
-    const { text: text2, context: context2 = "story" } = req.body;
-    if (!text2 || typeof text2 !== "string") return res.status(400).json({ error: "Text required" });
+    const { text: text3, context: context2 = "story" } = req.body;
+    if (!text3 || typeof text3 !== "string") return res.status(400).json({ error: "Text required" });
     const flaggedPatterns = [/\b(hate|kill|die|murder)\b/i, /\b(spam|scam|phishing)\b/i, /\b(nsfw|xxx|porn)\b/i];
     const flags2 = [];
     for (const pattern of flaggedPatterns) {
-      if (pattern.test(text2)) flags2.push(pattern.source);
+      if (pattern.test(text3)) flags2.push(pattern.source);
     }
     return res.json({
       safe: flags2.length === 0,
@@ -245570,7 +245782,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       message: `Checkout Successful! Welcome to story.menu's "${tier}" subscription tier.`
     });
   });
-  app2.post("/api/webhooks/stripe", import_express12.default.raw({ type: "application/json" }), async (req, res) => {
+  app2.post("/api/webhooks/stripe", import_express13.default.raw({ type: "application/json" }), async (req, res) => {
     const stripeKey = await getSettingValue3("stripe_secret_key");
     if (!stripeKey) {
       console.warn("[Stripe Webhook] Stripe key not configured, ignoring webhook");
@@ -245780,7 +245992,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
   });
   app2.post("/api/personas", async (req, res) => {
     const { displayName, shortDescription, longDescription, personaType, roleDefaults, ageGroup, audience_tags, language_tags, stylePreference, visualSummary, generationSafeDescription, usageMode, referenceImageId, referenceImageStatus, recurringCharacter, visibilityScope, consentStatus, moderationStatus, approvedForGeneration } = req.body;
-    const id = import_crypto11.default.randomUUID();
+    const id = import_crypto12.default.randomUUID();
     const safeName = displayName || "Unnamed Character";
     const slug = safeName.toLowerCase().replace(/[^a-z0-9]/g, "-");
     const data = {
@@ -245947,7 +246159,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
   app2.post("/api/reference-images", async (req, res) => {
     const { fileName, mimeType, previewUrl } = req.body;
     const data = {
-      id: import_crypto11.default.randomUUID(),
+      id: import_crypto12.default.randomUUID(),
       fileName: fileName || "photo-reference.jpg",
       mimeType: mimeType || "image/jpeg",
       previewUrl: previewUrl || "",
@@ -246027,14 +246239,14 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     }
   });
   app2.post("/api/translation/execute", async (req, res) => {
-    const { text: text2, sourceLang, targetLang, projectId, userEmail } = req.body;
+    const { text: text3, sourceLang, targetLang, projectId, userEmail } = req.body;
     const email = userEmail || "local-creator@infinite.multiverse";
     const userTier = await getUserTier(email);
     const route = resolveAIRoute5("translation_generation", userTier, process.env.NODE_ENV);
     if (!await consumeTokens(email, calculateTokenCost(route.modelSlug, 500))) {
       return res.status(402).json({ error: "Insufficient tokens" });
     }
-    if (!text2) return res.status(400).json({ error: "Text content is required for translation." });
+    if (!text3) return res.status(400).json({ error: "Text content is required for translation." });
     const glossaryList = !isDatabaseConnected() ? memoryDb11.glossary_entries || DEFAULT_GLOSSARY3 : (await getDbPool().query("SELECT * FROM glossary_entries WHERE status = 'Active'")).rows;
     const matchingGlossary = glossaryList.filter(
       (entry) => entry.sourceLanguageCode === sourceLang && entry.targetLanguageCode === targetLang
@@ -246056,7 +246268,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       }
       prompt += `TEXT TO TRANSLATE:
 """
-${text2}
+${text3}
 """
 
 `;
@@ -246074,16 +246286,16 @@ ${text2}
       }
     } catch (e2) {
       console.error("AI translation execution failed, falling back to rule-based placeholder:", e2.message);
-      translated = `[Translated to ${targetLang}]: ${text2}`;
+      translated = `[Translated to ${targetLang}]: ${text3}`;
       matchingGlossary.forEach((entry) => {
         const regex = new RegExp(entry.sourceTerm, "gi");
-        if (text2.match(regex)) {
+        if (text3.match(regex)) {
           translated = translated.replace(new RegExp(entry.sourceTerm, "gi"), entry.preferredTranslation);
         }
       });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const unitId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const unitId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -246104,7 +246316,7 @@ ${text2}
       parentContentType: "Panel",
       parentContentId: "current-panel",
       fieldType: "dialogue",
-      sourceText: text2,
+      sourceText: text3,
       sourceLanguageCode: sourceLang,
       translatedText: translated,
       targetLanguageCode: targetLang,
@@ -246157,10 +246369,10 @@ ${text2}
     }
   });
   app2.post("/api/narration/generate-audio", async (req, res) => {
-    const { text: text2, voiceId, projectId, parentContentId } = req.body;
-    const jobId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
-    const unitId = import_crypto11.default.randomUUID();
+    const { text: text3, voiceId, projectId, parentContentId } = req.body;
+    const jobId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
+    const unitId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -246182,7 +246394,7 @@ ${text2}
       parentContentType: "Panel",
       parentContentId: parentContentId || "current-panel",
       textBindingId: "caption-text",
-      sourceText: text2,
+      sourceText: text3,
       languageCode: "en-US",
       assignedVoiceId: voiceId || "voice-narrator-1",
       narrationMode: "narrator-only",
@@ -246244,9 +246456,9 @@ ${text2}
   app2.get("/api/image/jobs", async (req, res) => {
     const { projectId } = req.query;
     if (!isDatabaseConnected()) {
-      let list2 = memoryDb11.image_generation_jobs || [];
-      if (projectId) list2 = list2.filter((j) => j.projectId === projectId);
-      return res.json(list2);
+      let list3 = memoryDb11.image_generation_jobs || [];
+      if (projectId) list3 = list3.filter((j) => j.projectId === projectId);
+      return res.json(list3);
     }
     const pool = getDbPool();
     try {
@@ -246259,9 +246471,9 @@ ${text2}
   app2.get("/api/image/panel-requests", async (req, res) => {
     const { projectId } = req.query;
     if (!isDatabaseConnected()) {
-      let list2 = memoryDb11.panel_generation_requests || [];
-      if (projectId) list2 = list2.filter((j) => j.projectId === projectId);
-      return res.json(list2);
+      let list3 = memoryDb11.panel_generation_requests || [];
+      if (projectId) list3 = list3.filter((j) => j.projectId === projectId);
+      return res.json(list3);
     }
     const pool = getDbPool();
     try {
@@ -246274,9 +246486,9 @@ ${text2}
   app2.get("/api/image/cover-requests", async (req, res) => {
     const { projectId } = req.query;
     if (!isDatabaseConnected()) {
-      let list2 = memoryDb11.cover_generation_requests || [];
-      if (projectId) list2 = list2.filter((j) => j.projectId === projectId);
-      return res.json(list2);
+      let list3 = memoryDb11.cover_generation_requests || [];
+      if (projectId) list3 = list3.filter((j) => j.projectId === projectId);
+      return res.json(list3);
     }
     const pool = getDbPool();
     try {
@@ -246289,9 +246501,9 @@ ${text2}
   app2.get("/api/image/assets", async (req, res) => {
     const { sourceRequestId } = req.query;
     if (!isDatabaseConnected()) {
-      let list2 = memoryDb11.generated_assets || [];
-      if (sourceRequestId) list2 = list2.filter((j) => j.sourceRequestId === sourceRequestId);
-      return res.json(list2);
+      let list3 = memoryDb11.generated_assets || [];
+      if (sourceRequestId) list3 = list3.filter((j) => j.sourceRequestId === sourceRequestId);
+      return res.json(list3);
     }
     const pool = getDbPool();
     try {
@@ -246303,9 +246515,9 @@ ${text2}
   });
   app2.post("/api/image/generate-panel", async (req, res) => {
     const { projectId, panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } = req.body;
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -246384,9 +246596,9 @@ ${text2}
   });
   app2.post("/api/image/generate-cover", async (req, res) => {
     const { projectId, title, subtitle, styleId, personaIds } = req.body;
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -246460,9 +246672,9 @@ ${text2}
     if (!projectId || !panelTitle) {
       return res.status(400).json({ error: "Missing projectId or panelTitle" });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -246526,9 +246738,9 @@ ${text2}
     if (!projectId || !title) {
       return res.status(400).json({ error: "Missing projectId or title" });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -246586,13 +246798,13 @@ ${text2}
     return res.json({ success: true, jobId, requestId, assetId, status: "pending", queueJobId: id });
   });
   app2.post("/api/narration/generate-audio/async", async (req, res) => {
-    const { text: text2, voiceId, projectId, parentContentId } = req.body;
-    if (!text2) {
+    const { text: text3, voiceId, projectId, parentContentId } = req.body;
+    if (!text3) {
       return res.status(400).json({ error: "Missing text" });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const unitId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const unitId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -246623,7 +246835,7 @@ ${text2}
         memoryDb11.narration_jobs.push(job);
       }
     }
-    const id = await enqueueGenerationJob({ kind: "audio", jobId, requestId: unitId, assetId, projectId, payload: { text: text2, voiceId, projectId, parentContentId } });
+    const id = await enqueueGenerationJob({ kind: "audio", jobId, requestId: unitId, assetId, projectId, payload: { text: text3, voiceId, projectId, parentContentId } });
     return res.json({ success: true, jobId, unitId, assetId, status: "pending", queueJobId: id });
   });
   app2.get("/api/image/jobs/:id", async (req, res) => {
@@ -246704,7 +246916,7 @@ ${text2}
       }
     }
     const newItem = {
-      id: import_crypto11.default.randomUUID(),
+      id: import_crypto12.default.randomUUID(),
       user_id: userId,
       character_name: name,
       role_type: roleType,
@@ -246763,7 +246975,7 @@ ${text2}
       }
     }
     const newProject = {
-      id: import_crypto11.default.randomUUID(),
+      id: import_crypto12.default.randomUUID(),
       user_id: userId,
       title,
       genre,
@@ -246960,7 +247172,7 @@ ${text2}
       }
       if (import_fs2.default.existsSync(import_path110.default.join(distPath, "index.html"))) {
         console.info(`\u{1F4C2} Serving static files from verified directory: "${distPath}"`);
-        app2.use(import_express12.default.static(distPath));
+        app2.use(import_express13.default.static(distPath));
         app2.use((req, res) => {
           res.sendFile(import_path110.default.join(distPath, "index.html"));
         });
@@ -246979,7 +247191,7 @@ ${text2}
     }
     if (import_fs2.default.existsSync(import_path110.default.join(distPath, "index.html"))) {
       console.info(`\u{1F4C2} Serving static files from verified directory: "${distPath}"`);
-      app2.use(import_express12.default.static(distPath));
+      app2.use(import_express13.default.static(distPath));
       app2.use((req, res) => {
         res.sendFile(import_path110.default.join(distPath, "index.html"));
       });

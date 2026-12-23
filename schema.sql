@@ -384,3 +384,24 @@ CREATE TABLE IF NOT EXISTS reference_images (
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- PHOTO COMICS (same as STORIES_SCHEMA in routes/stories.ts, which creates them when first used)
+CREATE TABLE IF NOT EXISTS comics (
+    id UUID PRIMARY KEY,
+    owner_email VARCHAR(255) NOT NULL,
+    title VARCHAR(200) NOT NULL DEFAULT '',
+    story JSONB NOT NULL,
+    revision INTEGER NOT NULL DEFAULT 1,
+    share_token VARCHAR(64) UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_comics_owner ON comics(owner_email, updated_at DESC);
+CREATE TABLE IF NOT EXISTS comic_files (
+    comic_id UUID NOT NULL REFERENCES comics(id) ON DELETE CASCADE,
+    id VARCHAR(64) NOT NULL,
+    mime_type VARCHAR(40) NOT NULL,
+    bytes BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (comic_id, id)
+);

@@ -18,7 +18,7 @@ import {
   ChevronDown, ChevronRight, Trash2,
   Zap, CheckCircle2, Circle, BookOpen
 } from 'lucide-react';
-import { ChapterGoal } from './types';
+import { ChapterGoal, MAX_STORY_PAGES } from './types';
 
 interface WorkspaceOutlineProps {
   storyBlueprint: ChapterGoal[];
@@ -69,6 +69,7 @@ export const WorkspaceOutline: React.FC<WorkspaceOutlineProps> = ({
     const updated = [...storyBlueprint];
     [updated[index - 1], updated[index]] = [updated[index], updated[index - 1]];
     onStoryBlueprintChange(updated);
+    onSelectBeat(null);
   };
 
   const moveDown = (index: number) => {
@@ -76,6 +77,7 @@ export const WorkspaceOutline: React.FC<WorkspaceOutlineProps> = ({
     const updated = [...storyBlueprint];
     [updated[index], updated[index + 1]] = [updated[index + 1], updated[index]];
     onStoryBlueprintChange(updated);
+    onSelectBeat(null);
   };
 
   const removeBeat = (index: number) => {
@@ -96,7 +98,10 @@ export const WorkspaceOutline: React.FC<WorkspaceOutlineProps> = ({
     onStoryBlueprintChange(updated);
   };
 
+  const isFull = storyBlueprint.length >= MAX_STORY_PAGES;
+
   const addBeat = () => {
+    if (isFull) return;
     const num = storyBlueprint.length + 1;
     const newBeat: ChapterGoal = {
       chapterNum: num,
@@ -109,6 +114,7 @@ export const WorkspaceOutline: React.FC<WorkspaceOutlineProps> = ({
   };
 
   const addSection = () => {
+    if (isFull) return;
     const num = storyBlueprint.length + 1;
     const newBeat: ChapterGoal = {
       chapterNum: num,
@@ -300,18 +306,24 @@ export const WorkspaceOutline: React.FC<WorkspaceOutlineProps> = ({
           <button
             id="outline-add-scene"
             onClick={addBeat}
-            className="flex-1 py-3 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500/30 bg-transparent hover:bg-indigo-600/5 flex items-center justify-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-200 transition-all cursor-pointer"
+            disabled={isFull}
+            className="disabled:opacity-40 disabled:cursor-not-allowed flex-1 py-3 rounded-xl border border-dashed border-slate-700 hover:border-indigo-500/30 bg-transparent hover:bg-indigo-600/5 flex items-center justify-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-200 transition-all cursor-pointer"
           >
             <Plus size={13} /> Add a scene
           </button>
           <button
             id="outline-add-section"
             onClick={addSection}
-            className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-400 hover:text-white cursor-pointer transition-all"
+            disabled={isFull}
+            className="disabled:opacity-40 disabled:cursor-not-allowed px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-400 hover:text-white cursor-pointer transition-all"
           >
             Add a section break
           </button>
         </div>
+
+        {isFull && (
+          <p className="text-[10px] text-slate-500">A book has {MAX_STORY_PAGES} story pages, so the outline is full. Remove a scene to add another.</p>
+        )}
 
         {/* PROCEED CTA */}
         {storyBlueprint.length > 0 && (

@@ -3,7 +3,7 @@
  * Runs the real Express app with fake AI and image services to check what each page is actually asked for.
  */
 
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import type { Server } from 'http';
 
 const { generateContent } = vi.hoisted(() => {
@@ -14,27 +14,19 @@ const { generateContent } = vi.hoisted(() => {
 });
 
 vi.mock('../db', () => ({
+    databaseUrl: () => '',
     getDbPool: () => null,
     isDatabaseConnected: () => false,
     initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
-    markDatabaseOffline: vi.fn(),
     isConnectionError: () => false,
-    testCustomConnectionString: vi.fn(),
     resetConnectionState: vi.fn(),
 }));
 
-vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ verifyIdToken: async () => ({ email: 'maker@example.com' }) }) }));
-
-vi.mock('firebase-admin/firestore', () => {
-    const user = { exists: true, ref: {}, data: () => ({ role: 'admin', tokens: 1000000 }) };
-    return {
-        FieldValue: {},
-        getFirestore: () => ({
-            collection: () => ({ where: () => ({ get: async () => ({ empty: false, docs: [user] }) }), doc: () => ({ get: async () => ({ exists: false }) }), add: async () => ({}), get: async () => ({ empty: true, docs: [] }) }),
-            runTransaction: async (run: any) => run({ get: async () => user, update: () => undefined }),
-        }),
-    };
-});
+vi.mock('../auth/session', async (original) => ({
+    ...(await original<any>()),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
+}));
+vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'viewer', spendTokens: async () => true }));
 
 vi.mock('@google/genai', async (original) => ({
     ...(await original<any>()),
@@ -46,7 +38,7 @@ let base = '';
 const realFetch = globalThis.fetch;
 const post = (path: string, body: any) => realFetch(`${base}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer t', 'x-gemini-key': 'k' },
+    headers: { 'Content-Type': 'application/json', Cookie: 'signed-in', 'x-gemini-key': 'k' },
     body: JSON.stringify({ userEmail: 'maker@example.com', ...body }),
 });
 
@@ -82,6 +74,50 @@ describe('story prompt', () => {
         const prompt = generateContent.mock.calls[0][0].contents as string;
         expect(prompt).toContain('TARGET LANGUAGE FOR TEXT: English');
         expect(prompt).not.toContain('undefined');
+    });
+});
+
+describe('last page', () => {
+    const lastPage = async (history: any[]) => {
+        await post('/api/gemini/beat', { pageNum: 10, selectedGenre: 'High Fantasy', storyTone: 'gentle', history });
+        return generateContent.mock.calls[0][0].contents as string;
+    };
+
+    it('resolves the story and mentions a choice only when the reader made one', async () => {
+        const plain = await lastPage([{ pageIndex: 3, narrative: { scene: 's' } }]);
+        expect(plain).toContain('RESOLVE THE STORY');
+        expect(plain).not.toMatch(/reader's choice|TO BE CONTINUED/);
+        generateContent.mockClear();
+        expect(await lastPage([{ pageIndex: 3, resolvedChoice: 'Tell the truth', narrative: { scene: 's' } }])).toContain(`reader's choice on page 3, "Tell the truth"`);
+    });
+});
+
+describe('a picture without a Leonardo or LlamaGen key', () => {
+    const draw = (provider: string) => post('/api/gemini/image', {
+        type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: 'SEVSTw==' },
+    });
+    const key = process.env.LEONARDO_API_KEY;
+    beforeEach(() => { delete process.env.LEONARDO_API_KEY; });
+    afterEach(() => { process.env.LEONARDO_API_KEY = key; });
+
+    it('is drawn by Google with the character reference when Leonardo has no key', async () => {
+        generateContent.mockResolvedValue({ text: 'traits', candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'UElD' } }] } }] });
+        const res = await draw('leonardo');
+        expect(await res.json()).toEqual({ imageUrl: 'data:image/png;base64,UElD' });
+        const request = generateContent.mock.calls.at(-1)![0];
+        expect(request.model).toBe('gemini-2.5-flash-image');
+        expect(JSON.stringify(request.contents)).toContain('SEVSTw==');
+        expect(JSON.stringify(request.contents)).toContain('A quiet street');
+    });
+
+    it('is an error, never a stock photo, when nothing can draw it', async () => {
+        for (const [provider, status] of [['llamagen', 503], ['leonardo', 500]] as const) {
+            const res = await draw(provider);
+            expect(res.status).toBe(status);
+            const body = await res.json();
+            expect(body.imageUrl).toBeUndefined();
+            expect(body.error).toBeTruthy();
+        }
     });
 });
 

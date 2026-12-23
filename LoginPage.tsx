@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, User, Mail, Lock, Sparkles } from 'lucide-react';
-import { auth, db, signInWithGoogle } from './firebase';
-import { signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { doc, setDoc } from 'firebase/firestore';
+import { signInFailure, signInWithEmail, signInWithGoogle } from './signIn';
 
 interface LoginPageProps {
   onBack: () => void;
@@ -16,28 +14,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onSuccess, onSwitc
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(signInFailure() || null);
 
   const handleGoogleLogin = async () => {
     setError(null);
     setLoading(true);
     try {
-      const user = await signInWithGoogle();
-      
-      // Store in Firestore for future connections
-      await setDoc(doc(db, 'users', user.uid), {
-        id: user.uid,
-        email: user.email,
-        displayName: user.displayName || 'Google User',
-        createdAt: new Date().toISOString(),
-        tier: 'Free',
-        tokenBalance: 50
-      }, { merge: true });
-
-      onSuccess();
+      await signInWithGoogle('studio');
     } catch (err: any) {
-      setError(err.message || 'An error occurred during Google login.');
-    } finally {
+      setError(err.message);
       setLoading(false);
     }
   };
@@ -48,10 +33,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onSuccess, onSwitc
     setLoading(true);
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmail(email, password);
       onSuccess();
     } catch (err: any) {
-      setError(err.message || 'Invalid email or password.');
+      setError(err.message);
     } finally {
       setLoading(false);
     }

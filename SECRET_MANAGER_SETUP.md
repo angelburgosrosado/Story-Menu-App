@@ -15,7 +15,6 @@ Environment variables in Cloud Run are visible to anyone with IAM access to the 
 | `gemini-api-key` | Google Gemini API key | `GEMINI_API_KEY` env var |
 | `stripe-secret-key` | Stripe API secret | `STRIPE_SECRET_KEY` env var |
 | `stripe-webhook-secret` | Stripe webhook signature | `STRIPE_WEBHOOK_SECRET` env var |
-| `firebase-service-account` | Firebase Admin SDK credentials | `FIREBASE_SERVICE_ACCOUNT_KEY` env var |
 | `smtp-password` | Email service password | `SMTP_PASSWORD` env var |
 
 ## Setup Steps
@@ -27,7 +26,6 @@ echo -n "your-secret-value" | gcloud secrets create database-url --data-file=-
 echo -n "your-secret-value" | gcloud secrets create gemini-api-key --data-file=-
 echo -n "your-secret-value" | gcloud secrets create stripe-secret-key --data-file=-
 echo -n "your-secret-value" | gcloud secrets create stripe-webhook-secret --data-file=-
-echo -n "your-service-account-json" | gcloud secrets create firebase-service-account --data-file=-
 echo -n "your-smtp-password" | gcloud secrets create smtp-password --data-file=-
 ```
 
@@ -35,7 +33,7 @@ echo -n "your-smtp-password" | gcloud secrets create smtp-password --data-file=-
 ```bash
 SA_EMAIL="your-service-account@your-project.iam.gserviceaccount.com"
 
-for secret in database-url gemini-api-key stripe-secret-key stripe-webhook-secret firebase-service-account smtp-password; do
+for secret in database-url gemini-api-key stripe-secret-key stripe-webhook-secret smtp-password; do
     gcloud secrets add-iam-policy-binding $secret \
         --member="serviceAccount:$SA_EMAIL" \
         --role="roles/secretmanager.secretAccessor"
@@ -49,7 +47,6 @@ gcloud run services update story-menu-app \
     --update-secrets="GEMINI_API_KEY=gemini-api-key:latest" \
     --update-secrets="STRIPE_SECRET_KEY=stripe-secret-key:latest" \
     --update-secrets="STRIPE_WEBHOOK_SECRET=stripe-webhook-secret:latest" \
-    --update-secrets="FIREBASE_SERVICE_ACCOUNT_KEY=firebase-service-account:latest" \
     --update-secrets="SMTP_PASSWORD=smtp-password:latest" \
     --region us-central1
 ```

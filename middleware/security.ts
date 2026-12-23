@@ -98,14 +98,6 @@ export function validateImageUpload(req: any, res: any, next: any) {
 
 // ─── Common Schemas ───────────────────────────────────────────────────
 
-export const checkoutSchema: Schema = {
-    email: { type: 'email', required: true, maxLength: 255 },
-    tier: { type: 'string', required: true, maxLength: 100 },
-    paymentMethod: { type: 'string', required: true, enum: ['Stripe', 'PayPal'] },
-    type: { type: 'string', enum: ['subscription', 'tokens'], default: 'subscription' },
-    tokensAwarded: { type: 'number', min: 0, max: 100000, default: 0 },
-};
-
 export const geminiSuggestSchema: Schema = {
     fieldName: { type: 'string', required: true, maxLength: 100 },
     currentValue: { type: 'string', maxLength: 5000 },

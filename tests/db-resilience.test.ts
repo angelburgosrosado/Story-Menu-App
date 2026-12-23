@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.hoisted(() => { process.env.DATABASE_URL = 'postgres://stand-in@db.example/app'; });
 import { getDbPool, isConnectionError, isDatabaseConnected } from '../db';
 
 describe('Database Connection Self-Healing & Resilience', () => {

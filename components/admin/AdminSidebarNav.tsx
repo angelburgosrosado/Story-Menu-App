@@ -3,14 +3,13 @@ import {
     Shield, Activity, Users, DollarSign, Layers, Globe, 
     AlertTriangle, CreditCard, Layout, Cpu, TrendingUp, Key, Terminal, X, Play 
 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
 
 interface AdminSidebarNavProps {
     activeTab: string;
     setActiveTab: (tab: any) => void;
     flagsCount: number;
     authEmail: string;
-    auth: any;
+    onSignOut: () => void;
 }
 
 export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
@@ -18,7 +17,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
     setActiveTab,
     flagsCount,
     authEmail,
-    auth
+    onSignOut
 }) => {
     const NavItem = ({
         tab,
@@ -126,7 +125,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                         <Globe size={14} /> LIVE APP / DASHBOARD
                     </button>
                     <button
-                        onClick={() => signOut(auth)}
+                        onClick={() => onSignOut()}
                         className="w-full bg-slate-800 hover:bg-red-500/10 text-slate-300 hover:text-red-400 py-2 rounded-lg text-xs font-bold border border-slate-700 hover:border-red-500/30 transition-all flex items-center justify-center gap-2"
                     >
                         <X size={14} /> TERMINATE SESSION

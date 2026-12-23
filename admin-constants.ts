@@ -520,3 +520,136 @@ export const DEFAULT_SOUNDTRACKS = [
     }
 ];
 
+export const DEFAULT_FORMATS = [
+    {
+        id: "format-visual-lesson",
+        slug: "visual-lesson",
+        title: "Visual Lesson",
+        short_description: "Teach concepts using clear step-by-step illustrations.",
+        long_description: "A structured educational layout that breaks down historical, scientific, or practical topics into logical visual panels. Great for students and teachers alike.",
+        audience_tags: ["Teachers", "Students", "Homeschoolers"],
+        category_tags: ["Education", "Science", "History"],
+        recommended_for: "Science explainers, history lessons, and skill tutorials.",
+        sample_output_hint: "4 panels demonstrating a cycle or sequence with instructional captions.",
+        age_range: "Grade 3-8",
+        visibility_state: "Active",
+        show_in_onboarding: true,
+        show_in_homeschool: true,
+        show_in_teacher_flows: true,
+        featured: true,
+        sort_order: 1,
+        icon: "🏫"
+    },
+    {
+        id: "format-bilingual-story",
+        slug: "bilingual-story",
+        title: "Bilingual Story",
+        short_description: "Read stories with parallel translations side-by-side.",
+        long_description: "Dual-language reading format. The layout displays text in both the native and target language side-by-side or alternating by page, strengthening comprehension.",
+        audience_tags: ["Parents", "Language Learners", "Homeschoolers"],
+        category_tags: ["Languages", "Early Reading", "Bilingual"],
+        recommended_for: "Early vocabulary development and native language practice.",
+        sample_output_hint: "Parallel storybooks with aligned vocabulary highlight cards.",
+        age_range: "Grade K-5",
+        visibility_state: "Active",
+        show_in_onboarding: true,
+        show_in_homeschool: true,
+        show_in_teacher_flows: false,
+        featured: true,
+        sort_order: 2,
+        icon: "🧸"
+    },
+    {
+        id: "format-comic",
+        slug: "comic",
+        title: "Comic Book",
+        short_description: "Classic graphic novel layout with expressive dialog bubbles.",
+        long_description: "Traditional panel layout designed for creators drafting comic strips, manga chapters, or character-driven multiverse series.",
+        audience_tags: ["Creators", "Teens", "General"],
+        category_tags: ["Entertainment", "Creative Writing", "Manga"],
+        recommended_for: "Creative storytelling, fanfiction, and action-adventure series.",
+        sample_output_hint: "A multi-page comic book issue with action-heavy turns.",
+        age_range: "Teens & Adults",
+        visibility_state: "Active",
+        show_in_onboarding: true,
+        show_in_homeschool: false,
+        show_in_teacher_flows: false,
+        featured: true,
+        sort_order: 3,
+        icon: "🌸"
+    },
+    {
+        id: "format-kid-story",
+        slug: "kid-story",
+        title: "Kid Story",
+        short_description: "Wholesome bedtime reading with large warm illustrations.",
+        long_description: "A warm, visual-first storytelling format with large full-page illustrations and simple, encouraging sentences. Designed for family reading time.",
+        audience_tags: ["Parents", "Early Readers"],
+        category_tags: ["Bedtime", "Early Reading"],
+        recommended_for: "Bedtime stories, character fables, and read-aloud picture books.",
+        sample_output_hint: "Lush full-width cartoon pages with warm narration prompts.",
+        age_range: "Grade K-2",
+        visibility_state: "Active",
+        show_in_onboarding: true,
+        show_in_homeschool: true,
+        show_in_teacher_flows: false,
+        featured: false,
+        sort_order: 4,
+        icon: "🦖"
+    },
+    {
+        id: "format-science-explainer",
+        slug: "science-explainer",
+        title: "Science Explainer",
+        short_description: "Break down complex scientific principles visually.",
+        long_description: "A process-first layout focused on scientific concepts. Ideal for showing step-by-step chemical reactions, planetary orbits, or biology systems.",
+        audience_tags: ["Students", "Teachers"],
+        category_tags: ["Science", "STEM"],
+        recommended_for: "STEM curriculum, classroom explainers, and curiosity-driven science topics.",
+        sample_output_hint: "Diagram-like sequential panels with clear text definitions.",
+        age_range: "Grade 6-12",
+        visibility_state: "Active",
+        show_in_onboarding: true,
+        show_in_homeschool: true,
+        show_in_teacher_flows: true,
+        featured: false,
+        sort_order: 5,
+        icon: "🧬"
+    },
+    {
+        id: "format-history-lesson",
+        slug: "history-lesson",
+        title: "History Lesson",
+        short_description: "Step into historical events via character-driven beats.",
+        long_description: "Explore historical campaigns, figures, and eras through chronological narrative panels. Teaches history standards interactively.",
+        audience_tags: ["Teachers", "Students", "Homeschoolers"],
+        category_tags: ["History", "Social Studies"],
+        recommended_for: "Biographies, tactical campaigns, and ancient civilizations.",
+        sample_output_hint: "Chronological narrative beats with vintage sepia-style illustrations.",
+        age_range: "Grade 5-10",
+        visibility_state: "Active",
+        show_in_onboarding: true,
+        show_in_homeschool: true,
+        show_in_teacher_flows: true,
+        featured: false,
+        sort_order: 6,
+        icon: "🏺"
+    }
+];
+
+export const DEFAULT_WORKFLOWS = [
+    {
+        id: "workflow-translation-standard", slug: "standard-pipeline", title: "Standard Translation Pipeline",
+        workflowType: "Standard", eligibleSourceLanguages: ["en-US", "es-MX"], eligibleTargetLanguages: ["en-US", "es-MX", "ja-JP"],
+        glossarySupport: true, protectedTermSupport: true, bilingualOutputSupport: true, narrationCompatibility: true,
+        status: "Active", internalTestingOnly: false
+    }
+];
+
+export const DEFAULT_NARRATION_WORKFLOWS = [
+    {
+        id: "workflow-narration-standard", slug: "standard-narration-pipeline", title: "Standard Narration Pipeline",
+        workflowType: "Standard", eligibleLanguages: ["en-US", "es-MX"], eligibleVoices: ["narrator-gentle-1", "narrator-es-1"],
+        soundtrackSupport: true, bilingualCompatibility: true, exportCompatibility: true, status: "Active", internalTestingOnly: false
+    }
+];

@@ -18,8 +18,8 @@
             └──────────────┼──────────────┘
                            │
                     ┌──────▼──────┐
-                    │ Firestore   │
-                    │ (multi-reg) │
+                    │ Neon        │
+                    │ Postgres    │
                     └─────────────┘
 ```
 
@@ -88,17 +88,9 @@ gcloud compute forwarding-rules create story-menu-https \
 
 Cloud Run automatically routes to the nearest region. No additional config needed.
 
-### 4. Firestore Multi-Region
+### 4. Database
 
-Firestore is already multi-region by default when using regional instances. For global access:
-
-```bash
-# Verify Firestore location
-gcloud firestore databases describe --format='value(locationId)'
-
-# For true multi-region, use:
-# nam5 (us-central) or eur1 (europe) for automatic replication
-```
+Neon keeps the data in one region. Far-away regions can use a Neon read replica for reads.
 
 ### 5. Verify
 
@@ -125,7 +117,6 @@ Cloud Run handles failover automatically:
 |---|---|
 | Cloud Run (3 regions) | ~$50-150/mo at low traffic |
 | Cloud CDN | ~$0.02-0.08/GB transferred |
-| Firestore (multi-region) | Same as single region |
 | Static IP | ~$1/mo |
 
 **Recommendation:** Start with `us-central1` + `eu-west1`. Add `asia-east1` only when you have users in that region.

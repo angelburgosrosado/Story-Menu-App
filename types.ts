@@ -112,6 +112,9 @@ export interface ComicFace {
   isLoading: boolean;
   pageIndex?: number;
   isDecisionPage?: boolean;
+  isApproved?: boolean;
+  /** Why the last attempt to write or draw this page failed. */
+  error?: string;
 }
 
 export interface Beat {

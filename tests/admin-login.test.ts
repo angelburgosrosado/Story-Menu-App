@@ -14,14 +14,13 @@ const { query } = vi.hoisted(() => {
 });
 
 vi.mock('../db', () => ({
+    databaseUrl: () => '',
     getDbPool: () => ({ query }),
     isDatabaseConnected: () => true,
     initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
-    markDatabaseOffline: vi.fn(),
     isConnectionError: () => false,
     resetConnectionState: vi.fn(),
 }));
-vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ verifyIdToken: vi.fn().mockRejectedValue(new Error('no')) }) }));
 
 const ADMIN = 'admin@example.com';
 const NEW_PASSWORD = 'a-long-new-password';

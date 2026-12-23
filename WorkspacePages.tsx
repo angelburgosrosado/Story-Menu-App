@@ -13,7 +13,8 @@ import {
   Maximize2, Edit3, RefreshCw, Volume2, AlignLeft,
   MessageSquare, Layers, Plus, Loader, BookOpen, Sparkles, Check, Info, Trash2
 } from 'lucide-react';
-import { StyleRecord, ImageGenerationJob, PanelGenerationRequest, CoverGenerationRequest, GeneratedAsset } from './types';
+import { StyleRecord, ImageGenerationJob, TOTAL_PAGES } from './types';
+import { pagesToBuild } from './storyPages';
 
 interface ComicPage {
   id: string;
@@ -22,6 +23,10 @@ interface ComicPage {
   imageUrl?: string;
   isLoading?: boolean;
   isApproved?: boolean;
+  error?: string;
+  choices?: string[];
+  resolvedChoice?: string;
+  isDecisionPage?: boolean;
   narrative?: {
     caption?: string;
     dialogue?: string;
@@ -39,10 +44,11 @@ interface WorkspacePagesProps {
   onSelectPage: (index: number) => void;
   onSelectPanel: (index: number) => void;
   onGenerateBatch: (from: number, count: number) => void;
-  onGenerateSinglePage: (type: string, index: number, pageType: string) => void;
+  onGenerateSinglePage: (type: string, index: number, pageType: string, rewrite?: boolean) => void;
   onApprovePage: (pageIndex: number) => void;
   onDuplicatePanel: (pageIndex: number) => void;
   onUpdateText: (pageIndex: number, field: string, text: string) => void;
+  onChoosePath: (pageIndex: number, choice: string) => void;
   projectTitle: string;
   totalPages: number;
 }
@@ -110,6 +116,7 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
   onApprovePage,
   onDuplicatePanel,
   onUpdateText,
+  onChoosePath,
   projectTitle,
   totalPages,
 }) => {
@@ -157,11 +164,13 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
   const activePage = comicFaces.find(f => f.pageIndex === selectedPageIndex) || comicFaces[0] || null;
   const hasPages = comicFaces.length > 0;
   const builtCount = comicFaces.filter(f => f.imageUrl).length;
+  const pagesLeft = pagesToBuild(comicFaces as any, 1, TOTAL_PAGES).length;
+  const isLocked = !!activePage?.isApproved;
   const pageLabel = activePage?.type === 'cover' ? 'Cover' : `Page ${activePage?.pageIndex ?? 0}`;
 
   // Triggers panel generation endpoint
-  const handleGeneratePanelScene = async () => {
-    if (!activePage) return;
+  const handleGeneratePanelScene = async (rewrite = false) => {
+    if (!activePage || activePage.isApproved) return;
     setIsGeneratingScene(true);
     try {
       const response = await fetch('/api/image/generate-panel', {
@@ -179,7 +188,7 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
       if (response.ok) {
         fetchJobs();
         // Invoke local callback to refresh state
-        onGenerateSinglePage('story', activePage.pageIndex, activePage.type);
+        onGenerateSinglePage('story', activePage.pageIndex, activePage.type, rewrite);
       }
     } catch (e) {
       console.error(e);
@@ -229,7 +238,7 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
           </h2>
           <p className="text-sm text-slate-500">
             {hasPages
-              ? `${builtCount} of ${totalPages} pages built`
+              ? `${builtCount} of ${TOTAL_PAGES + 1} pages built, including covers`
               : 'No pages yet — generate your first scene below'}
           </p>
         </div>
@@ -237,7 +246,7 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleGenerateCoverScene}
-            disabled={isGeneratingCover}
+            disabled={isGeneratingCover || !!comicFaces.find(f => f.pageIndex === 0)?.isApproved}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition-all border border-slate-700"
           >
             {isGeneratingCover ? <Loader size={12} className="animate-spin text-slate-400" /> : <Sparkles size={12} className="text-purple-400" />}
@@ -245,10 +254,11 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
           </button>
           <button
             id="pages-build-all"
-            onClick={() => onGenerateBatch(1, totalPages)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-xs font-extrabold text-white transition-all cursor-pointer shadow-md shadow-indigo-600/20"
+            onClick={() => onGenerateBatch(1, TOTAL_PAGES)}
+            disabled={pagesLeft === 0}
+            className="disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-xs font-extrabold text-white transition-all cursor-pointer shadow-md shadow-indigo-600/20"
           >
-            <Zap size={13} /> Build All Scenes
+            <Zap size={13} /> {pagesLeft > 0 ? `Build Remaining Pages (${pagesLeft})` : 'All Pages Built'}
           </button>
         </div>
       </div>
@@ -370,9 +380,10 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
                 {/* Overlay controls */}
                 <div className="absolute top-3 right-3 flex gap-2">
                   <button
-                    onClick={handleGeneratePanelScene}
-                    title="Regenerate panel"
-                    className="p-2 rounded-lg bg-slate-900/80 backdrop-blur border border-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer"
+                    onClick={() => handleGeneratePanelScene()}
+                    disabled={isLocked}
+                    title={isLocked ? 'Approved pages are locked' : 'Redraw this page'}
+                    className="disabled:opacity-40 disabled:cursor-not-allowed p-2 rounded-lg bg-slate-900/80 backdrop-blur border border-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer"
                   >
                     <RefreshCw size={13} />
                   </button>
@@ -390,25 +401,29 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
                   <BookOpen size={26} className="text-slate-600" />
                 </div>
                 <div className="space-y-1.5">
-                  <p className="font-extrabold text-sm text-slate-300">Ready to generate</p>
+                  <p className="font-extrabold text-sm text-slate-300">{activePage?.error ? 'This page could not be built' : 'Ready to generate'}</p>
                   <p className="text-xs text-slate-600 max-w-xs leading-relaxed">
-                    Click <strong className="text-indigo-400">Build All Scenes</strong> to generate your full story, or build individual pages from the outline.
+                    {activePage?.error || <>Click <strong className="text-indigo-400">Build Remaining Pages</strong> to generate the rest of your story, or build individual pages from the outline.</>}
                   </p>
                 </div>
                 <button
                   id="pages-first-generate"
-                  onClick={handleGeneratePanelScene}
+                  onClick={() => handleGeneratePanelScene()}
                   className="flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-sm font-extrabold text-white transition-all cursor-pointer shadow-md shadow-indigo-600/20"
                 >
-                  <Zap size={14} /> Build First Page
+                  <Zap size={14} /> {activePage?.error ? 'Try Again' : 'Build This Page'}
                 </button>
               </div>
             )}
           </div>
 
+          {activePage?.imageUrl && activePage.error && (
+            <p role="alert" className="text-xs text-amber-400">The redraw failed, so the earlier picture was kept. {activePage.error}</p>
+          )}
+
           {/* Page action bar */}
           {activePage && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 id="pages-approve-page"
                 onClick={() => onApprovePage(activePage.pageIndex)}
@@ -423,11 +438,23 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
               </button>
               <button
                 id="pages-rebuild-page"
-                onClick={handleGeneratePanelScene}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer"
+                onClick={() => handleGeneratePanelScene()}
+                disabled={isLocked}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                <RefreshCw size={13} /> Regenerate panel
+                <RefreshCw size={13} /> Redraw
               </button>
+              {activePage.type === 'story' && (
+                <button
+                  id="pages-rewrite-page"
+                  onClick={() => handleGeneratePanelScene(true)}
+                  disabled={isLocked}
+                  title="Writes new words for this page, then draws it"
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 border border-slate-700 text-slate-400 hover:text-white transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Sparkles size={13} /> Rewrite & Redraw
+                </button>
+              )}
               <button
                 id="pages-duplicate-page"
                 onClick={() => onDuplicatePanel(activePage.pageIndex)}
@@ -478,6 +505,27 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
                 </div>
               </div>
 
+              {activePage.isDecisionPage && (activePage.choices?.length ?? 0) > 1 && (
+                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
+                  <p className="text-xs font-bold text-slate-300">What should happen next?</p>
+                  {activePage.choices!.map(choice => (
+                    <button
+                      key={choice}
+                      onClick={() => onChoosePath(activePage.pageIndex, choice)}
+                      aria-pressed={activePage.resolvedChoice === choice}
+                      className={`w-full text-left px-3 py-2 rounded-xl text-xs border transition-all cursor-pointer ${
+                        activePage.resolvedChoice === choice
+                          ? 'bg-indigo-600 border-indigo-500 text-white'
+                          : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                  <p className="text-[10px] text-slate-500">Your choice shapes pages you haven't built yet.</p>
+                </div>
+              )}
+
               {/* Text editor — tabs */}
               <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
                 <div className="flex gap-1 bg-slate-950 rounded-xl p-1">
@@ -500,8 +548,12 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
                   ))}
                 </div>
 
+                {isLocked && (
+                  <p className="text-[10px] text-emerald-400">This page is approved and locked. Click Approved to unlock it.</p>
+                )}
                 <textarea
                   rows={4}
+                  readOnly={isLocked}
                   value={
                     activeTab === 'scene'
                       ? activePage.narrative?.scene ?? ''
@@ -534,10 +586,11 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
                 </div>
 
                 <button
-                  onClick={handleGeneratePanelScene}
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-all cursor-pointer"
+                  onClick={() => handleGeneratePanelScene()}
+                  disabled={isLocked}
+                  className="disabled:opacity-40 disabled:cursor-not-allowed w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-all cursor-pointer"
                 >
-                  <RefreshCw size={12} /> Apply & Rebuild
+                  <RefreshCw size={12} /> Apply & Redraw
                 </button>
               </div>
 

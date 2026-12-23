@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { useScrollReveal } from './useScrollReveal';
-import Spline from '@splinetool/react-spline';
 import { 
   Sparkles, Layers, BookOpen, Star, 
   ArrowRight, PenTool, Globe, Zap, Play, Pause, Volume2, 
@@ -16,6 +15,15 @@ import {
   playPageTurnSFX,
   playSparkleSFX
 } from './audio';
+
+const Spline = React.lazy(() => import('@splinetool/react-spline'));
+
+/** The 3D scene is decoration. If it can't load, the page goes on without it. */
+class Decoration extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+    state = { failed: false };
+    static getDerivedStateFromError() { return { failed: true }; }
+    render() { return this.state.failed ? null : <React.Suspense fallback={null}>{(this as any).props.children}</React.Suspense>; }
+}
 
 // Dummy translations for DB-driven plans so the translation script picks them up:
 const _dummyTranslations = (t: any) => [
@@ -363,10 +371,12 @@ export const Home = ({ onNavigate }: { onNavigate: (view: string, data?: any) =>
 
             {/* Ambient Background Character Rings */}
             <div className="absolute top-0 left-0 w-full h-[650px] z-0 pointer-events-auto overflow-hidden opacity-90 flex items-center justify-center [mask-image:linear-gradient(to_bottom,white_50%,transparent_100%)] -webkit-mask-image:linear-gradient(to_bottom,white_50%,transparent_100%)">
-                <Spline 
-                    scene="/animated_characters.splinecode" 
-                    style={{ width: '100%', height: '100%' }}
-                />
+                <Decoration>
+                    <Spline 
+                        scene="/animated_characters.splinecode" 
+                        style={{ width: '100%', height: '100%' }}
+                    />
+                </Decoration>
             </div>
 
             <div className="max-w-7xl mx-auto px-6 pt-12 pb-24 relative z-10">
@@ -393,7 +403,7 @@ export const Home = ({ onNavigate }: { onNavigate: (view: string, data?: any) =>
 
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-8 w-full max-w-md mx-auto">
                         <button 
-                            onClick={() => onNavigate('signup')}
+                            onClick={() => onNavigate('studio')}
                             className="w-full sm:w-auto px-8 py-4 rounded-xl font-bold text-lg bg-indigo-600 hover:bg-indigo-500 text-white shadow-[0_0_30px_rgba(99,102,241,0.3)] transition-all hover:-translate-y-0.5 border border-indigo-400/20 cursor-pointer"
                         >
                             {t('home.heroSignupBtn', 'Start free')}

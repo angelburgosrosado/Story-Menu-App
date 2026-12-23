@@ -51,13 +51,11 @@ interface AdminDashboardProps {
   onClose: () => void;
 }
 
-import { auth } from "./firebase";
-import { onAuthStateChanged, signOut } from "firebase/auth";
-import { AuthScreen } from "./Account";
+import { getAdminKey, onAccountChange, setAdminKey, signOut } from "./signIn";
 import { AdminPromptSandbox } from "./AdminPromptSandbox";
 
 export const AdminApp: React.FC = () => {
-  const [adminToken, setAdminToken] = useState<string>("");
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authEmail, setAuthEmail] = useState<string>("");
   const [authLoading, setAuthLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<
@@ -129,9 +127,9 @@ export const AdminApp: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [systemLogs, setSystemLogs] = useState<any[]>([]);
   const [bypasses, setBypasses] = useState<any[]>([]);
-  const [firestoreFeatureFlags, setFirestoreFeatureFlags] = useState<any[]>([]);
-  const [showAddFirestoreFlagModal, setShowAddFirestoreFlagModal] = useState(false);
-  const [editingFirestoreFlag, setEditingFirestoreFlag] = useState<any>(null);
+  const [featureFlags, setFeatureFlags] = useState<any[]>([]);
+  const [showAddFlagModal, setShowAddFlagModal] = useState(false);
+  const [editingFlag, setEditingFlag] = useState<any>(null);
   const [formFlagName, setFormFlagName] = useState("");
   const [formFlagDesc, setFormFlagDesc] = useState("");
   const [formFlagEnabled, setFormFlagEnabled] = useState(false);
@@ -165,29 +163,21 @@ export const AdminApp: React.FC = () => {
   });
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      if (user) {
-        const token = await user.getIdToken();
-        setAdminToken(token);
-        setAuthEmail(user.email || "");
-      } else {
-        setAdminToken("");
-        setAuthEmail("");
-      }
+    return onAccountChange((account) => {
+      setIsAdmin(account?.role === "Admin");
+      setAuthEmail(account?.role === "Admin" ? account.email : "");
       setAuthLoading(false);
     });
-    return () => unsub();
   }, []);
 
   useEffect(() => {
-    if (adminToken || (process.env.NODE_ENV !== "production" && authEmail)) {
+    if (isAdmin) {
       fetchData();
     }
-  }, [adminToken, authEmail]);
+  }, [isAdmin]);
 
   const adminFetch = async (url: string, options: any = {}) => {
-    // Authorization is attached by the global fetch interceptor (index.tsx),
-    // which always uses a fresh Firebase ID token.
+    // The sign-in cookie or admin key is attached by the global fetch interceptor (index.tsx).
     const headers = { ...options.headers };
     return fetch(url, { ...options, headers });
   };
@@ -335,7 +325,7 @@ export const AdminApp: React.FC = () => {
       setBypasses(Array.isArray(bypassesRes) ? bypassesRes : []);
       setLanguages(Array.isArray(languagesRes) ? languagesRes : []);
       setGlossaries(Array.isArray(glossaryRes) ? glossaryRes : []);
-      setFirestoreFeatureFlags(Array.isArray(featureFlagsRes) ? featureFlagsRes : []);
+      setFeatureFlags(Array.isArray(featureFlagsRes) ? featureFlagsRes : []);
       setRateLimits(rateLimitsRes || {});
       runDiagnostics();
     } catch (error) {
@@ -360,7 +350,7 @@ export const AdminApp: React.FC = () => {
 
   const runLiveVerification = async () => {
     alert(
-      "RUNNING VERIFICATION SCRIPT:\n\n1. Validating Database Connection...\n2. Checking Firebase Storage Access...\n3. Simulating Token Deduction Workflow...\n4. Validating UI Component Integrity...\n\nProcess will run in background. Check console for details.",
+      "RUNNING VERIFICATION SCRIPT:\n\n1. Validating Database Connection...\n2. Checking AI Providers...\n3. Simulating Token Deduction Workflow...\n4. Validating UI Component Integrity...\n\nProcess will run in background. Check console for details.",
     );
 
     try {
@@ -387,7 +377,7 @@ export const AdminApp: React.FC = () => {
         throw new Error(health.integrations.stripe.message);
 
       console.log(
-        "[VERIFICATION] Storage/Firestore OK.",
+        "[VERIFICATION] AI providers OK.",
       );
 
       setTimeout(() => {
@@ -401,6 +391,14 @@ export const AdminApp: React.FC = () => {
         `❌ VERIFICATION FAILED.\n\nReason: ${e.message}\n\nPlease check your API keys or database status and try again.`,
       );
     }
+  };
+
+  const handleSignOut = async () => {
+    const cameWithPassword = !!getAdminKey();
+    setAdminKey("");
+    setIsAdmin(false);
+    setAuthEmail("");
+    if (!cameWithPassword) await signOut().catch((err) => alert(`You are still signed in: ${err.message}`));
   };
 
   const handleCustomLogin = async (e: React.FormEvent) => {
@@ -420,7 +418,8 @@ export const AdminApp: React.FC = () => {
         return;
       }
       const data = await res.json();
-      setAdminToken(data.token);
+      setAdminKey(data.token);
+      setIsAdmin(true);
       setAuthEmail(data.username);
     } catch (err) {
       setCustomLoginError("Server error");
@@ -496,7 +495,7 @@ export const AdminApp: React.FC = () => {
     );
   }
 
-  if (!adminToken) {
+  if (!isAdmin) {
     return (
       <div className="fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-4">
         <button
@@ -586,7 +585,7 @@ export const AdminApp: React.FC = () => {
         setActiveTab={setActiveTab}
         flagsCount={flags.length}
         authEmail={authEmail}
-        auth={auth}
+        onSignOut={handleSignOut}
       />
 
       {/* Main Content Area */}
@@ -1947,7 +1946,7 @@ export const AdminApp: React.FC = () => {
                   <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                       <h3 className="font-bold text-lg text-slate-800 mb-2">
-                        Firestore Feature Flags & Rollouts
+                        Feature Flags & Rollouts
                       </h3>
                       <p className="text-sm text-slate-500">
                         Configure fine-grained percentage rollouts, targeting rules, and environment gates.
@@ -1955,7 +1954,7 @@ export const AdminApp: React.FC = () => {
                     </div>
                     <button
                       onClick={() => {
-                        setEditingFirestoreFlag(null);
+                        setEditingFlag(null);
                         setFormFlagName("");
                         setFormFlagDesc("");
                         setFormFlagEnabled(false);
@@ -1963,7 +1962,7 @@ export const AdminApp: React.FC = () => {
                         setFormFlagAllowed("");
                         setFormFlagExcluded("");
                         setFormFlagEnvs("production, staging, development");
-                        setShowAddFirestoreFlagModal(true);
+                        setShowAddFlagModal(true);
                       }}
                       className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
                     >
@@ -1972,7 +1971,7 @@ export const AdminApp: React.FC = () => {
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {firestoreFeatureFlags.map((flag: any) => {
+                    {featureFlags.map((flag: any) => {
                       const isEnabled = flag.enabled;
                       return (
                         <div
@@ -2076,7 +2075,7 @@ export const AdminApp: React.FC = () => {
                           <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
                             <button
                               onClick={() => {
-                                setEditingFirestoreFlag(flag);
+                                setEditingFlag(flag);
                                 setFormFlagName(flag.name);
                                 setFormFlagDesc(flag.description || "");
                                 setFormFlagEnabled(flag.enabled);
@@ -2092,7 +2091,7 @@ export const AdminApp: React.FC = () => {
                                     ? flag.environments.join(", ")
                                     : "production, staging, development"
                                 );
-                                setShowAddFirestoreFlagModal(true);
+                                setShowAddFlagModal(true);
                               }}
                               className="px-3 py-1.5 text-xs text-slate-600 hover:text-blue-600 border border-slate-200 bg-white hover:bg-slate-50 font-bold rounded-lg transition-all"
                             >
@@ -2116,20 +2115,20 @@ export const AdminApp: React.FC = () => {
                       );
                     })}
 
-                    {firestoreFeatureFlags.length === 0 && (
+                    {featureFlags.length === 0 && (
                       <div className="col-span-2 text-center p-12 text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-2xl">
-                        No active advanced Firestore feature flags found.
+                        No active advanced feature flags found.
                       </div>
                     )}
                   </div>
 
-                  {/* Add / Edit Firestore Flag Modal */}
-                  {showAddFirestoreFlagModal && (
+                  {/* Add / Edit Flag Modal */}
+                  {showAddFlagModal && (
                     <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
                       <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-150">
                         <div className="p-6 border-b border-slate-100 flex items-center justify-between">
                           <h3 className="font-bold text-lg text-slate-800">
-                            {editingFirestoreFlag ? "Modify Feature Rollout" : "Create Advanced Feature Flag"}
+                            {editingFlag ? "Modify Feature Rollout" : "Create Advanced Feature Flag"}
                           </h3>
                         </div>
                         <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
@@ -2140,7 +2139,7 @@ export const AdminApp: React.FC = () => {
                             </label>
                             <input
                               type="text"
-                              disabled={!!editingFirestoreFlag}
+                              disabled={!!editingFlag}
                               placeholder="e.g. premium-generation-models"
                               value={formFlagName}
                               onChange={(e) => setFormFlagName(e.target.value)}
@@ -2246,8 +2245,8 @@ export const AdminApp: React.FC = () => {
                             type="button"
                             className="px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded-xl transition-all"
                             onClick={() => {
-                              setShowAddFirestoreFlagModal(false);
-                              setEditingFirestoreFlag(null);
+                              setShowAddFlagModal(false);
+                              setEditingFlag(null);
                             }}
                           >
                             Cancel
@@ -2284,8 +2283,8 @@ export const AdminApp: React.FC = () => {
                                 },
                                 body: JSON.stringify(payload),
                               });
-                              setShowAddFirestoreFlagModal(false);
-                              setEditingFirestoreFlag(null);
+                              setShowAddFlagModal(false);
+                              setEditingFlag(null);
                               fetchData();
                             }}
                             className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition-all"
@@ -3016,7 +3015,6 @@ export const AdminApp: React.FC = () => {
                     method: "PUT",
                     headers: {
                       "Content-Type": "application/json",
-                      Authorization: `Bearer ${adminToken}`,
                     },
                     body: JSON.stringify({
                       amount: Number(tokenAmount),

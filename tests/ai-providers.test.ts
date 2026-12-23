@@ -1,0 +1,331 @@
+/**
+ * AI Connection Tests
+ * Runs the real Express app with fake AI companies to check who is asked, what they are sent, and who never sees a child's photo.
+ */
+
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import type { Server } from 'http';
+
+const { generateContent } = vi.hoisted(() => {
+    process.env.VERCEL = '1'; // stops the server module from binding a port on import
+    return { generateContent: vi.fn() };
+});
+
+vi.mock('../db', () => ({
+    databaseUrl: () => '',
+    getDbPool: () => null,
+    isDatabaseConnected: () => false,
+    initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
+    isConnectionError: () => false,
+    resetConnectionState: vi.fn(),
+}));
+
+vi.mock('../middleware/rateLimit', async (original) => {
+    const pass = (_req: any, _res: any, next: any) => next();
+    return { ...(await original<any>()), generalLimiter: pass, aiGenerationLimiter: pass };
+});
+
+vi.mock('../auth/session', async (original) => ({
+    ...(await original<any>()),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
+}));
+vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'viewer', spendTokens: async () => true }));
+
+vi.mock('@google/genai', async (original) => ({
+    ...(await original<any>()),
+    GoogleGenAI: class { models = { generateContent }; },
+}));
+
+const SETTINGS = [
+    'OPENAI_API_KEY', 'BFL_API_KEY', 'ANTHROPIC_API_KEY', 'ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID', 'GEMINI_API_KEY', 'API_KEY', 'LEONARDO_API_KEY',
+    'AI_TEXT_PROVIDER', 'AI_IMAGE_PROVIDER', 'AI_SPEECH_PROVIDER', 'AI_MINORS_PHOTOS_OK', 'OPENAI_TEXT_MODEL', 'OPENAI_IMAGE_MODEL', 'ANTHROPIC_TEXT_MODEL',
+];
+const before = Object.fromEntries(SETTINGS.map(name => [name, process.env[name]]));
+const setup = (settings: Record<string, string>) => {
+    SETTINGS.forEach(name => delete process.env[name]);
+    Object.assign(process.env, settings);
+};
+
+const JPEG = '/9j/SEVSTw==';
+const PNG = 'iVBORw0KGgoAAAA=';
+
+let server: Server;
+let base = '';
+const realFetch = globalThis.fetch;
+const send = (path: string, body: any, headers: Record<string, string> = { Cookie: 'signed-in' }) => realFetch(`${base}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
+});
+
+/** Every call made to an outside company */
+let calls: { url: string; headers: Record<string, string>; body: any }[];
+let answer: (url: string, body: any) => any;
+const json = (body: any, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const openaiText = (text: string) => json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }], usage: { input_tokens: 1, output_tokens: 1 } });
+
+beforeAll(async () => {
+    const { getApp } = await import('../server');
+    const app = await getApp();
+    await new Promise<void>(resolve => { server = app.listen(0, '127.0.0.1', () => resolve()); });
+    base = `http://127.0.0.1:${(server.address() as any).port}`;
+}, 60000);
+
+afterAll(async () => {
+    for (const name of SETTINGS) before[name] === undefined ? delete process.env[name] : process.env[name] = before[name];
+    await new Promise<void>(resolve => { server ? server.close(() => resolve()) : resolve(); });
+});
+
+beforeEach(() => {
+    calls = [];
+    answer = () => json({ error: { message: 'unexpected call' } }, 500);
+    generateContent.mockReset();
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init: any = {}) => {
+        const [url, body] = [String(input.url || input), typeof init.body === 'string' ? JSON.parse(init.body) : undefined];
+        calls.push({ url, headers: Object.fromEntries(new Headers(init.headers)), body });
+        return answer(url, body);
+    }));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('who does the work', () => {
+    it('writes with OpenAI and never calls Google when only OpenAI has a key', async () => {
+        setup({ OPENAI_API_KEY: 'sk-test' });
+        answer = () => openaiText('{"caption":"c","dialogue":"","scene":"s","focus_char":"hero","choices":[]}');
+        const res = await send('/api/ai/beat', { pageNum: 1, selectedGenre: 'High Fantasy', storyTone: 'gentle' });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ caption: 'c', scene: 's', focus_char: 'hero' });
+        expect(calls[0].url).toBe('https://api.openai.com/v1/responses');
+        expect(calls[0].headers.authorization).toBe('Bearer sk-test');
+        expect(calls[0].body).toMatchObject({ model: 'gpt-6-luna', store: false, text: { format: { type: 'json_schema', strict: true } } });
+        expect(generateContent).not.toHaveBeenCalled();
+    });
+
+    it('writes with Claude when it is the chosen default', async () => {
+        setup({ OPENAI_API_KEY: 'sk-test', ANTHROPIC_API_KEY: 'ant-test', AI_TEXT_PROVIDER: 'anthropic' });
+        answer = () => json({ id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'A better tale' }], usage: { input_tokens: 1, output_tokens: 1 } });
+        const res = await send('/api/ai/enhance-kid-story', { rawText: 'a dog flew' });
+        expect(await res.json()).toEqual({ enhancedStory: 'A better tale' });
+        expect(calls).toHaveLength(1);
+        expect(calls[0].url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
+        expect(calls[0].headers.authorization).toBe('Bearer ant-test');
+        expect(calls[0].body.model).toBe('claude-haiku-5-5');
+        for (const removed of ['temperature', 'top_p', 'top_k']) expect(calls[0].body).not.toHaveProperty(removed);
+    });
+
+    it('says what is missing when nothing is set up, or when the service asked for has no key', async () => {
+        setup({});
+        const none = await send('/api/ai/image', { prompt: 'a cat', type: 'panel' });
+        expect(none.status).toBe(503);
+        expect(await none.json()).toMatchObject({ code: 'not_configured' });
+        setup({ OPENAI_API_KEY: 'sk-test' });
+        expect((await send('/api/ai/image', { prompt: 'a cat', type: 'panel', provider: 'bfl' })).status).toBe(503);
+        expect((await send('/api/ai/image', { prompt: 'a cat', type: 'panel', provider: 'nobody' })).status).toBe(400);
+        expect(calls).toHaveLength(0);
+    });
+
+    it('draws old pages with the default service when the old choice has no key', async () => {
+        setup({ OPENAI_API_KEY: 'sk-test' });
+        answer = url => url.includes('/images/') ? json({ data: [{ b64_json: JPEG }] }) : openaiText('brown hair');
+        for (const provider of ['leonardo', 'gemini']) {
+            const res = await send('/api/gemini/image', { type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: PNG } });
+            expect(await res.json()).toEqual({ imageUrl: `data:image/jpeg;base64,${JPEG}` });
+        }
+        const drawing = calls.find(c => c.url.endsWith('/images/edits'))!;
+        expect(drawing.body.images).toEqual([{ image_url: `data:image/png;base64,${PNG}` }]);
+        expect(generateContent).not.toHaveBeenCalled();
+    });
+
+    it('passes on a refusal and a rate limit as clear errors without the key', async () => {
+        setup({ OPENAI_API_KEY: 'sk-secret' });
+        for (const [reply, status, code] of [
+            [() => json({ error: { code: 'moderation_blocked', message: 'no' } }, 400), 422, 'blocked'],
+            [() => json({ error: { message: 'slow down' } }, 429), 429, 'rate_limited'],
+            [() => json({ error: { message: 'bad key sk-secret' } }, 401), 500, 'failed'],
+        ] as const) {
+            answer = reply;
+            const res = await send('/api/ai/image', { type: 'panel', prompt: 'a cat' });
+            expect(res.status).toBe(status);
+            const body = await res.json();
+            expect(body.code).toBe(code);
+            expect(body.imageUrl).toBeUndefined();
+            expect(JSON.stringify(body)).not.toContain('sk-secret');
+        }
+    });
+
+    it('lists the services and never their keys', async () => {
+        setup({ BFL_API_KEY: 'bfl-secret', OPENAI_API_KEY: 'sk-secret', GEMINI_API_KEY: 'g-secret', AI_MINORS_PHOTOS_OK: 'openai, google' });
+        const text = await (await realFetch(`${base}/api/ai/providers`)).text();
+        expect(text).not.toContain('secret');
+        const list = JSON.parse(text);
+        const image = Object.fromEntries(list.image.map((p: any) => [p.id, p]));
+        expect(image.bfl).toMatchObject({ configured: true, default: true, minorsPhotos: { allowed: false } });
+        expect(image.openai.minorsPhotos.allowed).toBe(true);
+        expect(image.google.minorsPhotos.allowed).toBe(false); // even though someone listed it
+        expect(list.text.map((p: any) => p.id)).toEqual(['openai', 'anthropic', 'google']);
+    });
+
+    it('reads aloud with ElevenLabs in the sound format the player expects', async () => {
+        setup({ ELEVENLABS_API_KEY: 'el-test', ELEVENLABS_VOICE_ID: 'voice1' });
+        answer = () => new Response(Buffer.from('sound'));
+        const res = await send('/api/ai/speech', { text: 'Hello' });
+        expect(await res.json()).toEqual({ base64Audio: Buffer.from('sound').toString('base64') });
+        expect(calls[0].url).toBe('https://api.elevenlabs.io/v1/text-to-speech/voice1?output_format=pcm_24000');
+    });
+});
+
+describe('drawing with FLUX', () => {
+    const cast = [{ id: 'person-1', name: 'Mia', description: 'Curly red hair, green coat' }];
+    const places = [{ id: 'place-1', name: 'Kitchen', description: 'Small and sunny.', landmarks: ['stove', 'window', 'blue door'] }];
+    const panel = { number: 2, placeId: 'place-1', shot: 'medium', time: 'evening', characters: [{ id: 'person-1', side: 'left' }], action: 'Mia opens the oven', caption: 'SECRET CAPTION', dialogue: [{ characterId: 'person-1', text: 'SECRET LINE' }] };
+    const request = {
+        panel, cast, places, artStyle: 'Watercolor', containsMinors: false,
+        references: [{ role: 'character', id: 'person-1', image: `data:image/jpeg;base64,${PNG}` }, { role: 'place', id: 'place-1', image: JPEG }, { role: 'previous-panel', image: JPEG }],
+    };
+    const flux = (statuses: any[], polling = 'https://api.eu1.bfl.ai/v1/get_result?id=1') => (url: string) => {
+        if (url.endsWith('/v1/flux-3.1-image')) return json({ id: '1', polling_url: polling });
+        if (url.includes('get_result')) return json(statuses.length > 1 ? statuses.shift() : statuses[0]);
+        return new Response(Buffer.from(JPEG, 'base64'));
+    };
+    beforeEach(() => setup({ BFL_API_KEY: 'bfl-test' }));
+
+    it('sends the references in order and keeps the finished picture itself', async () => {
+        answer = flux([{ status: 'Pending' }, { status: 'Ready', result: { sample: 'https://delivery.example/1.jpg' } }]);
+        const res = await send('/api/ai/image', request);
+        expect(await res.json()).toEqual({ imageUrl: `data:image/jpeg;base64,${JPEG}`, provider: 'bfl', model: 'flux-3.1-image' });
+        const { body } = calls[0];
+        expect(body.images).toEqual([`data:image/png;base64,${PNG}`, `data:image/jpeg;base64,${JPEG}`, `data:image/jpeg;base64,${JPEG}`]);
+        expect(body.aspect_ratio).toBe('3:4');
+        expect(body.prompt).toMatch(/Image 1: character sheet of Mia.*Image 2: Kitchen.*Image 3: the panel just before/);
+        for (const part of ['stove, window, blue door', 'left side: Mia', 'TIME OF DAY: evening', 'Mia opens the oven', 'Watercolor', 'Do not draw any lettering', 'No frame, border']) expect(body.prompt).toContain(part);
+        expect(body.prompt).not.toContain('SECRET');
+        // The key goes to the company only, not to wherever the picture is stored
+        expect(calls.at(-1)!.headers['x-key']).toBeUndefined();
+    }, 15000);
+
+    it('reports a refused picture, and never sends the key to another address', async () => {
+        answer = flux([{ status: 'Content Moderated', result: null }]);
+        const refused = await send('/api/ai/image', request);
+        expect(refused.status).toBe(422);
+        expect(await refused.json()).toMatchObject({ code: 'blocked' });
+        calls = [];
+        answer = flux([], 'https://bfl.ai.evil.example/get_result');
+        expect((await send('/api/ai/image', request)).status).toBe(500);
+        expect(calls).toHaveLength(1);
+    }, 15000);
+
+    it('explains what is wrong with a request', async () => {
+        const { containsMinors, ...unanswered } = request;
+        for (const body of [unanswered, { ...request, references: [{ role: 'boss', image: JPEG }] }, { ...request, references: [{ role: 'place', image: 'https://example.com/a.jpg' }] }, { ...request, aspectRatio: '7:1' }, { type: 'panel' }, { ...request, references: Array(10).fill(request.references[1]) }]) {
+            const res = await send('/api/ai/image', body);
+            expect(res.status).toBe(400);
+            expect((await res.json()).error).toBeTruthy();
+        }
+        expect(calls).toHaveLength(0);
+    });
+});
+
+describe("photos of children", () => {
+    const photos = { photos: [JPEG], containsMinors: true };
+
+    it('go nowhere until a service is approved', async () => {
+        setup({ OPENAI_API_KEY: 'sk-test', BFL_API_KEY: 'bfl-test', GEMINI_API_KEY: 'g', AI_MINORS_PHOTOS_OK: 'google' });
+        for (const [path, body] of [
+            ['/api/ai/read-photos', photos],
+            ['/api/ai/read-photos', { ...photos, provider: 'openai' }],
+            ['/api/ai/image', { type: 'character-sheet', containsMinors: true, references: [{ role: 'photo', image: JPEG }] }],
+            ['/api/ai/image', { type: 'character-sheet', containsMinors: true, provider: 'google', references: [{ role: 'photo', image: JPEG }] }],
+            ['/api/ai/analyze-image', { imageBase64: JPEG, containsMinors: true }],
+        ] as const) {
+            const res = await send(path, body);
+            expect(res.status).toBe(422);
+            expect(await res.json()).toMatchObject({ code: 'not_allowed_for_minors' });
+        }
+        expect(calls).toHaveLength(0);
+        expect(generateContent).not.toHaveBeenCalled();
+    });
+
+    it('go only to the approved service, even when another is the default', async () => {
+        setup({ OPENAI_API_KEY: 'sk-test', BFL_API_KEY: 'bfl-test', AI_IMAGE_PROVIDER: 'bfl', AI_MINORS_PHOTOS_OK: 'openai' });
+        answer = () => json({ data: [{ b64_json: JPEG }] });
+        const res = await send('/api/ai/image', { type: 'character-sheet', containsMinors: true, references: [{ role: 'photo', image: JPEG }] });
+        expect((await res.json()).provider).toBe('openai');
+        expect(calls.map(c => new URL(c.url).host)).toEqual(['api.openai.com']);
+        expect(calls[0].body.prompt).toContain('keep them fully clothed');
+    });
+
+    const kidPhoto = JPEG.slice(0, 4) + 'A'.repeat(400);
+    const kidPage = { type: 'story', selectedGenre: 'High Fantasy', beat: { scene: 'HERO waves' }, heroVisuals: `A young child whose appearance is defined by this photo: ${kidPhoto}` };
+
+    it('from kids mode are left out when no service is approved, and the page is still drawn', async () => {
+        setup({ GEMINI_API_KEY: 'g' });
+        generateContent.mockResolvedValue({ text: '{"caption":"c","scene":"s","focus_char":"hero"}', candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: PNG } }] } }] });
+        const drawn = await send('/api/gemini/image', kidPage);
+        expect(drawn.status).toBe(200);
+        expect((await send('/api/gemini/beat', { pageNum: 1, selectedGenre: 'High Fantasy', heroVisuals: kidPage.heroVisuals, cast: { hero: { look: kidPage.heroVisuals } } })).status).toBe(200);
+        const sent = JSON.stringify(generateContent.mock.calls);
+        expect(sent).toContain('A young child');
+        expect(sent).not.toContain('A'.repeat(50));
+    });
+
+    it('from kids mode go to the approved service as a picture, never as text', async () => {
+        setup({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'sk-test', AI_MINORS_PHOTOS_OK: 'openai' });
+        answer = () => json({ data: [{ b64_json: JPEG }] });
+        expect((await send('/api/gemini/image', { ...kidPage, provider: 'gemini' })).status).toBe(200);
+        expect(generateContent).not.toHaveBeenCalled();
+        expect(calls[0].body.images).toEqual([{ image_url: `data:image/jpeg;base64,${kidPhoto}` }]);
+        expect(calls[0].body.prompt).not.toContain('A'.repeat(50));
+    });
+});
+
+describe('photos to storyboard', () => {
+    beforeEach(() => setup({ OPENAI_API_KEY: 'sk-test' }));
+
+    it('needs sign-in and an answer about under-18s', async () => {
+        expect((await send('/api/ai/read-photos', { photos: [JPEG], containsMinors: false }, {})).status).toBe(401);
+        expect((await send('/api/ai/storyboard', {}, {})).status).toBe(401);
+        expect((await send('/api/ai/read-photos', { photos: [JPEG] })).status).toBe(400);
+        expect((await send('/api/ai/read-photos', { photos: [], containsMinors: false })).status).toBe(400);
+        expect(calls).toHaveLength(0);
+    });
+
+    it('finds the people and places, with ids the app can rely on', async () => {
+        answer = () => openaiText(JSON.stringify({
+            people: [{ description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2, 9] }],
+            places: [{ name: 'Old pier', description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
+            photos: [{ photo: 2, summary: 'He waves' }],
+        }));
+        const res = await send('/api/ai/read-photos', { photos: [JPEG, PNG], containsMinors: false });
+        expect(await res.json()).toEqual({
+            people: [{ id: 'person-1', description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2] }],
+            places: [{ id: 'place-1', name: 'Old pier', description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
+            photos: [{ photo: 1, summary: '' }, { photo: 2, summary: 'He waves' }],
+            provider: 'openai', model: 'gpt-6-luna',
+        });
+        expect(calls[0].body.input[0].content.filter((p: any) => p.type === 'input_image')).toHaveLength(2);
+    });
+
+    const plan = { premise: 'A lost boat', panelCount: 2, language: 'Spanish', cast: [{ id: 'person-1', name: 'Leo', description: 'Gray beard' }], places: [{ id: 'place-1', description: 'A pier', landmarks: ['boat', 'lamp'] }] };
+    const panel = { placeId: 'place-1', shot: 'wide', time: 'night', characters: [{ id: 'person-1', side: 'left' }, { id: 'ghost', side: 'right' }], action: 'Leo looks out', caption: '', dialogue: [{ characterId: 'person-1', text: 'Hola' }] };
+
+    it('plans the panels in order, using only the given cast and places', async () => {
+        answer = () => openaiText(JSON.stringify({ title: 'El barco', panels: [panel, { ...panel, placeId: 'moon', time: 'noonish' }, panel] }));
+        const board = await (await send('/api/ai/storyboard', plan)).json();
+        expect(board.title).toBe('El barco');
+        expect(board.panels.map((p: any) => p.number)).toEqual([1, 2]);
+        expect(board.panels[1].placeId).toBe('place-1');
+        expect(board.panels.map((p: any) => p.time)).toEqual(['night', 'day']);
+        expect(board.panels[0].characters).toEqual([{ id: 'person-1', side: 'left' }]);
+        const prompt = calls[0].body.input[0].content[0].text;
+        for (const part of ['A lost boat', 'exactly 2 panels', 'boat, lamp', 'Spanish']) expect(prompt).toContain(part);
+    });
+
+    it('fails clearly on a bad request, a short answer or an unreadable one', async () => {
+        for (const change of [{ premise: '' }, { cast: [] }, { places: [] }, { panelCount: 99 }, { cast: [plan.cast[0], plan.cast[0]] }]) {
+            expect((await send('/api/ai/storyboard', { ...plan, ...change })).status).toBe(400);
+        }
+        expect(calls).toHaveLength(0);
+        for (const reply of [JSON.stringify({ title: 't', panels: [panel] }), 'not json']) {
+            answer = () => openaiText(reply);
+            expect((await send('/api/ai/storyboard', plan)).status).toBe(500);
+        }
+    });
+});

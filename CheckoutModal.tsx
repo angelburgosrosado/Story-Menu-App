@@ -7,8 +7,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'motion/react';
 import { CreditCard, Shield, Lock, CheckCircle2, X, AlertCircle, Sparkles, Send, Globe, Star, ShoppingCart, Zap, ExternalLink, Check } from 'lucide-react';
-import { logAnalyticsEvent } from './firebase';
-import { updateUserSubscriptionInFirestore } from './storageFirestore';
+import { ADDONS, PLANS, TOPUPS } from './checkoutPrices';
+import { refreshAccount } from './signIn';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 
@@ -35,7 +35,6 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
   const [purchaseType, setPurchaseType] = useState<'subscription' | 'topup'>('subscription');
   const [tier, setTier] = useState<'Pro' | 'Enterprise'>(initialTier);
   const [topupTier, setTopupTier] = useState<'Starter' | 'Creator' | 'Studio'>('Starter');
-  const [paymentMethod, setPaymentMethod] = useState<'Stripe' | 'PayPal'>('Stripe');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,45 +53,37 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
   // Stripe form fields are handled by Stripe Elements now
   const [zipCode, setZipCode] = useState('');
 
-  // PayPal form fields
-  const [paypalEmail, setPaypalEmail] = useState('');
-
   const pricing = {
     Pro: {
-      price: '8',
-      label: 'Starter Tier',
+      ...PLANS.Pro,
       features: [
         '1,000 Credits / month (~100 comics)',
         'Basic Art Styles',
         'Standard Queue',
-      ],
-      tokensAwarded: 1000
+      ]
     },
     Enterprise: {
-      price: '15',
-      label: 'Pro Tier',
+      ...PLANS.Enterprise,
       features: [
         '2,500 Credits / month (~250 comics)',
         'Advanced Art Styles',
         'Commercial Rights',
-      ],
-      tokensAwarded: 2500
+      ]
     },
   };
 
-  const addons: Record<string, { price: string; label: string; desc: string }> = {
-    watermark: { price: '4', label: 'Watermark Removal', desc: 'Remove Story.Menu branding from exports' },
-    priorityQueue: { price: '9', label: 'Priority GPU Queue', desc: 'Instant generation bypassing standard wait times' },
-    premiumModels: { price: '14', label: 'Premium LLMs', desc: 'Unlock GPT-4o, Claude 3.5, and Gemini 1.5 Pro' }
+  const addons: Record<string, { price: number; label: string; desc: string }> = {
+    watermark: { ...ADDONS.watermark, desc: 'Remove Story.Menu branding from exports' },
+    priorityQueue: { ...ADDONS.priorityQueue, desc: 'Instant generation bypassing standard wait times' },
+    premiumModels: { ...ADDONS.premiumModels, desc: 'Unlock GPT-4o, Claude 3.5, and Gemini 1.5 Pro' }
   };
 
   const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
 
-  const topupPricing = {
-    Starter: { price: '5', label: 'Starter Pack', tokens: 500 },
-    Creator: { price: '10', label: 'Creator Pack', tokens: 1200 },
-    Studio: { price: '25', label: 'Studio Pack', tokens: 3500 },
-  };
+  const topupPricing = TOPUPS;
+  const total = purchaseType === 'subscription'
+    ? pricing[tier].price + selectedAddons.reduce((sum, key) => sum + addons[key].price, 0)
+    : topupPricing[topupTier].price;
 
   // (Removed manual card parsing logic)
 
@@ -106,153 +97,44 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
     setLoading(true);
     setError(null);
 
-    // Track checkout initialization event with Google Analytics
-    logAnalyticsEvent('begin_checkout', {
-      value: tier === 'Pro' ? 19.0 : 79.0,
-      currency: 'USD',
-      items: [{ item_name: pricing[tier]?.label, item_category: 'Subscriptions' }],
-    });
-
     try {
-      let finalizeResponse;
+      if (!currentUser || currentUser.isOffline) throw new Error('Sign in first, so the tokens go to your account.');
+      if (!stripe || !elements) throw new Error('Card payments are not available right now. Try again later.');
+      const cardEl = elements.getElement(CardElement);
+      if (!cardEl) throw new Error('Enter your card details.');
 
-      if (paymentMethod === 'Stripe') {
-        const basePrice = parseFloat(pricing[tier]?.price);
-        const addonTotal = selectedAddons.reduce((sum, key) => sum + parseFloat(addons[key as keyof typeof addons].price), 0);
-        const totalSubPrice = basePrice + addonTotal;
-        const amountCents = (purchaseType === 'subscription' ? totalSubPrice : parseFloat(topupPricing[topupTier]?.price)) * 100;
-        
-        // 1. Create PaymentIntent on the backend
-        const intentRes = await fetch('/api/checkout/intent', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ amountCents })
-        });
-        const intentData = await intentRes.json();
-        
-        if (intentData.error) throw new Error(intentData.error);
-        if (!stripe || !elements) throw new Error("Stripe Elements not loaded");
-        const cardEl = elements.getElement(CardElement);
-        if (!cardEl) throw new Error("Card element not found");
+      const post = async (path: string, body: object) => {
+        const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const answer = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(answer.error || 'Payment failed');
+        return answer;
+      };
 
-        // 2. Confirm the payment with Stripe
-        const { error: confirmError, paymentIntent } = await stripe.confirmCardPayment(intentData.clientSecret, {
-            payment_method: {
-                card: cardEl as any,
-                billing_details: { email }
-            }
-        });
+      // 1. The server works out the price from what was picked
+      const order = purchaseType === 'subscription'
+        ? { type: 'subscription', item: tier, addons: selectedAddons }
+        : { type: 'topup', item: topupTier };
+      const { clientSecret } = await post('/api/checkout/intent', order);
 
-        if (confirmError) throw new Error(confirmError.message);
-        
-        // 3. Finalize the subscription on the backend
-        const addonLabels = selectedAddons.map(key => addons[key as keyof typeof addons].label).join(', ');
-        const tierString = purchaseType === 'subscription' ? `${pricing[tier]?.label}${addonLabels ? ' w/ ' + addonLabels : ''}` : topupPricing[topupTier]?.label;
-
-        const payload: any = {
-            email,
-            type: purchaseType,
-            tier: tierString,
-            tokensAwarded: purchaseType === 'subscription' ? pricing[tier]?.tokensAwarded : topupPricing[topupTier]?.tokens,
-            paymentMethod,
-            paymentIntentId: paymentIntent.id
-        };
-        console.info(`📦 Sending Stripe checkout API request:`, payload);
-        finalizeResponse = await fetch('/api/checkout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-        });
-      } else {
-        const addonLabels = selectedAddons.map(key => addons[key as keyof typeof addons].label).join(', ');
-        const tierString = purchaseType === 'subscription' ? `${pricing[tier]?.label}${addonLabels ? ' w/ ' + addonLabels : ''}` : topupPricing[topupTier]?.label;
-
-        const payload: any = {
-          email,
-          type: purchaseType,
-          tier: tierString,
-          tokensAwarded: purchaseType === 'subscription' ? pricing[tier]?.tokensAwarded : topupPricing[topupTier]?.tokens,
-          paymentMethod,
-          paypalEmail
-        };
-        console.info(`📦 Sending alternate checkout API request:`, payload);
-        finalizeResponse = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
+      // 2. Stripe takes the payment
+      const { error: confirmError, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
+        payment_method: { card: cardEl as any, billing_details: { email, address: { postal_code: zipCode } } }
       });
-      }
-      
-      const data = await finalizeResponse.json();
+      if (confirmError) throw new Error(confirmError.message);
 
-      if (!finalizeResponse.ok) {
-        throw new Error(data.error || 'Payment failed');
-      }
+      // 3. The server checks the payment with Stripe and adds the tokens or plan
+      const data = await post('/api/checkout', { paymentIntentId: paymentIntent.id });
 
-      console.info(`🚀 [Gateway Approved] Checkout token received:`, data);
-
-      // Track the purchase event to Google Analytics
-      logAnalyticsEvent('purchase', {
-        transaction_id: data.subscriptionId,
-        value: tier === 'Pro' ? 19.0 : 79.0,
-        currency: 'USD',
-        payment_type: paymentMethod,
-        items: [{ item_name: pricing[tier]?.label, item_category: 'Subscriptions' }],
-      });
-
-      // Emit event to close modal and refresh state
       window.dispatchEvent(new Event('close-checkout-modal'));
       window.dispatchEvent(new Event('refresh-subscription-status'));
-      
-      // Fetch latest token balance from backend
-      fetch(`/api/user/tokens?email=${encodeURIComponent(currentUser?.email || '')}`)
-        .then(res => res.json())
-        .then(tokenData => {
-            if (tokenData.tokens !== undefined) {
-                window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: tokenData.tokens }));
-            }
-        }).catch(err => console.warn("Could not fetch new token balance", err));
-
-      if (data.type === 'topup') {
-        alert('Payment successful. Tokens have been added to your account.');
-      } else {
-        alert('Payment successful. Welcome to ' + pricing[tier]?.label + '!');
-      }
-
-      // Update in Firestore database for the active logged user
-      if (currentUser && !currentUser.isOffline) {
-        try {
-          if (data.type === 'topup' && data.tokensAwarded > 0) {
-            // tokens awarded on backend natively
-          } else {
-            // Give subscription tokens initially as well
-            // tokens awarded on backend natively
-            await updateUserSubscriptionInFirestore(currentUser.id, {
-              tier: pricing[tier]?.label,
-              subscriptionId: data.subscriptionId,
-              paymentMethod: data.paymentMethod,
-            });
-          }
-        } catch (dbErr) {
-          console.error("Firestore sync subscription soft fail:", dbErr);
-        }
-      }
-
-      setSuccess(data);
-
+      const account = await refreshAccount();
+      setSuccess({ ...data, email });
       setTimeout(() => {
-        onUpgradeSuccessful(
-          purchaseType === 'subscription' ? pricing[tier]?.label : topupPricing[topupTier]?.label, 
-          paymentMethod, 
-          data.subscriptionId
-        );
+        onUpgradeSuccessful(data.tier || account?.tier || 'Free', data.paymentMethod, data.subscriptionId || account?.subscriptionId || '');
       }, 3500);
 
     } catch (err: any) {
-      setError(err.message || 'Payment processing failed. Please verify security parameters.');
-      logAnalyticsEvent('checkout_error', { error_message: err.message });
+      setError(err.message || 'The payment did not go through. Try again.');
     } finally {
       setLoading(false);
     }
@@ -287,7 +169,7 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
               <span className="text-[10px] font-mono tracking-widest text-yellow-500 uppercase font-black">{t('checkout.auto1', 'TRANSACTION AUTHORIZED')}</span>
               <h2 className="text-3xl font-black font-sans uppercase tracking-wider text-yellow-400">{t('checkout.auto2', 'MULTIVERSE UNLOCKED!')}</h2>
               <p className="text-xs text-slate-300 font-mono max-w-md mx-auto leading-relaxed">
-                Your credentials have been authenticated. story.menu subscription for <span className="text-white font-bold">{success.email}</span> is now active.
+                The payment for <span className="text-white font-bold">{success.email}</span> went through and your account is up to date.
               </p>
             </div>
 
@@ -298,7 +180,7 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">{success.type === 'topup' ? 'PURCHASED PACKAGE:' : t('checkout.auto4', 'UPGRADE TIER:')}</span>
-                <span className="text-white font-bold uppercase">{success.tier}</span>
+                <span className="text-white font-bold uppercase">{success.label}</span>
               </div>
               {success.tokensAwarded > 0 && (
                 <div className="flex justify-between">
@@ -308,11 +190,11 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
               )}
               <div className="flex justify-between">
                 <span className="text-slate-500">{t('checkout.auto5', 'PAYMENT PROXY:')}</span>
-                <span className="text-cyan-400 font-bold">{success.paymentMethod} Express Sync</span>
+                <span className="text-cyan-400 font-bold">{success.paymentMethod}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">{t('checkout.auto6', 'TYPE:')}</span>
-                <span className="text-green-400 font-bold">{success.type === 'topup' ? 'One-time Top-Up' : 'Recurring Subscription'}</span>
+                <span className="text-green-400 font-bold">{success.type === 'topup' ? 'One-time Top-Up' : 'Plan'}</span>
               </div>
             </div>
 
@@ -365,7 +247,7 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400 font-mono mt-1">
-                        Recurrent monthly subscription. Cancel anytime from keys console.
+                        One payment for one month. It does not renew by itself.
                       </p>
                     </div>
 
@@ -379,7 +261,7 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
                             : 'text-slate-400 border-transparent hover:text-white'
                         }`}
                       >
-                        Creator ($12)
+                        {pricing.Pro.label} (${pricing.Pro.price})
                       </button>
                       <button
                         onClick={() => setTier('Enterprise')}
@@ -389,7 +271,7 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
                             : 'text-slate-400 border-transparent hover:text-white'
                         }`}
                       >
-                        Pro ($29)
+                        {pricing.Enterprise.label} (${pricing.Enterprise.price})
                       </button>
                     </div>
 
@@ -530,44 +412,6 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
                   />
                 </div>
 
-                {/* Secure Tabs */}
-                <div className="space-y-1.5">
-                  <span className="block text-[10px] uppercase font-bold tracking-wider text-slate-400 font-mono">
-                    Select Gateway System
-                  </span>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('Stripe')}
-                      className={`flex items-center justify-center gap-2 py-2.5 border transition-all text-xs font-mono font-bold ${
-                        paymentMethod === 'Stripe'
-                          ? 'bg-slate-800 text-white border-yellow-400 shadow-[2px_2px_0px_#000]'
-                          : 'bg-black text-slate-400 border-slate-800 hover:border-slate-700'
-                      }`}
-                    >
-                      <CreditCard size={14} className={paymentMethod === 'Stripe' ? 'text-yellow-400' : 'text-slate-500'} />
-                      <span>{t('checkout.auto10', 'Stripe Link')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('PayPal')}
-                      className={`flex items-center justify-center gap-2 py-2.5 border transition-all text-xs font-mono font-bold ${
-                        paymentMethod === 'PayPal'
-                          ? 'bg-slate-850 text-white border-yellow-400 shadow-[2px_2px_0px_#000]'
-                          : 'bg-black text-slate-400 border-slate-800 hover:border-slate-700'
-                      }`}
-                    >
-                      <svg className="h-3.5 w-auto" viewBox="0 0 100 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M12.4 1H1.2C0.6 1 0 1.6 0 2.2V25.8C0 26.4 0.6 27 1.2 27H12.4C20.4 27 25 22.8 25 14C25 5.2 20.4 1 12.4 1Z" fill="#003087"/>
-                        <path d="M57.4 1H46.2C45.6 1 45 1.6 45 2.2V25.8C45 26.4 45.6 27 46.2 27H57.4C65.4 27 70 22.8 70 14C70 5.2 65.4 1 57.4 1Z" fill="#0079C1"/>
-                        <path d="M85.4 1H74.2C73.6 1 73 1.6 73 2.2V25.8C73 26.4 73.6 27 74.2 27H85.4C93.4 27 98 22.8 98 14C98 5.2 93.4 1 85.4 1Z" fill="#00457C"/>
-                      </svg>
-                      <span>{t('checkout.auto11', 'PayPal Sandbox')}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {paymentMethod === 'Stripe' ? (
                   <div className="space-y-3 p-3 bg-black/60 border border-slate-900">
                     <div className="space-y-1">
                       <label className="block text-[9px] uppercase font-bold tracking-widest text-slate-500 font-mono">
@@ -606,26 +450,6 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
                       />
                     </div>
                   </div>
-                ) : (
-                  <div className="space-y-3 p-4 bg-black/60 border border-slate-900">
-                    <div className="space-y-1.5">
-                      <label className="block text-[9px] uppercase font-bold tracking-widest text-slate-500 font-mono">
-                        PAYPAL ACCOUNT ADDRESS
-                      </label>
-                      <input
-                        type="email"
-                        required={paymentMethod === 'PayPal'}
-                        placeholder="paypal-collector@sandbox.paypal.com"
-                        value={paypalEmail}
-                        onChange={(e) => setPaypalEmail(e.target.value)}
-                        className="w-full bg-black border border-slate-800 focus:border-yellow-400 py-2 px-3 text-xs outline-none text-white font-mono"
-                      />
-                      <span className="block text-[10px] text-yellow-500 font-mono italic">
-                        * Clicking proceed launches safe sandbox credentials verification.
-                      </span>
-                    </div>
-                  </div>
-                )}
               </div>
 
               <div className="space-y-3">
@@ -636,7 +460,7 @@ export const CheckoutModalContent: React.FC<CheckoutModalProps> = ({
                   id="btn-checkout-submit"
                 >
                   <Sparkles size={14} className={loading ? 'animate-spin' : ''} />
-                  <span>{loading ? 'Processing Cryptographic Authorization...' : `PROCEED WITH $${purchaseType === 'subscription' ? parseFloat(pricing[tier]?.price) + selectedAddons.reduce((sum, key) => sum + parseFloat(addons[key as keyof typeof addons].price), 0) : topupPricing[topupTier]?.price} ${purchaseType === 'subscription' ? 'SUBSCRIPTION' : 'TOP-UP'}`}</span>
+                  <span>{loading ? 'Processing Cryptographic Authorization...' : `PROCEED WITH $${total} ${purchaseType === 'subscription' ? 'SUBSCRIPTION' : 'TOP-UP'}`}</span>
                 </button>
 
                 <div className="flex justify-center items-center gap-4 text-[10px] font-mono text-slate-500">

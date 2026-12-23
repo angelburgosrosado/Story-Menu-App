@@ -3,15 +3,15 @@
  * Extracted from server.ts
  */
 import { Router, Request, Response } from 'express';
-import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError } from '../db';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDbPool, isDatabaseConnected } from '../db';
 import crypto from 'crypto';
-import { hashPassword, getSettingValue, isValidUuid, getAIClient, resolveAIRoute } from '../admin-helpers';
+import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
     DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY,
     DEFAULT_VOICES, DEFAULT_SOUNDTRACKS
 } from '../admin-constants';
+import { getSavedSetting } from '../db/store';
 
 const router = Router();
 let memoryDb: any = {};
@@ -23,12 +23,7 @@ router.get('/personas', async (_req: Request, res: Response) => {
     if (!isDatabaseConnected()) return res.json(memoryDb.personas || []);
     try {
         const pool = getDbPool();
-        await pool.query(`CREATE TABLE IF NOT EXISTS personas (
-            id SERIAL PRIMARY KEY, slug VARCHAR(100) UNIQUE, title VARCHAR(255),
-            description TEXT, icon VARCHAR(10), traits JSONB, is_default BOOLEAN DEFAULT false,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
-        const result = await pool.query('SELECT * FROM personas ORDER BY created_at ASC');
+        const result = await pool.query('SELECT * FROM personas WHERE owner_id IS NULL ORDER BY created_at ASC');
         return res.json(result.rows.map(r => ({
             id: r.id.toString(), slug: r.slug, title: r.title, description: r.description,
             icon: r.icon, traits: r.traits, isDefault: r.is_default
@@ -46,10 +41,6 @@ router.post('/personas', async (req: Request, res: Response) => {
     }
     try {
         const pool = getDbPool();
-        await pool.query(`CREATE TABLE IF NOT EXISTS personas (
-            id SERIAL PRIMARY KEY, slug VARCHAR(100) UNIQUE, title VARCHAR(255),
-            description TEXT, icon VARCHAR(10), traits JSONB, is_default BOOLEAN DEFAULT false, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )`);
         const result = await pool.query(
             `INSERT INTO personas (slug, title, description, icon, traits, is_default) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
             [slug, title, description, icon, JSON.stringify(traits || []), isDefault || false]
@@ -82,9 +73,14 @@ router.delete('/personas/:id', async (req: Request, res: Response) => {
 });
 
 router.post('/landing', async (req, res): Promise<any> => {
+    const pool = getDbPool();
+    if (!pool) return res.status(503).json({ error: 'No database is connected' });
     try {
-        const db = getFirestore();
-        await db.collection('app_settings').doc('landing_page_config').set(req.body, { merge: true });
+        const saved = JSON.parse(await getSavedSetting('landing_page_config') || '{}');
+        await pool.query(
+            `INSERT INTO app_settings (key_name, key_value) VALUES ('landing_page_config', $1) ON CONFLICT (key_name) DO UPDATE SET key_value = $1`,
+            [JSON.stringify({ ...saved, ...req.body })]
+        );
         return res.json({ success: true });
     } catch (e: any) {
         console.error("Failed to update landing config:", e);
@@ -174,10 +170,10 @@ router.put('/flows/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach((key) => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach((key) => {
             if (key !== 'id') {
                 fields.push(`${key} = $${i}`);
-                values.push(updateFields[key]);
+                values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
                 i++;
             }
         });
@@ -279,10 +275,10 @@ router.put('/goals/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach((key) => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach((key) => {
             if (key !== 'id') {
                 fields.push(`${key} = $${i}`);
-                values.push(updateFields[key]);
+                values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
                 i++;
             }
         });
@@ -362,10 +358,10 @@ router.put('/usage-modes/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             fields.push(`${key} = $${i++}`);
-            values.push(updateFields[key]);
+            values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
         });
         values.push(id);
         await pool.query(`UPDATE usage_modes SET ${fields.join(', ')} WHERE id = $${i}`, values);
@@ -437,10 +433,10 @@ router.put('/glossary/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             fields.push(`${key} = $${i++}`);
-            values.push(updateFields[key]);
+            values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
         });
         values.push(id);
         await pool.query(`UPDATE glossary_entries SET ${fields.join(', ')} WHERE id = $${i}`, values);
@@ -480,10 +476,10 @@ router.put('/reference-images/:id', async (req, res): Promise<any> => {
         const fields: string[] = [];
         const values: any[] = [];
         let i = 1;
-        Object.keys(updateFields).forEach(key => {
+        Object.keys(updateFields).filter(key => /^\w+$/.test(key)).forEach(key => {
             if (key === 'id') return;
             fields.push(`${key} = $${i++}`);
-            values.push(updateFields[key]);
+            values.push(updateFields[key] && typeof updateFields[key] === 'object' ? JSON.stringify(updateFields[key]) : updateFields[key]);
         });
         values.push(id);
         await pool.query(`UPDATE reference_images SET ${fields.join(', ')} WHERE id = $${i}`, values);

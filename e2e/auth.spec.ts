@@ -1,43 +1,36 @@
 import { test, expect } from '@playwright/test';
-import { loginAsEmailTestUser, loginAsGoogleTestUser } from './helpers';
+import { EMAIL, PASSWORD, standInAccounts } from './helpers';
 
-test.describe('E2E Authentication Tests', () => {
-    test.beforeEach(() => {
-        // Ensure test environment variables are active in this test runner context
-        // Normally set via cross-env or .env.test in package.json scripts
-        if (!process.env.E2E_AUTH_SECRET) {
-            process.env.E2E_AUTH_SECRET = 'local-test-secret-1234';
-        }
-    });
+test.beforeEach(async ({ page }) => {
+    await standInAccounts(page);
+    await page.goto('/');
+});
 
-    test('should authenticate using the Email test identity and maintain session', async ({ page }) => {
-        await loginAsEmailTestUser(page);
+const openLogin = async (page: any) => {
+    await page.getByRole('button', { name: /^(sign|log) in$/i }).first().click();
+    await expect(page.locator('input[type="password"]')).toBeVisible();
+};
 
-        // Verify that the UI reflects a logged in state
-        // For example, by looking for a 'Log Out' button or profile icon
-        await page.goto('/');
-        
-        // Wait for auth to resolve
-        await page.waitForTimeout(2000); 
+test('a wrong password is explained, the right one opens the Studio, and a reload keeps the sign-in', async ({ page }) => {
+    await openLogin(page);
+    await page.locator('input[type="email"]').fill(EMAIL);
+    await page.locator('input[type="password"]').fill('not-the-password');
+    await page.locator('button[type="submit"]').click();
+    await expect(page.getByText('That email and password do not match an account.')).toBeVisible();
 
-        // Let's assert a user-specific element is visible or that auth modal is not required
-        const signInBtn = page.getByText(/Sign In \/ Sign Up/i);
-        await expect(signInBtn).not.toBeVisible();
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.locator('button[type="submit"]').click();
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('infinite_heroes_creator') || '{}').id)).toBe('e2e-user');
 
-        // Let's look for credits or personalized dashboard indicators if they exist
-        const credits = page.locator('text=/Credits|Tokens/');
-        if (await credits.count() > 0) {
-            await expect(credits.first()).toBeVisible();
-        }
-    });
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^(sign|log) in$/i })).toHaveCount(0);
+});
 
-    test('should authenticate using the Google OAuth test identity and maintain session', async ({ page }) => {
-        await loginAsGoogleTestUser(page);
-
-        await page.goto('/');
-        
-        await page.waitForTimeout(2000); 
-        const signInBtn = page.getByText(/Sign In \/ Sign Up/i);
-        await expect(signInBtn).not.toBeVisible();
-    });
+test('Google sign-in comes back to the Studio with a clean address', async ({ page }) => {
+    await openLogin(page);
+    await page.getByRole('button', { name: /with google/i }).click();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('infinite_heroes_creator') || '{}').id).catch(() => '')).toBe('e2e-user');
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    expect(new URL(page.url()).search).toBe('');
 });

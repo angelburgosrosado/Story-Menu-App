@@ -90,10 +90,11 @@ interface StoryWorkspaceProps {
   onSelectPage: (index: number) => void;
   onSelectPanel: (index: number) => void;
   onGenerateBatch: (from: number, count: number) => void;
-  onGenerateSinglePage: (type: string, index: number, pageType: string) => void;
+  onGenerateSinglePage: (type: string, index: number, pageType: string, rewrite?: boolean) => void;
   onApprovePage: (pageIndex: number) => void;
   onDuplicatePanel: (pageIndex: number) => void;
   onUpdateText: (pageIndex: number, field: string, text: string) => void;
+  onChoosePath: (pageIndex: number, choice: string) => void;
   onUpdateTranslation: (pageIndex: number, field: string, text: string) => void;
   onUpdateTranslationStatus: (pageIndex: number, status: 'not-translated' | 'draft' | 'needs-review' | 'approved') => void;
   onUpdateAudioScript: (pageIndex: number, text: string) => void;
@@ -179,7 +180,7 @@ const WorkspaceInspector: React.FC<{
   onNavigateTo: (section: string) => void;
   onApprovePage: (pageIndex: number) => void;
   onDuplicatePanel: (pageIndex: number) => void;
-  onGenerateSinglePage: (type: string, index: number, pageType: string) => void;
+  onGenerateSinglePage: (type: string, index: number, pageType: string, rewrite?: boolean) => void;
 }> = ({
   activeSection,
   selectedBeat,
@@ -390,7 +391,8 @@ const WorkspaceInspector: React.FC<{
             {selectedPage && (
               <button
                 onClick={() => onGenerateSinglePage('story', selectedPage.pageIndex, 'story')}
-                className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-[10px] font-bold text-white transition-all cursor-pointer"
+                disabled={selectedPage.isApproved}
+                className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-[10px] font-bold text-white transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Rebuild Panel {panelNum}
               </button>
@@ -670,7 +672,7 @@ export const StoryWorkspace: React.FC<StoryWorkspaceProps> = (props) => {
     comicFaces, selectedPageIndex, selectedPanelIndex,
     onSelectPage, onSelectPanel, onGenerateBatch,
     onGenerateSinglePage, onApprovePage, onDuplicatePanel,
-    onUpdateText, onUpdateTranslation, onUpdateTranslationStatus,
+    onUpdateText, onChoosePath, onUpdateTranslation, onUpdateTranslationStatus,
     onUpdateAudioScript, onUpdateAudioStatus, recentActivity, 
     onPreviewReader, onDownloadPDF, onReset, currentUser, 
     onLogOut, onOpenCheckout, totalPages,
@@ -1016,6 +1018,7 @@ export const StoryWorkspace: React.FC<StoryWorkspaceProps> = (props) => {
                 onApprovePage={onApprovePage}
                 onDuplicatePanel={onDuplicatePanel}
                 onUpdateText={onUpdateText}
+                onChoosePath={onChoosePath}
                 projectTitle={projectTitle}
                 totalPages={totalPages}
               />

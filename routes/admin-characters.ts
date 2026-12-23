@@ -6,7 +6,7 @@ import { Router, Request, Response } from 'express';
 import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError } from '../db';
 import { getFirestore } from 'firebase-admin/firestore';
 import crypto from 'crypto';
-import { hashPassword, getSettingValue, isValidUuid, getAIClient, resolveAIRoute } from '../admin-helpers';
+import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
     DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY,

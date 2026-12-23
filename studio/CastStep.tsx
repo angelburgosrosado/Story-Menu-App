@@ -1,0 +1,125 @@
+import React, { useState } from 'react';
+import { StoredPicture } from './ComicPage';
+import { drawSheet, drawSheets, minorsAllowed, planStory } from './make';
+import { Confirm, Languages, Problem, ScreenProps } from './parts';
+import { ART_STYLES, missingForPlan, newMember, newPlace, newSheet, PANEL_COUNTS, removeMember, removePlace, replaceIn } from './story';
+import type { CastMember, Place } from './types';
+
+/** Landmarks are typed as one line, so commas can be typed freely */
+const Landmarks: React.FC<{ value: string[]; onChange: (landmarks: string[]) => void }> = ({ value, onChange }) => {
+    const [text, setText] = useState(value.join(', '));
+    return (
+        <label className="field">Landmarks, from left to right
+            <input value={text} placeholder="Pier, open sea, lighthouse" onChange={e => { setText(e.target.value); onChange(e.target.value.split(',').map(l => l.trim()).filter(Boolean)); }} />
+        </label>
+    );
+};
+
+export const CastStep: React.FC<ScreenProps> = ({ session, view, account, providers, go, signIn }) => {
+    const { story, busy, errors } = view;
+    const all = [...story.cast, ...story.places];
+    const undrawn = all.filter(x => !x.sheet).length;
+    const kept = all.filter(x => x.kept).length;
+    const [planning, drawing] = [busy.has('plan'), busy.has('sheets')];
+    const missing = missingForPlan(story);
+    const signedIn = (work: () => void) => () => account ? work() : signIn();
+
+    const change = (kind: 'cast' | 'places', id: string, over: Partial<CastMember & Place>) =>
+        session.update(s => kind === 'cast' ? { ...s, cast: replaceIn(s.cast, id, over) } : { ...s, places: replaceIn(s.places, id, over) });
+
+    const drawnArt = (item: CastMember | Place, what: string) => {
+        const making = busy.has(`sheet:${item.id}`);
+        return (
+            <div className="sheet" aria-busy={making}>
+                {item.sheet ? <StoredPicture load={session.file} id={item.sheet} alt={`Reference drawing of ${item.name || what}`} />
+                    : item.photos[0] ? <StoredPicture load={session.photo} id={item.photos[0]} alt={`Photo of ${item.name || what}`} />
+                        : <span className="missing">No drawing yet</span>}
+                {(making || !item.sheet) && <span className="tag">{making ? 'Drawing' : item.photos[0] ? 'Your photo' : ''}</span>}
+            </div>
+        );
+    };
+    const drawnButtons = (kind: 'cast' | 'places', item: CastMember | Place) => {
+        const making = busy.has(`sheet:${item.id}`) || drawing;
+        return (
+            <>
+                <Problem error={errors[`sheet:${item.id}`]} signIn={signIn} />
+                <div className="buttons end">
+                    {item.sheet && <button type="button" className="btn keep" aria-pressed={item.kept} onClick={() => change(kind, item.id, { kept: !item.kept })}>{item.kept ? 'Kept' : 'Keep'}</button>}
+                    <button type="button" className="btn" disabled={making || item.kept} onClick={signedIn(() => { void drawSheet(session, kind, item.id, providers); })}>{item.sheet ? 'Redraw' : 'Draw'}</button>
+                    {item.previous && !item.kept && <button type="button" className="btn" disabled={making} onClick={() => change(kind, item.id, newSheet(item, item.previous!.file, item.previous!.fromPhoto))}>Use the other drawing</button>}
+                    <Confirm className="link" label="Remove" question={`Remove ${item.name || 'this'} from the story?`} confirm="Remove" onConfirm={() => session.update(s => kind === 'cast' ? removeMember(s, item.id) : removePlace(s, item.id))} />
+                </div>
+            </>
+        );
+    };
+    const plan = signedIn(async () => { if (await planStory(session)) go('board'); });
+
+    return (
+        <main>
+            <div className="intro">
+                <h1 className="display small">Check who and where</h1>
+                <p>These drawings are the reference for every panel. Keep the ones that look right, and each new panel is drawn from them.</p>
+            </div>
+            {!!story.minors && all.some(x => x.photos.length) && !!providers && !minorsAllowed(providers, 'image') && (
+                <div className="notice"><p>Photos of children aren’t sent to the drawing service. It draws from your words instead, so describe hair, clothes and colors.</p></div>
+            )}
+            <div className="cards">
+                {story.cast.map((c, i) => (
+                    <section key={c.id} className="card flush" aria-label={c.name || `Character ${i + 1}`}>
+                        {drawnArt(c, 'this character')}
+                        <div className="card-body">
+                            <label className="field">Name<input value={c.name} maxLength={80} placeholder="Who is this?" onChange={e => change('cast', c.id, { name: e.target.value })} /></label>
+                            <label className="field">Always drawn with
+                                <textarea rows={3} maxLength={600} value={c.description} placeholder="Red raincoat, yellow boots, blue jeans, short dark hair." onChange={e => change('cast', c.id, { description: e.target.value })} />
+                            </label>
+                            <label className="check"><input type="checkbox" checked={c.under18} onChange={e => {
+                                const under18 = e.target.checked;
+                                session.update(s => ({ ...s, minors: under18 && s.photos.length ? true : s.minors, cast: replaceIn<CastMember>(s.cast, c.id, { under18 }) }));
+                            }} /><span>This is a child</span></label>
+                            {drawnButtons('cast', c)}
+                        </div>
+                    </section>
+                ))}
+                <button type="button" className="add" onClick={() => session.update(s => ({ ...s, cast: [...s.cast, newMember()] }))}>Add a person or animal</button>
+            </div>
+            {story.places.map((p, i) => (
+                <section key={p.id} className="card flush place" aria-label={p.name || `Place ${i + 1}`}>
+                    <div className="place-art">
+                        {drawnArt(p, 'this place')}
+                        {p.landmarks.length > 0 && <ol className="landmarks" aria-label="Landmarks from left to right">{p.landmarks.map((l, n) => <li key={n}>{l}</li>)}</ol>}
+                    </div>
+                    <div className="card-body">
+                        <label className="field">Place<input value={p.name} maxLength={80} placeholder="Lighthouse beach" onChange={e => change('places', p.id, { name: e.target.value })} /></label>
+                        <label className="field">What it looks like<textarea rows={2} maxLength={600} value={p.description} onChange={e => change('places', p.id, { description: e.target.value })} /></label>
+                        <Landmarks value={p.landmarks} onChange={landmarks => change('places', p.id, { landmarks })} />
+                        <p className="quiet">Landmarks stay in this order in every panel, so nothing jumps to the other side.</p>
+                        {drawnButtons('places', p)}
+                    </div>
+                </section>
+            ))}
+            <div><button type="button" className="btn" onClick={() => session.update(s => ({ ...s, places: [...s.places, newPlace()] }))}>Add a place</button></div>
+
+            <section className="card stack">
+                <h2>The story</h2>
+                <label className="field">What happens?<textarea rows={3} maxLength={4000} value={story.premise} onChange={e => session.update(s => ({ ...s, premise: e.target.value }))} /></label>
+                <div className="trio">
+                    <label className="field">Drawing style<select value={story.artStyle} onChange={e => session.update(s => ({ ...s, artStyle: e.target.value }))}>{Object.keys(ART_STYLES).map(n => <option key={n}>{n}</option>)}</select></label>
+                    <label className="field">Length<select value={story.panelCount} onChange={e => session.update(s => ({ ...s, panelCount: Number(e.target.value) }))}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>
+                    <Languages label="Written in" value={story.language} disabled={story.panels.length > 0} onPick={language => session.update(s => ({ ...s, language, readIn: language }))} />
+                </div>
+                <Problem error={errors.plan} signIn={signIn} />
+                <div className="buttons">
+                    {undrawn > 0 && <button type="button" className="btn main" disabled={drawing} onClick={signedIn(() => { void drawSheets(session, providers); })}>{drawing ? 'Drawing the cast and places' : 'Draw the cast and places'}</button>}
+                    {story.panels.length
+                        ? <>
+                            <button type="button" className={`btn ${undrawn ? '' : 'main'}`} onClick={() => go('board')}>Open the storyboard</button>
+                            {planning ? <button type="button" className="btn" disabled>Planning the story</button>
+                                : <Confirm label="Plan it again" question={`This replaces all ${story.panels.length} panels, drawn ones too.`} confirm="Plan it again" onConfirm={plan} />}
+                        </>
+                        : <button type="button" className={`btn ${undrawn ? '' : 'main'}`} disabled={!!missing || planning} onClick={plan}>{planning ? 'Planning the story' : 'Plan the story'}</button>}
+                    <span role="status">{missing || (all.length ? `${kept} of ${all.length} kept` : '')}</span>
+                </div>
+            </section>
+        </main>
+    );
+};

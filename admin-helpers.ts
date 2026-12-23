@@ -3,45 +3,12 @@
  * Copies of functions originally in server.ts to avoid circular imports.
  */
 import crypto from 'crypto';
-import { GoogleGenAI } from '@google/genai';
 import { getDbPool } from './db';
 import { getFirestore } from 'firebase-admin/firestore';
 import { calculateTokenCost } from './pricingIntelligence';
 
 let memoryDb: any = {};
 export function setMemoryDb(db: any) { memoryDb = db; }
-
-let aiClient: GoogleGenAI | null = null;
-
-export function getAIClient(customKey?: string): GoogleGenAI {
-    const key = customKey || process.env.GEMINI_API_KEY || process.env.API_KEY;
-    if (!key) {
-        throw new Error('GEMINI_API_KEY environment variable is required. Please set it in Settings > Secrets.');
-    }
-
-    if (customKey) {
-        return new GoogleGenAI({
-            apiKey: key,
-            httpOptions: {
-                headers: {
-                    'User-Agent': 'aistudio-build',
-                }
-            }
-        });
-    }
-
-    if (!aiClient) {
-        aiClient = new GoogleGenAI({
-            apiKey: key,
-            httpOptions: {
-                headers: {
-                    'User-Agent': 'aistudio-build',
-                }
-            }
-        });
-    }
-    return aiClient;
-}
 
 export function resolveAIRoute(
     workflowSlug: string,

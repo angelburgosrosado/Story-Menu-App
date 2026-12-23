@@ -31,11 +31,13 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type, HarmCategory, HarmBlockThreshold } from '@google/genai';
+import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, drawPicture, listProviders, parseJson, speakText, takePhotoOutOfText, toDataUrl, toPicture, writeJson, writeText } from './ai';
+import type { Reference, Usage } from './ai';
+import { drawingRequest, isDrawingRequest, photoRequest, storyboardRequest, tidyPhotoReading, tidyStoryboard } from './ai/story';
 import { getDbPool, isDatabaseConnected, initializeDatabaseSchema, markDatabaseOffline, resetConnectionState } from './db';
-import { getModerationConfig, passesLocalFilter } from './i18nModeration';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
+import { createStoriesRouter } from './routes/stories';
 import classroomRouter from './routes/classroom';
 import adminRoutesRouter from './routes/admin';
 import adminAiRouter from './routes/admin-ai';
@@ -86,37 +88,6 @@ if (!process.env.VERCEL) {
     });
 }
 
-let aiClient: GoogleGenAI | null = null;
-function getAIClient(customKey?: string): GoogleGenAI {
-    // Standard AI Studio secret is GEMINI_API_KEY or we can check alternate API_KEY
-    const key = customKey || process.env.GEMINI_API_KEY || process.env.API_KEY;
-    if (!key) {
-        throw new Error('GEMINI_API_KEY environment variable is required. Please set it in Settings > Secrets.');
-    }
-    
-    if (customKey) {
-        return new GoogleGenAI({
-            apiKey: key,
-            httpOptions: {
-                headers: {
-                    'User-Agent': 'aistudio-build',
-                }
-            }
-        });
-    }
-
-    if (!aiClient) {
-        aiClient = new GoogleGenAI({
-            apiKey: key,
-            httpOptions: {
-                headers: {
-                    'User-Agent': 'aistudio-build',
-                }
-            }
-        });
-    }
-    return aiClient;
-}
 
 const app = express();
 
@@ -1312,6 +1283,8 @@ interface AIRouteResolution {
     resolvedBy: 'rule' | 'workflow_default' | 'hardcoded_fallback';
 }
 
+class InsufficientTokens extends Error {}
+
 function resolveAIRoute(
     workflowSlug: string,
     userTier: string = 'Free',
@@ -1981,6 +1954,7 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     // been migrated to extracted routers and removed from this file.
     app.use('/api/v1', apiV1Router);
     app.use('/api/classroom', classroomRouter);
+    app.use('/api/stories', createStoriesRouter({ getPool: () => process.env.DATABASE_URL ? getDbPool() : null, requireUser }));
     app.use('/api/admin', requireAdmin, adminRoutesRouter);
     app.use('/api/admin', requireAdmin, adminAiRouter);
     app.use('/api/admin', requireAdmin, adminUsersRouter);
@@ -2312,46 +2286,15 @@ Sitemap: https://storymenu.app/sitemap.xml`
     });
 
     /**
-     * GEMINI SERVER-SIDE API SECURE IMPLEMENTATIONS
+     * AI ROUTES
+     * Every feature goes through the ./ai connection layer. The /api/gemini addresses are older names for the same routes.
      */
 
-    // Regional Content Configuration Helper
-    const applyModeration = (req: any, prompt: string) => {
-        // Retrieve regional preference header, defaulting to GLOBAL
-        const region = req.headers['x-region'] || 'GLOBAL';
-        const modConfig = getModerationConfig(region as any);
-
-        if (!passesLocalFilter(prompt)) {
-            throw new Error('MODERATION_BLOCKED:Local keyword filter tripped.');
-        }
-
-        return [
-            {
-                category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-                threshold: modConfig.strictness
-            },
-            {
-                category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-                threshold: modConfig.strictness
-            },
-            {
-                category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-                threshold: modConfig.strictness
-            },
-            {
-                category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-                threshold: modConfig.strictness
-            }
-        ];
-    };
-
-    /**
-     * Helper to log AI token consumption and cost.
-     */
-    const logAiUsage = async (email: string, operation: string, modelId: string, tokensIn: number, tokensOut: number) => {
+    // Costs are stored per 1,000 tokens for writing, and per piece for pictures and speech
+    const logAiUsage = async (email: string, operation: string, modelId: string, { tokensIn, tokensOut }: Usage) => {
         try {
-            const costUsd = ((tokensIn / 1000) * (AI_MODELS[modelId as keyof typeof AI_MODELS]?.costUsd || 0.00015)) + 
-                            ((tokensOut / 1000) * (AI_MODELS[modelId as keyof typeof AI_MODELS]?.costUsd || 0.00015));
+            const model = AI_MODELS[modelId as keyof typeof AI_MODELS];
+            const costUsd = model && model.type !== 'text' ? model.costUsd : ((tokensIn + tokensOut) / 1000) * (model?.costUsd || 0.00015);
             const pool = getDbPool();
             if (pool) {
                 await pool.query(
@@ -2364,76 +2307,89 @@ Sitemap: https://storymenu.app/sitemap.xml`
         }
     };
 
-    /**
-     * Helper to wrap Gemini calls and format safety blocks.
-     */
-    const callGeminiSafely = async (ai: GoogleGenAI, aiParams: any, reqEmail?: string, operationName?: string) => {
-        try {
-            aiParams.config = aiParams.config || {};
-            if (aiParams.safetySettings) {
-                aiParams.config.safetySettings = aiParams.safetySettings;
-                delete aiParams.safetySettings;
-            }
+    /** The routing rules only hold Google model names that still work, so other services keep their own defaults. */
+    const aiContext = (req: any, workflow?: string, tier?: string): CallContext => {
+        const route = workflow ? resolveAIRoute(workflow, tier, process.env.NODE_ENV) : null;
+        return {
+            googleKey: (req.headers['x-gemini-key'] as string) || undefined,
+            region: req.headers['x-region'] as string,
+            googleModel: route?.providerSlug === 'google-ai' ? route.modelSlug : undefined,
+        };
+    };
 
-            // INJECT GLOBAL AI SETTINGS
-            if (process.env.AI_MODEL_TEMPERATURE) {
-                aiParams.config.temperature = parseFloat(process.env.AI_MODEL_TEMPERATURE);
-            }
-            if (process.env.AI_MODEL_TOP_P) {
-                aiParams.config.topP = parseFloat(process.env.AI_MODEL_TOP_P);
-            }
-            if (process.env.AI_MODEL_TOP_K) {
-                aiParams.config.topK = parseInt(process.env.AI_MODEL_TOP_K);
-            }
-            
-            // Override default text model if defined (avoiding image/tts models)
-            if (aiParams.model && !aiParams.model.includes('image') && !aiParams.model.includes('tts') && !aiParams.model.includes('vision')) {
-                if (process.env.AI_MODEL_DEFAULT_TEXT) {
-                    aiParams.model = process.env.AI_MODEL_DEFAULT_TEXT;
-                }
-            }
-            const response = await ai.models.generateContent(aiParams);
-            if (reqEmail && operationName && aiParams.model) {
-                const tokensIn = response.usageMetadata?.promptTokenCount || 0;
-                const tokensOut = response.usageMetadata?.candidatesTokenCount || 0;
-                logAiUsage(reqEmail, operationName, aiParams.model, tokensIn, tokensOut).catch(e => console.error("Log usage err:", e));
-            }
-            return response;
+    /** Picks the service first, so nobody is charged tokens for something that is not set up. */
+    const chargeFor = async (req: any, capability: Capability, choice: Choice, ctx: CallContext, size: number, email = req.verifiedEmail): Promise<AiProvider> => {
+        const service = chooseProvider(capability, choice, ctx);
+        if (!(await consumeTokens(email, calculateTokenCost(service.model(capability, ctx) as any, size)))) throw new InsufficientTokens();
+        return service;
+    };
+
+    const logged = <T extends { model: string; usage: Usage }>(req: any, result: T): T => {
+        logAiUsage(req.verifiedEmail || 'unknown', req.path, result.model, result.usage);
+        return result;
+    };
+
+    const aiHandler = (name: string, run: (req: any, res: any) => Promise<any>) => async (req: any, res: any): Promise<any> => {
+        try {
+            return await run(req, res);
         } catch (e: any) {
-            throw e;
+            if (e instanceof InsufficientTokens) return res.status(402).json({ error: 'Insufficient tokens' });
+            if (e instanceof AiError) {
+                console.warn(`[ai] ${name}: ${e.code}: ${e.message}`);
+                return res.status(e.status).json({ error: e.message, code: e.code });
+            }
+            console.error(`[ai] ${name} failed:`, e);
+            return res.status(500).json({ error: `${name} failed. Please try again.`, code: 'failed' });
         }
     };
 
-    app.post('/api/gemini/speech', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { text, voiceName, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('narration', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 1)))) return res.status(402).json({ error: 'Insufficient tokens' });
-        if (!text) return res.status(400).json({ error: 'Text prompt is required.' });
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: [{ parts: [{ text }] }],
-                config: {
-                    responseModalities: ["AUDIO"],
-                    speechConfig: {
-                        voiceConfig: {
-                            prebuiltVoiceConfig: { voiceName: voiceName || 'Zephyr' },
-                        },
-                    },
-                },
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || '';
-            return res.json({ base64Audio });
-        } catch (e: any) {
-            console.error("Speech api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Speech generation failed" });
+    /** Both the current address and the older one */
+    const aiPaths = (name: string) => [`/api/ai/${name}`, `/api/gemini/${name}`];
+
+    // Kids mode pastes the child's photo into the hero's written description. It must never travel as text.
+    app.use(['/api/ai', '/api/gemini'], (req: any, _res: any, next: any) => {
+        const body = req.body;
+        if (body && typeof body === 'object') {
+            for (const field of ['heroVisuals', 'friendVisuals', 'villainVisuals']) {
+                const { text, photo } = takePhotoOutOfText(body[field]);
+                if (!photo) continue;
+                body[field] = text;
+                if (field === 'heroVisuals') req.kidPhoto = photo;
+            }
+            for (const member of Object.values(body.cast && !Array.isArray(body.cast) ? body.cast : {}) as any[]) {
+                if (member?.look) member.look = takePhotoOutOfText(member.look).text;
+            }
         }
+        next();
     });
 
-    
+    app.get('/api/ai/providers', (req: any, res: any) => res.json(listProviders(aiContext(req))));
+
+    app.post('/api/ai/read-photos', requireUser, aiGenerationLimiter, aiHandler('Reading the photos', async (req, res) => {
+        const { request, containsMinors, count } = photoRequest(req.body);
+        const [choice, ctx] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
+        await chargeFor(req, 'text', choice, ctx, 1000 * count);
+        const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
+        return res.json({ ...tidyPhotoReading(value, count), provider, model });
+    }));
+
+    app.post('/api/ai/storyboard', requireUser, aiGenerationLimiter, aiHandler('Planning the storyboard', async (req, res) => {
+        const plan = storyboardRequest(req.body);
+        const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
+        await chargeFor(req, 'text', choice, ctx, 5000);
+        const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
+        return res.json({ ...tidyStoryboard(value, plan), provider, model });
+    }));
+
+    app.post(aiPaths('speech'), aiGenerationLimiter, aiHandler('Speech generation', async (req, res) => {
+        const { text, voiceName, provider } = req.body;
+        if (!text) return res.status(400).json({ error: 'Text prompt is required.' });
+        const ctx = aiContext(req, 'narration', await getUserTier(req.verifiedEmail));
+        await chargeFor(req, 'speech', { provider }, ctx, 1);
+        const { pcm } = logged(req, await speakText({ text, voice: voiceName }, { provider }, ctx));
+        return res.json({ base64Audio: pcm });
+    }));
+
 // Helper function for Leonardo Image Upload
 const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
     const initRes = await fetch("https://cloud.leonardo.ai/api/rest/v1/init-image", {
@@ -2621,48 +2577,26 @@ const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
         }
     });
 
-    app.post('/api/gemini/persona', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { desc, selectedGenre,
-            artStyle, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('character-sheet', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 1000)))) return res.status(402).json({ error: 'Insufficient tokens' });
+    app.post(aiPaths('persona'), aiGenerationLimiter, aiHandler('Persona generation', async (req, res) => {
+        const { desc, selectedGenre, artStyle, provider } = req.body;
         if (!desc) return res.status(400).json({ error: 'Description is required' });
-        let style = selectedGenre === 'Custom' ? "Modern American comic book art" : `${selectedGenre} comic`;
-        if (artStyle) {
-            style = artStyle;
-        }
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: `STYLE: Masterpiece ${style} character sheet, detailed ink, neutral background. FULL BODY. Character: ${desc}`,
-                config: { imageConfig: { aspectRatio: '1:1' } }
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const part = response.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
-            if (part?.inlineData?.data) {
-                return res.json({ base64: part.inlineData.data, desc });
-            }
-            return res.status(500).json({ error: "Failed to generate character design" });
-        } catch (e: any) {
-            console.error("Persona api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Persona generation failed" });
-        }
-    });
+        const style = artStyle || (selectedGenre === 'Custom' ? "Modern American comic book art" : `${selectedGenre} comic`);
+        const ctx = aiContext(req, 'character-sheet', await getUserTier(req.verifiedEmail));
+        await chargeFor(req, 'image', { provider }, ctx, 1);
+        const { picture } = logged(req, await drawPicture({
+            prompt: `STYLE: Masterpiece ${style} character sheet, detailed ink, neutral background. FULL BODY. Character: ${desc}`,
+            aspectRatio: '1:1',
+        }, { provider }, ctx));
+        return res.json({ base64: picture.data, desc });
+    }));
 
-    app.post('/api/gemini/suggest', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { fieldName, currentValue, genre, roleType, characterName, concept, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const routeBeat = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(routeBeat.modelSlug as any, 500)))) return res.status(402).json({ error: 'Insufficient tokens' });
-
-        if (!fieldName) {
-            return res.status(400).json({ error: 'fieldName is required' });
-        }
-
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
+    app.post(aiPaths('suggest'), aiGenerationLimiter, aiHandler('Suggestion generation', async (req, res) => {
+        const { fieldName, currentValue, genre, roleType, characterName, concept, provider } = req.body;
+        if (!fieldName) return res.status(400).json({ error: 'fieldName is required' });
+        const userTier = await getUserTier(req.verifiedEmail);
+        const ctx = aiContext(req, fieldName === 'storyBlueprint' ? 'outline' : 'beat', userTier);
+        await chargeFor(req, 'text', { provider }, ctx, 500);
+        const suggest = async (prompt: string) => logged(req, await writeText({ prompt }, { provider }, ctx)).text;
 
             if (fieldName === 'storyBlueprint') {
                 const { storyTone, customPremise } = req.body;
@@ -2696,16 +2630,9 @@ Provide a JSON array containing the 10 finalized chapter-level goals, adhering E
 
 Ensure the output is valid, solid JSON, and contains ONLY the JSON block, no markdown formatting blocks like \`\`\`json or trailing characters.`;
 
-                const routeOutline = resolveAIRoute('outline', userTier, process.env.NODE_ENV);
-                const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                    model: routeOutline.modelSlug,
-                    contents: prompt
-                }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-                const responseText = response.text?.trim() || "[]";
-                const cleanJson = responseText.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+                const responseText = await suggest(prompt);
                 try {
-                    const parsed = JSON.parse(cleanJson);
+                    const parsed = parseJson(responseText);
                     return res.json({ blueprint: parsed });
                 } catch (jsonErr) {
                     console.warn("JSON parse failed for storyBlueprint suggest, returning manual fallback:", responseText);
@@ -2749,16 +2676,9 @@ Provide a JSON object containing the finalized suggestions for this character's 
 
 Ensure the output is valid, solid JSON, and contains ONLY the JSON block, no markdown formatting blocks like \`\`\`json or trailing characters.`;
 
-                const routePersona = resolveAIRoute('character-sheet', userTier, process.env.NODE_ENV);
-                const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                    model: routePersona.modelSlug,
-                    contents: prompt
-                }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-                const responseText = response.text?.trim() || "{}";
-                const cleanJson = responseText.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+                const responseText = await suggest(prompt);
                 try {
-                    const parsed = JSON.parse(cleanJson);
+                    const parsed = parseJson(responseText);
                     return res.json(parsed);
                 } catch (jsonErr) {
                     console.warn("JSON parse failed, returning raw backup text:", responseText);
@@ -2784,28 +2704,15 @@ Rules:
 4. For plot/story directives, offer a compelling narrative direction.
 5. Max 35 words. Keep it concise, focused, and punchy.`;
 
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: routeBeat.modelSlug,
-                contents: promptField
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const text = response.text?.trim() || "";
-            return res.json({ suggestion: text });
-        } catch (e: any) {
-            console.error("Suggest API failed:", e.message);
-            return res.status(500).json({ error: e.message || "Suggestion generation failed" });
-        }
-    });
+            return res.json({ suggestion: await suggest(promptField) });
+    }));
 
-    app.post('/api/gemini/enhance-kid-story', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { rawText, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 500)))) return res.status(402).json({ error: 'Insufficient tokens' });
+    app.post(aiPaths('enhance-kid-story'), aiGenerationLimiter, aiHandler('Story enhancement', async (req, res) => {
+        const { rawText, provider } = req.body;
         if (!rawText) return res.status(400).json({ error: "Missing rawText" });
+        const ctx = aiContext(req, 'beat', await getUserTier(req.verifiedEmail));
+        await chargeFor(req, 'text', { provider }, ctx, 500);
 
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
             const promptField = `
 You are a creative writing coach for children. The user has dictated a story idea using speech-to-text, which might contain grammatical errors, run-on sentences, or disjointed thoughts.
 
@@ -2818,18 +2725,9 @@ Your task:
 4. Return ONLY the final enhanced story paragraph, no introductory text, no quotes. Make it a few sentences long (max 50 words).
 `;
 
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: promptField
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const text = response.text?.trim() || "";
+            const { text } = logged(req, await writeText({ prompt: promptField }, { provider }, ctx));
             return res.json({ enhancedStory: text });
-        } catch (e: any) {
-            console.error("Enhance Kid Story API failed:", e.message);
-            return res.status(500).json({ error: e.message || "Enhancement failed" });
-        }
-    });
+    }));
  
     interface CharacterIdentitySchema {
       actor_id: string;
@@ -2876,10 +2774,10 @@ Your task:
       `.trim();
     }
 
-    app.post('/api/gemini/beat', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const userTier = await getUserTier(req.body.userEmail);
-        const route = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(req.body.userEmail, calculateTokenCost(route.modelSlug as any, 2000)))) return res.status(402).json({ error: 'Insufficient tokens' });
+    app.post(aiPaths('beat'), aiGenerationLimiter, aiHandler('Beat generation', async (req, res) => {
+        const ctx = aiContext(req, 'beat', await getUserTier(req.verifiedEmail));
+        const choice: Choice = { provider: req.body.provider };
+        await chargeFor(req, 'text', choice, ctx, 2000);
         const {
             history = [],
             pageNum,
@@ -3023,71 +2921,41 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 }
 `;
 
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            const resObj = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: prompt,
-                config: {
-                    responseMimeType: 'application/json',
-                    responseSchema: {
-                        type: Type.OBJECT,
-                        properties: {
-                            caption: { type: Type.STRING },
-                            dialogue: { type: Type.STRING },
-                            scene: { type: Type.STRING },
-                            focus_char: { type: Type.STRING },
-                            choices: {
-                                type: Type.ARRAY,
-                                items: { type: Type.STRING }
-                            }
-                        },
-                        required: ["caption", "scene", "focus_char"]
-                    }
-                }
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            let rawText = resObj.text || "{}";
-            rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-            const parsed = JSON.parse(rawText);
-            return res.json(parsed);
-        } catch (e: any) {
-            console.error("Beat generation api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Beat generation failed" });
-        }
-    });
+        const string = { type: 'string' };
+        const { value } = logged(req, await writeJson<any>({
+            prompt,
+            schema: {
+                type: 'object',
+                properties: { caption: string, dialogue: string, scene: string, focus_char: string, choices: { type: 'array', items: string } },
+                required: ['caption', 'dialogue', 'scene', 'focus_char', 'choices'],
+                additionalProperties: false,
+            },
+        }, choice, ctx));
+        return res.json(value);
+    }));
 
-    app.post('/api/gemini/analyze-image', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { imageBase64, prompt, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 200)))) return res.status(402).json({ error: 'Insufficient tokens' });
-        
+    app.post(aiPaths('analyze-image'), aiGenerationLimiter, aiHandler('Image analysis', async (req, res) => {
+        const { imageBase64, prompt, provider, containsMinors } = req.body;
         if (!imageBase64) return res.status(400).json({ error: 'imageBase64 is required' });
-        
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            
-            const defaultPrompt = "Describe this image in detail. Focus on the art style, characters, mood, and narrative elements visible.";
-            
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: [
-                    { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } },
-                    { text: prompt || defaultPrompt }
-                ]
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            
-            const text = response.text?.trim() || "";
-            return res.json({ analysis: text });
-        } catch (e: any) {
-            console.error("Analyze image API failed:", e.message);
-            return res.status(500).json({ error: e.message || "Image analysis failed" });
-        }
-    });
+        const pictures = [toPicture(imageBase64)];
+        const [choice, ctx] = [{ provider, containsMinors: containsMinors === true }, aiContext(req, 'beat', await getUserTier(req.verifiedEmail))];
+        await chargeFor(req, 'text', choice, ctx, 1000);
+        const { text } = logged(req, await writeText({
+            prompt: prompt || "Describe this image in detail. Focus on the art style, characters, mood, and narrative elements visible.",
+            pictures,
+        }, choice, ctx));
+        return res.json({ analysis: text });
+    }));
 
-    app.post('/api/gemini/image', aiGenerationLimiter, async (req, res): Promise<any> => {
+    app.post(aiPaths('image'), aiGenerationLimiter, aiHandler('Drawing the picture', async (req, res) => {
+        if (isDrawingRequest(req.body)) {
+            const { request, containsMinors } = drawingRequest(req.body);
+            const [choice, ctx] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
+            await chargeFor(req, 'image', choice, ctx, 1);
+            const { picture, provider, model } = logged(req, await drawPicture(request, choice, ctx));
+            return res.json({ imageUrl: toDataUrl(picture), provider, model });
+        }
+
         const {
             beat,
             type,
@@ -3104,61 +2972,50 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             villainRef,
             provider
         } = req.body;
-        const userTier = await getUserTier(req.body.userEmail);
-        const imageWorkflow = type === 'cover' || type === 'back_cover' ? 'cover-art' : 'scene-panel';
-        const routeImage = resolveAIRoute(imageWorkflow, userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(req.body.userEmail, calculateTokenCost(routeImage.modelSlug as any, 1)))) return res.status(402).json({ error: 'Insufficient tokens' });
+        const userTier = await getUserTier(req.verifiedEmail);
+        const ctx = aiContext(req, type === 'cover' || type === 'back_cover' ? 'cover-art' : 'scene-panel', userTier);
+        const choice: Choice = { provider, containsMinors: req.body.containsMinors === true };
+        const references: Reference[] = [];
 
-        const contents = [];
-        if (heroRef?.base64) {
-            contents.push({ text: "REFERENCE 1 [HERO PRIMARY AVATAR]:" });
-            contents.push({ inlineData: { mimeType: 'image/jpeg', data: heroRef.base64 } });
-            if (heroRef.headBase64) {
-                contents.push({ text: "HERO HAIR STYLE & HEAD REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: heroRef.headBase64 } });
-            }
-            if (heroRef.clothesBase64) {
-                contents.push({ text: "HERO CLOTHING & APPAREL DESIGN REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: heroRef.clothesBase64 } });
+        // Kids mode sends the child's own photo. It goes to an approved service or it goes nowhere.
+        if (req.kidPhoto) {
+            try {
+                chooseProvider('image', { containsMinors: true }, ctx);
+                Object.assign(choice, { provider: undefined, containsMinors: true });
+                references.push({ label: 'REFERENCE [HERO, a child, photo to redraw in the art style]', ...toPicture(req.kidPhoto) });
+            } catch {
+                console.warn("[ai] No service is approved for children's photos, so this page is drawn from the description only.");
             }
         }
-        if (friendRef?.base64) {
-            contents.push({ text: "REFERENCE 2 [CO-STAR PRIMARY AVATAR]:" });
-            contents.push({ inlineData: { mimeType: 'image/jpeg', data: friendRef.base64 } });
-            if (friendRef.headBase64) {
-                contents.push({ text: "CO-STAR HAIR STYLE & HEAD REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: friendRef.headBase64 } });
-            }
-            if (friendRef.clothesBase64) {
-                contents.push({ text: "CO-STAR CLOTHING & APPAREL DESIGN REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: friendRef.clothesBase64 } });
-            }
+
+        // Leonardo, LlamaGen and ComfyUI have their own code below, and none is approved for children's photos
+        const ownCode = choice.provider === 'llamagen' || choice.provider === 'comfyui' || (choice.provider === 'leonardo' && !!process.env.LEONARDO_API_KEY);
+        if (ownCode) {
+            if (choice.containsMinors) throw new AiError('not_allowed_for_minors', 'This service is not approved for photos of people under 18. Choose another one.');
+            if (!(await consumeTokens(req.verifiedEmail, calculateTokenCost('gemini-2.5-flash-image', 1)))) throw new InsufficientTokens();
+        } else {
+            await chargeFor(req, 'image', choice, ctx, 1);
         }
-        if (villainRef?.base64) {
-            contents.push({ text: "REFERENCE 3 [ARC-RIVAL PRIMARY AVATAR]:" });
-            contents.push({ inlineData: { mimeType: 'image/jpeg', data: villainRef.base64 } });
-            if (villainRef.headBase64) {
-                contents.push({ text: "ARC-RIVAL HAIR STYLE & HEAD REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: villainRef.headBase64 } });
-            }
-            if (villainRef.clothesBase64) {
-                contents.push({ text: "ARC-RIVAL CLOTHING & APPAREL DESIGN REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: villainRef.clothesBase64 } });
-            }
-        }
+
+        [
+            { ref: heroRef, role: 'HERO' },
+            { ref: friendRef, role: 'CO-STAR' },
+            { ref: villainRef, role: 'ARC-RIVAL' },
+        ].forEach(({ ref, role }, i) => {
+            if (!ref?.base64) return;
+            references.push({ label: `REFERENCE ${i + 1} [${role} PRIMARY AVATAR]`, ...toPicture(ref.base64) });
+            if (ref.headBase64) references.push({ label: `${role} HAIR STYLE & HEAD REFERENCE`, ...toPicture(ref.headBase64) });
+            if (ref.clothesBase64) references.push({ label: `${role} CLOTHING & APPAREL DESIGN REFERENCE`, ...toPicture(ref.clothesBase64) });
+        });
+
         const getPhysicalTraits = async (base64Img: string | undefined, characterRole: string): Promise<string> => {
             if (!base64Img) return "";
             try {
-                const ai = getAIClient(req.headers['x-gemini-key'] as string);
-                const routeText = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-                const response = await callGeminiSafely(ai, {
-                    model: routeText.modelSlug,
-                    contents: [
-                        { inlineData: { mimeType: 'image/jpeg', data: base64Img } },
-                        { text: `Analyze this face and provide a highly concise physical description (age, gender, hair style, eye color, jawline, facial hair, skin tone) formatted as a single sentence. Focus only on permanent facial/head features. Do not describe the background or image quality.` }
-                    ]
-                }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-                return response && response.text ? `[Physical traits for ${characterRole}: ${response.text.trim()}]` : "";
+                const { text } = logged(req, await writeText({
+                    prompt: `Analyze this face and provide a highly concise physical description (age, gender, hair style, eye color, jawline, facial hair, skin tone) formatted as a single sentence. Focus only on permanent facial/head features. Do not describe the background or image quality.`,
+                    pictures: [toPicture(base64Img)],
+                }, { containsMinors: choice.containsMinors }, aiContext(req, 'beat', userTier)));
+                return text ? `[Physical traits for ${characterRole}: ${text}]` : "";
             } catch (e: any) {
                 console.error(`Failed to extract traits for ${characterRole}:`, e.message);
                 return "";
@@ -3195,8 +3052,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             if (beat?.caption) promptText += ` INCLUDE CAPTION BOX: "${beat.caption}"`;
             if (beat?.dialogue) promptText += ` INCLUDE SPEECH BUBBLE: "${beat.dialogue}"`;
         }
-
-        contents.push({ text: promptText });
 
         // 1. LLAMAGEN.AI INTEGRATION (Dedicated Comic API)
         if (provider === 'llamagen') {
@@ -3365,8 +3220,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         };
 
         // 3. LEONARDO.AI INTEGRATION (Character Reference API)
-        // Leonardo is the app's default choice, so without its key the page is drawn by Google instead of failing
-        if (provider === 'leonardo' && !process.env.LEONARDO_API_KEY) console.warn("LEONARDO_API_KEY is not defined. Drawing with Google instead.");
+        // Leonardo is the app's default choice, so without its key the page is drawn by the default service instead of failing
         if (provider === 'leonardo' && process.env.LEONARDO_API_KEY) {
             console.log("Image generation request routed to Leonardo.ai Platform API");
             const apiKey = process.env.LEONARDO_API_KEY;
@@ -3520,26 +3374,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             }
         }
 
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            // Google retired its Imagen models in August 2026. Gemini image models also accept the character reference pictures.
-            const model = /^gemini-.*image/.test(routeImage.modelSlug) ? routeImage.modelSlug : 'gemini-2.5-flash-image';
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, promptText),
-                model,
-                contents,
-                config: { imageConfig: { aspectRatio: '3:4' } }
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const picture = response.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData)?.inlineData;
-            if (picture?.data) {
-                return res.json({ imageUrl: `data:${picture.mimeType || 'image/png'};base64,${picture.data}` });
-            }
-            return res.status(500).json({ error: "Failed to generate comic image" });
-        } catch (e: any) {
-            console.error("Image generation api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Image generation failed" });
-        }
-    });
+        const { picture } = logged(req, await drawPicture({ prompt: promptText, references, aspectRatio: '3:4' }, choice, ctx));
+        return res.json({ imageUrl: toDataUrl(picture) });
+    }));
 
     /**
      * 1. CREATE USER / CREATOR PROFILE
@@ -4469,8 +4306,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
         let translated = "";
         try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            
             let prompt = `You are a professional multilingual translator. Translate the following text from source language code "${sourceLang}" to target language code "${targetLang}".\n\n`;
             
             if (matchingGlossary.length > 0) {
@@ -4487,14 +4322,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             prompt += `2. Keep any styling, layout characters, or newlines intact.\n`;
             prompt += `3. Output ONLY the final translated text. Do not add comments, quotes around the outside of the translation, or explanations.\n`;
 
-            const aiResponse = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, JSON.stringify(req.body)),
-                model: route.modelSlug,
-                contents: [{ parts: [{ text: prompt }] }],
-            }, email, '/api/translation/execute');
-
-            translated = aiResponse.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-            // Clean up wrapping quotes if Gemini erroneously added them
+            translated = logged(req, await writeText({ prompt }, {}, aiContext(req, 'translation_generation', userTier))).text;
+            // Clean up wrapping quotes if the writer erroneously added them
             if (translated.startsWith('"') && translated.endsWith('"')) {
                 translated = translated.substring(1, translated.length - 1);
             }

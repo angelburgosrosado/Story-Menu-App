@@ -9,6 +9,7 @@ What changed in this revision: Hidden duplicate website navigation header when c
 import React, { useState, useEffect, Suspense } from 'react';
 import { Home } from './Home';
 import { SignupPage } from './SignupPage';
+import { viewAfterSignIn } from './signIn';
 import { LoginPage } from './LoginPage';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
@@ -39,7 +40,7 @@ const getActiveSkin = (): 'comic' | 'kid-story' => {
 // The new Studio is the 'studio' view. The earlier one (StudioComponent) stays in 'classic' for older comics, plans and billing.
 export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNode }) => {
     const { t, i18n } = useTranslation();
-    const [currentView, setCurrentView] = useState<'home' | 'studio' | 'classic' | 'reader' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'progress'>('home');
+    const [currentView, setCurrentView] = useState<'home' | 'studio' | 'classic' | 'reader' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'progress'>((viewAfterSignIn() || 'home') as any);
     const [selectedStoryId, setSelectedStoryId] = useState<number | null>(null);
     const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(getActiveSkin);
     const [tokenBalance, setTokenBalance] = useState<number | null>(null);

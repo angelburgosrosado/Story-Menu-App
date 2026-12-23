@@ -12,10 +12,10 @@ const { generateContent } = vi.hoisted(() => {
 });
 
 vi.mock('../db', () => ({
+    databaseUrl: () => '',
     getDbPool: () => null,
     isDatabaseConnected: () => false,
     initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
-    markDatabaseOffline: vi.fn(),
     isConnectionError: () => false,
     resetConnectionState: vi.fn(),
 }));
@@ -25,18 +25,11 @@ vi.mock('../middleware/rateLimit', async (original) => {
     return { ...(await original<any>()), generalLimiter: pass, aiGenerationLimiter: pass };
 });
 
-vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ verifyIdToken: async () => ({ email: 'maker@example.com' }) }) }));
-
-vi.mock('firebase-admin/firestore', () => {
-    const user = { exists: true, ref: {}, data: () => ({ role: 'admin', tokens: 1000000 }) };
-    return {
-        FieldValue: {},
-        getFirestore: () => ({
-            collection: () => ({ where: () => ({ get: async () => ({ empty: false, docs: [user] }) }), doc: () => ({ get: async () => ({ exists: false }) }), add: async () => ({}), get: async () => ({ empty: true, docs: [] }) }),
-            runTransaction: async (run: any) => run({ get: async () => user, update: () => undefined }),
-        }),
-    };
-});
+vi.mock('../auth/session', async (original) => ({
+    ...(await original<any>()),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
+}));
+vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'viewer', spendTokens: async () => true }));
 
 vi.mock('@google/genai', async (original) => ({
     ...(await original<any>()),
@@ -59,7 +52,7 @@ const PNG = 'iVBORw0KGgoAAAA=';
 let server: Server;
 let base = '';
 const realFetch = globalThis.fetch;
-const send = (path: string, body: any, headers: Record<string, string> = { Authorization: 'Bearer t' }) => realFetch(`${base}${path}`, {
+const send = (path: string, body: any, headers: Record<string, string> = { Cookie: 'signed-in' }) => realFetch(`${base}${path}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
 });
 

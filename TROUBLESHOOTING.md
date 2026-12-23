@@ -11,7 +11,7 @@ Common issues and solutions for Story Menu App development and deployment.
 3. [AI Generation Failures](#3-ai-generation-failures)
 4. [Image Engine Errors](#4-image-engine-errors)
 5. [Stripe Payment Issues](#5-stripe-payment-issues)
-6. [Firebase Authentication Errors](#6-firebase-authentication-errors)
+6. [Sign-in Errors](#6-sign-in-errors)
 7. [Build Failures](#7-build-failures)
 8. [Cloud Run Deployment Issues](#8-cloud-run-deployment-issues)
 9. [Rate Limiting Errors](#9-rate-limiting-errors)
@@ -32,9 +32,6 @@ Common issues and solutions for Story Menu App development and deployment.
 # Check required vars
 echo $DATABASE_URL
 echo $GEMINI_API_KEY
-echo $FIREBASE_SERVICE_ACCOUNT_KEY
-
-# Server will fail loudly if Firebase Admin is missing (Task 1.8)
 ```
 
 **Port binding issues:**
@@ -202,38 +199,22 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 
 ---
 
-## 6. Firebase Authentication Errors
+## 6. Sign-in Errors
 
 ### Symptoms
-- Token verification fails
+- "Sign-in is not set up on this server" or "Sign-in is not answering right now"
+- People look signed out after signing in
 - Admin endpoints return 403
-- User creation fails
 
 ### Common Causes & Fixes
 
-**Missing service account key:**
-```bash
-# Server fails loudly if FIREBASE_SERVICE_ACCOUNT_KEY is missing
-# Verify in Google Cloud Console:
-# IAM → Service Accounts → Create key → JSON
+**No Neon address:** sign-in follows `DATABASE_URL` (or `DATABASE_URL_UNPOOLED`). Set it to a Neon address with Neon Auth switched on, or set `NEON_AUTH_BASE_URL`.
 
-# Set in Secret Manager:
-gcloud secrets create FIREBASE_SERVICE_ACCOUNT_KEY --data-file=serviceAccountKey.json
-```
+**This web address is not trusted:** add it under Neon Console → Auth → Trusted domains, and to `ALLOWED_ORIGINS` in `auth/session.ts` if it calls the server from another address.
 
-**Token expired:**
-```bash
-# Firebase tokens expire after 1 hour
-# Client must refresh tokens automatically
-# Check firebase/auth on client side for token refresh logic
-```
+**Google sign-in fails:** set your own Google credentials in Neon Console → Auth before launch. Neon's shared ones are for development only.
 
-**RBAC role not set:**
-```bash
-# Admin access requires role field in Firestore user document
-# Check: users/{uid}/role = "admin" | "superadmin" | "owner"
-# Hardcoded admin emails have been removed (Task 1.7)
-```
+**Not an admin:** set `ADMIN_EMAIL` to the account's email, or give the account the `Admin` role in the `users` table. The email must be confirmed, which Google sign-in does.
 
 ---
 
@@ -351,7 +332,7 @@ gcloud secrets add-iam-policy-binding SECRET_NAME \
 ```bash
 # Multiple users behind same IP (office, VPN)
 # Consider per-user limits instead of per-IP
-# Use Firebase UID for user-based limiting
+# Use the account id for user-based limiting
 ```
 
 ---

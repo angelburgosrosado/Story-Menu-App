@@ -12,7 +12,7 @@ export const sandbox4_en = {
     "sfxSubtitle": "Click any trigger block to command the sound synthesis engine directly.",
     "sfxWarning": "Ensure your system audio is enabled to hear procedural sounds.",
     "footerTitle": "Ready to claim your place in the multiverse?",
-    "footerDesc": "Unlock the creative potential of multimodal artificial intelligence. Draft script blueprints, mold actors, and release immersive visual graphic books safely stored in Firestore today.",
+    "footerDesc": "Unlock the creative potential of multimodal artificial intelligence. Draft script blueprints, mold actors, and release immersive visual graphic books safely stored in Story.Menu today.",
     "btnConsole": "Access Creative Console",
     "btnSandbox": "Launch local sandbox"
   }
@@ -31,7 +31,7 @@ export const sandbox4_ar = {
     "sfxSubtitle": "انقر فوق أي كتلة مشغل لقيادة محرك تركيب الصوت مباشرة.",
     "sfxWarning": "تأكد من تمكين صوت النظام لديك لسماع الأصوات الإجرائية.",
     "footerTitle": "هل أنت مستعد للمطالبة بمكانك في الكون المتعدد؟",
-    "footerDesc": "أطلق العنان للإمكانات الإبداعية للذكاء الاصطناعي متعدد الوسائط. قم بصياغة مخططات البرنامج النصي، وتشكيل الممثلين، وإصدار كتب رسومية مرئية غامرة تم تخزينها بأمان في Firestore اليوم.",
+    "footerDesc": "أطلق العنان للإمكانات الإبداعية للذكاء الاصطناعي متعدد الوسائط. قم بصياغة مخططات البرنامج النصي، وتشكيل الممثلين، وإصدار كتب رسومية مرئية غامرة تم تخزينها بأمان في Story.Menu اليوم.",
     "btnConsole": "الوصول إلى وحدة التحكم الإبداعية",
     "btnSandbox": "قم بتشغيل وضع الحماية المحلي"
   }
@@ -50,7 +50,7 @@ export const sandbox4_bg = {
     "sfxSubtitle": "Щракнете върху който и да е тригерен блок, за да командвате директно машината за синтез на звук.",
     "sfxWarning": "Уверете се, че звукът на вашата система е активиран, за да чувате процедурни звуци.",
     "footerTitle": "Готови ли сте да поискате своето място в мултивселената?",
-    "footerDesc": "Отключете творческия потенциал на мултимодалния изкуствен интелект. Направете чертежи на сценарий, оформете актьори и пуснете завладяващи визуални графични книги, съхранявани безопасно във Firestore днес.",
+    "footerDesc": "Отключете творческия потенциал на мултимодалния изкуствен интелект. Направете чертежи на сценарий, оформете актьори и пуснете завладяващи визуални графични книги, съхранявани безопасно във Story.Menu днес.",
     "btnConsole": "Достъп до Creative Console",
     "btnSandbox": "Стартирайте локален пясъчник"
   }
@@ -69,7 +69,7 @@ export const sandbox4_bn = {
     "sfxSubtitle": "সরাসরি সাউন্ড সিন্থেসিস ইঞ্জিনকে কমান্ড করতে যেকোনো ট্রিগার ব্লকে ক্লিক করুন।",
     "sfxWarning": "আপনার সিস্টেম অডিও পদ্ধতিগত শব্দ শুনতে সক্ষম করা হয়েছে তা নিশ্চিত করুন।",
     "footerTitle": "মাল্টিভার্সে আপনার জায়গা দাবি করতে প্রস্তুত?",
-    "footerDesc": "মাল্টিমডাল কৃত্রিম বুদ্ধিমত্তার সৃজনশীল সম্ভাবনা আনলক করুন। খসড়া স্ক্রিপ্ট ব্লুপ্রিন্ট, ছাঁচ অভিনেতা, এবং আজ Firestore এ নিরাপদে সংরক্ষিত নিমজ্জিত ভিজ্যুয়াল গ্রাফিক বই প্রকাশ করুন।",
+    "footerDesc": "মাল্টিমডাল কৃত্রিম বুদ্ধিমত্তার সৃজনশীল সম্ভাবনা আনলক করুন। খসড়া স্ক্রিপ্ট ব্লুপ্রিন্ট, ছাঁচ অভিনেতা, এবং আজ Story.Menu এ নিরাপদে সংরক্ষিত নিমজ্জিত ভিজ্যুয়াল গ্রাফিক বই প্রকাশ করুন।",
     "btnConsole": "ক্রিয়েটিভ কনসোল অ্যাক্সেস করুন",
     "btnSandbox": "স্থানীয় স্যান্ডবক্স চালু করুন"
   }
@@ -88,7 +88,7 @@ export const sandbox4_cs = {
     "sfxSubtitle": "Kliknutím na libovolný spouštěcí blok můžete přímo ovládat motor syntézy zvuku.",
     "sfxWarning": "Ujistěte se, že je zvuk vašeho systému povolen, abyste slyšeli procedurální zvuky.",
     "footerTitle": "Jste připraveni získat své místo v multivesmíru?",
-    "footerDesc": "Odemkněte kreativní potenciál multimodální umělé inteligence. Vytvářejte návrhy scénářů, formujte herce a vydávejte poutavé vizuální grafické knihy bezpečně uložené ve Firestore ještě dnes.",
+    "footerDesc": "Odemkněte kreativní potenciál multimodální umělé inteligence. Vytvářejte návrhy scénářů, formujte herce a vydávejte poutavé vizuální grafické knihy bezpečně uložené ve Story.Menu ještě dnes.",
     "btnConsole": "Otevřete Creative Console",
     "btnSandbox": "Spusťte místní karanténu"
   }
@@ -107,7 +107,7 @@ export const sandbox4_da = {
     "sfxSubtitle": "Klik på en udløserblok for at styre lydsyntesemotoren direkte.",
     "sfxWarning": "Sørg for, at dit systemlyd er aktiveret til at høre procedurelyde.",
     "footerTitle": "Klar til at hævde din plads i multiverset?",
-    "footerDesc": "Frigør det kreative potentiale ved multimodal kunstig intelligens. Lav udkast til manuskriptplaner, form skuespillere, og frigiv fordybende visuelle grafikbøger, som er sikkert opbevaret i Firestore i dag.",
+    "footerDesc": "Frigør det kreative potentiale ved multimodal kunstig intelligens. Lav udkast til manuskriptplaner, form skuespillere, og frigiv fordybende visuelle grafikbøger, som er sikkert opbevaret i Story.Menu i dag.",
     "btnConsole": "Få adgang til Creative Console",
     "btnSandbox": "Start lokal sandkasse"
   }
@@ -126,7 +126,7 @@ export const sandbox4_de = {
     "sfxSubtitle": "Klicken Sie auf einen beliebigen Triggerblock, um die Soundsynthese-Engine direkt zu steuern.",
     "sfxWarning": "Stellen Sie sicher, dass Ihr Systemaudio aktiviert ist, um Verfahrenstöne zu hören.",
     "footerTitle": "Sind Sie bereit, Ihren Platz im Multiversum einzunehmen?",
-    "footerDesc": "Erschließen Sie das kreative Potenzial multimodaler künstlicher Intelligenz. Entwerfen Sie noch heute Drehbuchpläne, formen Sie Schauspieler und veröffentlichen Sie immersive visuelle Grafikbücher, die sicher im Firestore aufbewahrt werden.",
+    "footerDesc": "Erschließen Sie das kreative Potenzial multimodaler künstlicher Intelligenz. Entwerfen Sie noch heute Drehbuchpläne, formen Sie Schauspieler und veröffentlichen Sie immersive visuelle Grafikbücher, die sicher im Story.Menu aufbewahrt werden.",
     "btnConsole": "Greifen Sie auf die Creative Console zu",
     "btnSandbox": "Starten Sie die lokale Sandbox"
   }
@@ -145,7 +145,7 @@ export const sandbox4_el = {
     "sfxSubtitle": "Κάντε κλικ σε οποιοδήποτε μπλοκ σκανδάλης για απευθείας εντολή στον κινητήρα σύνθεσης ήχου.",
     "sfxWarning": "Βεβαιωθείτε ότι ο ήχος του συστήματός σας είναι ενεργοποιημένος για να ακούει διαδικαστικούς ήχους.",
     "footerTitle": "Είστε έτοιμοι να διεκδικήσετε τη θέση σας στο multiverse;",
-    "footerDesc": "Ξεκλειδώστε τις δημιουργικές δυνατότητες της πολυτροπικής τεχνητής νοημοσύνης. Σχεδιάστε σχεδιαγράμματα σεναρίων, διαμορφώστε ηθοποιούς και κυκλοφορήστε καθηλωτικά βιβλία οπτικών γραφικών που είναι αποθηκευμένα με ασφάλεια στο Firestore σήμερα.",
+    "footerDesc": "Ξεκλειδώστε τις δημιουργικές δυνατότητες της πολυτροπικής τεχνητής νοημοσύνης. Σχεδιάστε σχεδιαγράμματα σεναρίων, διαμορφώστε ηθοποιούς και κυκλοφορήστε καθηλωτικά βιβλία οπτικών γραφικών που είναι αποθηκευμένα με ασφάλεια στο Story.Menu σήμερα.",
     "btnConsole": "Πρόσβαση στο Creative Console",
     "btnSandbox": "Εκκινήστε το τοπικό sandbox"
   }
@@ -164,7 +164,7 @@ export const sandbox4_es = {
     "sfxSubtitle": "Haga clic en cualquier bloque activador para controlar directamente el motor de síntesis de sonido.",
     "sfxWarning": "Asegúrese de que el audio de su sistema esté habilitado para escuchar sonidos de procedimiento.",
     "footerTitle": "¿Listo para reclamar tu lugar en el multiverso?",
-    "footerDesc": "Libere el potencial creativo de la inteligencia artificial multimodal. Redacte planos de guiones, moldee actores y publique libros gráficos visuales inmersivos almacenados de forma segura en Firestore hoy.",
+    "footerDesc": "Libere el potencial creativo de la inteligencia artificial multimodal. Redacte planos de guiones, moldee actores y publique libros gráficos visuales inmersivos almacenados de forma segura en Story.Menu hoy.",
     "btnConsole": "Acceder a la Consola creativa",
     "btnSandbox": "Iniciar la zona de pruebas local"
   }
@@ -183,7 +183,7 @@ export const sandbox4_fi = {
     "sfxSubtitle": "Napsauta mitä tahansa laukaisulohkoa komentaaksesi äänisynteesimoottoria suoraan.",
     "sfxWarning": "Varmista, että järjestelmäsi ääni on otettu käyttöön, jotta se voi kuulla prosessiääniä.",
     "footerTitle": "Oletko valmis vaatimaan paikkasi multiversessa?",
-    "footerDesc": "Avaa multimodaalisen tekoälyn luova potentiaali. Luonnostele käsikirjoituspiirroksia, muotoile näyttelijöitä ja julkaise mukaansatempaavia visuaalisia graafisia kirjoja turvallisesti Firestoressa tänään.",
+    "footerDesc": "Avaa multimodaalisen tekoälyn luova potentiaali. Luonnostele käsikirjoituspiirroksia, muotoile näyttelijöitä ja julkaise mukaansatempaavia visuaalisia graafisia kirjoja turvallisesti Story.Menussa tänään.",
     "btnConsole": "Käytä Creative Consolea",
     "btnSandbox": "Käynnistä paikallinen hiekkalaatikko"
   }
@@ -202,7 +202,7 @@ export const sandbox4_fr = {
     "sfxSubtitle": "Cliquez sur n’importe quel bloc de déclenchement pour commander directement le moteur de synthèse sonore.",
     "sfxWarning": "Assurez-vous que l'audio de votre système est activé pour entendre les sons procéduraux.",
     "footerTitle": "Prêt à revendiquer votre place dans le multivers ?",
-    "footerDesc": "Libérez le potentiel créatif de l’intelligence artificielle multimodale. Rédigez des plans de script, façonnez des acteurs et publiez dès aujourd'hui des livres graphiques visuels immersifs stockés en toute sécurité dans Firestore.",
+    "footerDesc": "Libérez le potentiel créatif de l’intelligence artificielle multimodale. Rédigez des plans de script, façonnez des acteurs et publiez dès aujourd'hui des livres graphiques visuels immersifs stockés en toute sécurité dans Story.Menu.",
     "btnConsole": "Accéder à la console de création",
     "btnSandbox": "Lancer un bac à sable local"
   }
@@ -221,7 +221,7 @@ export const sandbox4_he = {
     "sfxSubtitle": "Click any trigger block to command the sound synthesis engine directly.",
     "sfxWarning": "Ensure your system audio is enabled to hear procedural sounds.",
     "footerTitle": "Ready to claim your place in the multiverse?",
-    "footerDesc": "Unlock the creative potential of multimodal artificial intelligence. Draft script blueprints, mold actors, and release immersive visual graphic books safely stored in Firestore today.",
+    "footerDesc": "Unlock the creative potential of multimodal artificial intelligence. Draft script blueprints, mold actors, and release immersive visual graphic books safely stored in Story.Menu today.",
     "btnConsole": "Access Creative Console",
     "btnSandbox": "Launch local sandbox"
   }
@@ -259,7 +259,7 @@ export const sandbox4_hr = {
     "sfxSubtitle": "Pritisnite bilo koji blok okidača da izravno upravljate motorom za sintezu zvuka.",
     "sfxWarning": "Provjerite je li zvuk vašeg sustava omogućen kako biste čuli proceduralne zvukove.",
     "footerTitle": "Jeste li spremni zauzeti svoje mjesto u multiverzumu?",
-    "footerDesc": "Otključajte kreativni potencijal multimodalne umjetne inteligencije. Nacrtajte nacrte scenarija, oblikujte glumce i objavite impresivne vizualne grafičke knjige sigurno pohranjene u Firestoreu danas.",
+    "footerDesc": "Otključajte kreativni potencijal multimodalne umjetne inteligencije. Nacrtajte nacrte scenarija, oblikujte glumce i objavite impresivne vizualne grafičke knjige sigurno pohranjene u Story.Menuu danas.",
     "btnConsole": "Pristup Creative Console",
     "btnSandbox": "Pokrenite lokalni sandbox"
   }
@@ -278,7 +278,7 @@ export const sandbox4_hu = {
     "sfxSubtitle": "Kattintson bármelyik triggerblokkra, hogy közvetlenül parancsoljon a hangszintézis motornak.",
     "sfxWarning": "Győződjön meg arról, hogy a rendszer hangja engedélyezve van az eljárási hangok hallásához.",
     "footerTitle": "Készen állsz, hogy elfoglald a helyed a multiverzumban?",
-    "footerDesc": "Oldja fel a multimodális mesterséges intelligencia kreatív potenciálját. Készítsen forgatókönyv-tervrajzokat, alakítson szereplőket, és adjon ki magával ragadó vizuális grafikai könyveket, amelyeket ma biztonságosan tárolhat a Firestore-ban.",
+    "footerDesc": "Oldja fel a multimodális mesterséges intelligencia kreatív potenciálját. Készítsen forgatókönyv-tervrajzokat, alakítson szereplőket, és adjon ki magával ragadó vizuális grafikai könyveket, amelyeket ma biztonságosan tárolhat a Story.Menu-ban.",
     "btnConsole": "Nyissa meg a Creative Console-t",
     "btnSandbox": "Indítsa el a helyi homokozót"
   }
@@ -297,7 +297,7 @@ export const sandbox4_id = {
     "sfxSubtitle": "Klik blok pemicu mana pun untuk memerintahkan mesin sintesis suara secara langsung.",
     "sfxWarning": "Pastikan audio sistem Anda diaktifkan untuk mendengarkan suara prosedural.",
     "footerTitle": "Siap untuk mengklaim tempat Anda di multiverse?",
-    "footerDesc": "Buka potensi kreatif kecerdasan buatan multimodal. Draf cetak biru skrip, cetak aktor, dan rilis buku grafis visual imersif yang disimpan dengan aman di Firestore saat ini.",
+    "footerDesc": "Buka potensi kreatif kecerdasan buatan multimodal. Draf cetak biru skrip, cetak aktor, dan rilis buku grafis visual imersif yang disimpan dengan aman di Story.Menu saat ini.",
     "btnConsole": "Akses Konsol Kreatif",
     "btnSandbox": "Luncurkan kotak pasir lokal"
   }
@@ -316,7 +316,7 @@ export const sandbox4_it = {
     "sfxSubtitle": "Fare clic su qualsiasi blocco trigger per comandare direttamente il motore di sintesi del suono.",
     "sfxWarning": "Assicurati che l'audio del tuo sistema sia abilitato per ascoltare i suoni procedurali.",
     "footerTitle": "Pronto a rivendicare il tuo posto nel multiverso?",
-    "footerDesc": "Sblocca il potenziale creativo dell'intelligenza artificiale multimodale. Crea progetti di script, modella gli attori e pubblica oggi stesso libri di grafica visiva immersiva archiviati in modo sicuro in Firestore.",
+    "footerDesc": "Sblocca il potenziale creativo dell'intelligenza artificiale multimodale. Crea progetti di script, modella gli attori e pubblica oggi stesso libri di grafica visiva immersiva archiviati in modo sicuro in Story.Menu.",
     "btnConsole": "Accedi alla Console Creativa",
     "btnSandbox": "Avvia sandbox locale"
   }
@@ -335,7 +335,7 @@ export const sandbox4_ja = {
     "sfxSubtitle": "任意のトリガー ブロックをクリックして、サウンド合成エンジンに直接命令します。",
     "sfxWarning": "システムオーディオがプロシージャサウンドを聞くために有効になっていることを確認してください。",
     "footerTitle": "多元宇宙で自分の場所を主張する準備はできていますか?",
-    "footerDesc": "マルチモーダル人工知能の創造的な可能性を解き放ちます。スクリプトのブループリントの草案を作成し、アクターを成形し、Firestore に安全に保存された没入型ビジュアル グラフィック ブックを今すぐリリースします。",
+    "footerDesc": "マルチモーダル人工知能の創造的な可能性を解き放ちます。スクリプトのブループリントの草案を作成し、アクターを成形し、Story.Menu に安全に保存された没入型ビジュアル グラフィック ブックを今すぐリリースします。",
     "btnConsole": "クリエイティブコンソールにアクセスする",
     "btnSandbox": "ローカルサンドボックスを起動する"
   }
@@ -354,7 +354,7 @@ export const sandbox4_ko = {
     "sfxSubtitle": "사운드 합성 엔진에 직접 명령을 내리려면 트리거 블록을 클릭하세요.",
     "sfxWarning": "절차적 사운드를 들을 수 있도록 시스템 오디오가 활성화되어 있는지 확인하십시오.",
     "footerTitle": "다중우주에서 자신의 자리를 차지할 준비가 되셨나요?",
-    "footerDesc": "다중 모드 인공 지능의 창의적 잠재력을 활용해 보세요. 지금 초안 스크립트 청사진, 배우 몰드를 작성하고 Firestore에 안전하게 저장된 몰입형 시각적 그래픽 책을 출시하세요.",
+    "footerDesc": "다중 모드 인공 지능의 창의적 잠재력을 활용해 보세요. 지금 초안 스크립트 청사진, 배우 몰드를 작성하고 Story.Menu에 안전하게 저장된 몰입형 시각적 그래픽 책을 출시하세요.",
     "btnConsole": "크리에이티브 콘솔에 액세스",
     "btnSandbox": "로컬 샌드박스 실행"
   }
@@ -373,7 +373,7 @@ export const sandbox4_ms = {
     "sfxSubtitle": "Klik mana-mana blok pencetus untuk mengarahkan enjin sintesis bunyi secara langsung.",
     "sfxWarning": "Pastikan audio sistem anda didayakan untuk mendengar bunyi prosedur.",
     "footerTitle": "Bersedia untuk menuntut tempat anda dalam multiverse?",
-    "footerDesc": "Buka kunci potensi kreatif kecerdasan buatan multimodal. Draf cetak biru skrip, pelakon acuan dan keluarkan buku grafik visual mengasyikkan yang disimpan dengan selamat di Firestore hari ini.",
+    "footerDesc": "Buka kunci potensi kreatif kecerdasan buatan multimodal. Draf cetak biru skrip, pelakon acuan dan keluarkan buku grafik visual mengasyikkan yang disimpan dengan selamat di Story.Menu hari ini.",
     "btnConsole": "Akses Konsol Kreatif",
     "btnSandbox": "Lancarkan kotak pasir tempatan"
   }
@@ -392,7 +392,7 @@ export const sandbox4_nl = {
     "sfxSubtitle": "Klik op een willekeurig triggerblok om de geluidssynthese-engine rechtstreeks te bedienen.",
     "sfxWarning": "Zorg ervoor dat uw systeemaudio is ingeschakeld om procedurele geluiden te horen.",
     "footerTitle": "Klaar om je plaats in het multiversum op te eisen?",
-    "footerDesc": "Ontgrendel het creatieve potentieel van multimodale kunstmatige intelligentie. Maak scriptblauwdrukken, vorm acteurs en geef vandaag nog meeslepende visuele grafische boeken vrij die veilig zijn opgeslagen in Firestore.",
+    "footerDesc": "Ontgrendel het creatieve potentieel van multimodale kunstmatige intelligentie. Maak scriptblauwdrukken, vorm acteurs en geef vandaag nog meeslepende visuele grafische boeken vrij die veilig zijn opgeslagen in Story.Menu.",
     "btnConsole": "Toegang tot Creative Console",
     "btnSandbox": "Start lokale sandbox"
   }
@@ -411,7 +411,7 @@ export const sandbox4_no = {
     "sfxSubtitle": "Klikk på en triggerblokk for å styre lydsyntesemotoren direkte.",
     "sfxWarning": "Sørg for at systemlyden er aktivert for å høre prosedyrelyder.",
     "footerTitle": "Klar til å kreve din plass i multiverset?",
-    "footerDesc": "Lås opp det kreative potensialet til multimodal kunstig intelligens. Lag utkast til manustegninger, form skuespillere og slipp oppslukende visuelle grafikkbøker trygt lagret i Firestore i dag.",
+    "footerDesc": "Lås opp det kreative potensialet til multimodal kunstig intelligens. Lag utkast til manustegninger, form skuespillere og slipp oppslukende visuelle grafikkbøker trygt lagret i Story.Menu i dag.",
     "btnConsole": "Få tilgang til Creative Console",
     "btnSandbox": "Start lokal sandkasse"
   }
@@ -430,7 +430,7 @@ export const sandbox4_pl = {
     "sfxSubtitle": "Kliknij dowolny blok wyzwalacza, aby bezpośrednio sterować silnikiem syntezy dźwięku.",
     "sfxWarning": "Upewnij się, że dźwięk systemowy jest włączony, aby słyszeć dźwięki proceduralne.",
     "footerTitle": "Gotowy, by zająć swoje miejsce w wieloświecie?",
-    "footerDesc": "Odblokuj twórczy potencjał multimodalnej sztucznej inteligencji. Twórz projekty scenariuszy, kształtuj aktorów i wydawaj wciągające wizualne książki graficzne bezpiecznie przechowywane w Firestore już dziś.",
+    "footerDesc": "Odblokuj twórczy potencjał multimodalnej sztucznej inteligencji. Twórz projekty scenariuszy, kształtuj aktorów i wydawaj wciągające wizualne książki graficzne bezpiecznie przechowywane w Story.Menu już dziś.",
     "btnConsole": "Uzyskaj dostęp do Konsoli Kreatywnej",
     "btnSandbox": "Uruchom lokalną piaskownicę"
   }
@@ -449,7 +449,7 @@ export const sandbox4_pt = {
     "sfxSubtitle": "Clique em qualquer bloco de gatilho para comandar diretamente o mecanismo de síntese de som.",
     "sfxWarning": "Certifique-se de que o áudio do seu sistema esteja habilitado para ouvir sons procedimentais.",
     "footerTitle": "Pronto para reivindicar seu lugar no multiverso?",
-    "footerDesc": "Desbloqueie o potencial criativo da inteligência artificial multimodal. Elabore projetos de roteiro, molde atores e lance livros gráficos visuais imersivos armazenados com segurança no Firestore hoje mesmo.",
+    "footerDesc": "Desbloqueie o potencial criativo da inteligência artificial multimodal. Elabore projetos de roteiro, molde atores e lance livros gráficos visuais imersivos armazenados com segurança no Story.Menu hoje mesmo.",
     "btnConsole": "Acesse o Console Criativo",
     "btnSandbox": "Iniciar sandbox local"
   }
@@ -468,7 +468,7 @@ export const sandbox4_ro = {
     "sfxSubtitle": "Faceți clic pe orice bloc de declanșare pentru a comanda direct motorul de sinteză a sunetului.",
     "sfxWarning": "Asigurați-vă că sistemul audio este activat pentru a auzi sunete procedurale.",
     "footerTitle": "Sunteți gata să vă revendicați locul în multivers?",
-    "footerDesc": "Deblocați potențialul creativ al inteligenței artificiale multimodale. Elaborați proiecte de scenariu, modelați actori și lansați cărți grafice vizuale captivante stocate în siguranță în Firestore astăzi.",
+    "footerDesc": "Deblocați potențialul creativ al inteligenței artificiale multimodale. Elaborați proiecte de scenariu, modelați actori și lansați cărți grafice vizuale captivante stocate în siguranță în Story.Menu astăzi.",
     "btnConsole": "Accesați Creative Console",
     "btnSandbox": "Lansați sandbox local"
   }
@@ -487,7 +487,7 @@ export const sandbox4_ru = {
     "sfxSubtitle": "Щелкните любой триггерный блок, чтобы напрямую управлять механизмом синтеза звука.",
     "sfxWarning": "Убедитесь, что звук вашей системы включен для прослушивания процедурных звуков.",
     "footerTitle": "Готовы занять свое место в мультивселенной?",
-    "footerDesc": "Раскройте творческий потенциал мультимодального искусственного интеллекта. Создавайте чертежи сценариев, формируйте актеров и выпускайте книги с захватывающей визуальной графикой, которые надежно хранятся в Firestore уже сегодня.",
+    "footerDesc": "Раскройте творческий потенциал мультимодального искусственного интеллекта. Создавайте чертежи сценариев, формируйте актеров и выпускайте книги с захватывающей визуальной графикой, которые надежно хранятся в Story.Menu уже сегодня.",
     "btnConsole": "Доступ к творческой консоли",
     "btnSandbox": "Запустить локальную песочницу"
   }
@@ -506,7 +506,7 @@ export const sandbox4_sk = {
     "sfxSubtitle": "Kliknutím na ľubovoľný spúšťací blok môžete priamo ovládať nástroj na syntézu zvuku.",
     "sfxWarning": "Uistite sa, že zvuk vášho systému je povolený, aby ste počuli procedurálne zvuky.",
     "footerTitle": "Ste pripravení uplatniť si svoje miesto v multivesmíre?",
-    "footerDesc": "Odomknite kreatívny potenciál multimodálnej umelej inteligencie. Vytvárajte návrhy scenárov, formujte hercov a vydávajte pôsobivé vizuálne grafické knihy, ktoré sú dnes bezpečne uložené vo Firestore.",
+    "footerDesc": "Odomknite kreatívny potenciál multimodálnej umelej inteligencie. Vytvárajte návrhy scenárov, formujte hercov a vydávajte pôsobivé vizuálne grafické knihy, ktoré sú dnes bezpečne uložené vo Story.Menu.",
     "btnConsole": "Prístup ku Creative Console",
     "btnSandbox": "Spustite lokálny sandbox"
   }
@@ -525,7 +525,7 @@ export const sandbox4_sv = {
     "sfxSubtitle": "Klicka på valfritt triggerblock för att styra ljudsyntesmotorn direkt.",
     "sfxWarning": "Se till att ditt systemljud är aktiverat för att höra procedurljud.",
     "footerTitle": "Är du redo att ta din plats i multiversum?",
-    "footerDesc": "Lås upp den kreativa potentialen hos multimodal artificiell intelligens. Gör utkast till manusritningar, forma skådespelare och släpp uppslukande visuella grafikböcker som är säkert förvarade i Firestore idag.",
+    "footerDesc": "Lås upp den kreativa potentialen hos multimodal artificiell intelligens. Gör utkast till manusritningar, forma skådespelare och släpp uppslukande visuella grafikböcker som är säkert förvarade i Story.Menu idag.",
     "btnConsole": "Öppna Creative Console",
     "btnSandbox": "Starta lokal sandlåda"
   }
@@ -563,7 +563,7 @@ export const sandbox4_th = {
     "sfxSubtitle": "คลิกบล็อกทริกเกอร์ใดๆ เพื่อสั่งการกลไกการสังเคราะห์เสียงโดยตรง",
     "sfxWarning": "ตรวจสอบให้แน่ใจว่าเสียงระบบของคุณเปิดใช้งานอยู่เพื่อฟังเสียงขั้นตอน",
     "footerTitle": "พร้อมที่จะอ้างสิทธิ์ในลิขสิทธิ์ของคุณในลิขสิทธิ์แล้วหรือยัง?",
-    "footerDesc": "ปลดล็อกศักยภาพเชิงสร้างสรรค์ของปัญญาประดิษฐ์หลายรูปแบบ ร่างพิมพ์เขียวสคริปต์ หล่อนักแสดง และเผยแพร่หนังสือภาพกราฟิกที่สมจริงซึ่งจัดเก็บอย่างปลอดภัยใน Firestore ตั้งแต่วันนี้",
+    "footerDesc": "ปลดล็อกศักยภาพเชิงสร้างสรรค์ของปัญญาประดิษฐ์หลายรูปแบบ ร่างพิมพ์เขียวสคริปต์ หล่อนักแสดง และเผยแพร่หนังสือภาพกราฟิกที่สมจริงซึ่งจัดเก็บอย่างปลอดภัยใน Story.Menu ตั้งแต่วันนี้",
     "btnConsole": "เข้าถึงคอนโซลสร้างสรรค์",
     "btnSandbox": "เปิดตัวแซนด์บ็อกซ์ท้องถิ่น"
   }
@@ -582,7 +582,7 @@ export const sandbox4_tl = {
     "sfxSubtitle": "I-click ang anumang trigger block upang direktang utusan ang sound synthesis engine.",
     "sfxWarning": "Tiyaking naka-enable ang audio ng iyong system para marinig ang mga tunog ng pamamaraan.",
     "footerTitle": "Handa nang kunin ang iyong lugar sa multiverse?",
-    "footerDesc": "I-unlock ang malikhaing potensyal ng multimodal artificial intelligence. Mag-draft ng mga blueprint ng script, maghulma ng mga aktor, at maglabas ng mga nakaka-engganyong visual na graphic na aklat na ligtas na nakaimbak sa Firestore ngayon.",
+    "footerDesc": "I-unlock ang malikhaing potensyal ng multimodal artificial intelligence. Mag-draft ng mga blueprint ng script, maghulma ng mga aktor, at maglabas ng mga nakaka-engganyong visual na graphic na aklat na ligtas na nakaimbak sa Story.Menu ngayon.",
     "btnConsole": "I-access ang Creative Console",
     "btnSandbox": "Ilunsad ang lokal na sandbox"
   }
@@ -601,7 +601,7 @@ export const sandbox4_tr = {
     "sfxSubtitle": "Ses sentezi motoruna doğrudan komut vermek için herhangi bir tetik bloğuna tıklayın.",
     "sfxWarning": "Sistem sesinizin prosedürel sesleri duyacak şekilde etkinleştirildiğinden emin olun.",
     "footerTitle": "Çoklu evrendeki yerinizi almaya hazır mısınız?",
-    "footerDesc": "Çok modlu yapay zekanın yaratıcı potansiyelinin kilidini açın. Komut dosyası taslakları hazırlayın, aktörleri şekillendirin ve Firestore'da güvenle saklanan sürükleyici görsel grafik kitaplarını bugün yayınlayın.",
+    "footerDesc": "Çok modlu yapay zekanın yaratıcı potansiyelinin kilidini açın. Komut dosyası taslakları hazırlayın, aktörleri şekillendirin ve Story.Menu'da güvenle saklanan sürükleyici görsel grafik kitaplarını bugün yayınlayın.",
     "btnConsole": "Yaratıcı Konsola Erişim",
     "btnSandbox": "Yerel korumalı alanı başlat"
   }
@@ -620,7 +620,7 @@ export const sandbox4_uk = {
     "sfxSubtitle": "Клацніть будь-який тригерний блок, щоб безпосередньо керувати системою синтезу звуку.",
     "sfxWarning": "Переконайтеся, що звук вашої системи ввімкнено, щоб чути процедурні звуки.",
     "footerTitle": "Готові претендувати на своє місце в мультивсесвіті?",
-    "footerDesc": "Розкрийте творчий потенціал мультимодального штучного інтелекту. Створіть креслення сценаріїв, створіть акторів і випустіть захоплюючі візуальні графічні книги, які безпечно зберігаються у Firestore вже сьогодні.",
+    "footerDesc": "Розкрийте творчий потенціал мультимодального штучного інтелекту. Створіть креслення сценаріїв, створіть акторів і випустіть захоплюючі візуальні графічні книги, які безпечно зберігаються у Story.Menu вже сьогодні.",
     "btnConsole": "Доступ до Creative Console",
     "btnSandbox": "Запустіть локальну пісочницю"
   }
@@ -639,7 +639,7 @@ export const sandbox4_vi = {
     "sfxSubtitle": "Nhấp vào bất kỳ khối kích hoạt nào để ra lệnh trực tiếp cho công cụ tổng hợp âm thanh.",
     "sfxWarning": "Đảm bảo âm thanh hệ thống của bạn được bật để nghe âm thanh quy trình.",
     "footerTitle": "Sẵn sàng để khẳng định vị trí của bạn trong đa vũ trụ?",
-    "footerDesc": "Mở khóa tiềm năng sáng tạo của trí tuệ nhân tạo đa phương thức. Soạn thảo bản thiết kế kịch bản, tạo khuôn diễn viên và phát hành sách đồ họa trực quan sống động được lưu trữ an toàn trong Firestore ngay hôm nay.",
+    "footerDesc": "Mở khóa tiềm năng sáng tạo của trí tuệ nhân tạo đa phương thức. Soạn thảo bản thiết kế kịch bản, tạo khuôn diễn viên và phát hành sách đồ họa trực quan sống động được lưu trữ an toàn trong Story.Menu ngay hôm nay.",
     "btnConsole": "Truy cập Bảng điều khiển sáng tạo",
     "btnSandbox": "Khởi chạy hộp cát cục bộ"
   }
@@ -658,7 +658,7 @@ export const sandbox4_zh_CN = {
     "sfxSubtitle": "单击任意触发块可直接命令声音合成引擎。",
     "sfxWarning": "确保您的系统音频已启用以听到程序声音。",
     "footerTitle": "准备好在多元宇宙中占据一席之地了吗？",
-    "footerDesc": "释放多模式人工智能的创造潜力。起草剧本蓝图、塑造演员并发布今天安全存储在 Firestore 中的沉浸式视觉图画书。",
+    "footerDesc": "释放多模式人工智能的创造潜力。起草剧本蓝图、塑造演员并发布今天安全存储在 Story.Menu 中的沉浸式视觉图画书。",
     "btnConsole": "访问创意控制台",
     "btnSandbox": "启动本地沙箱"
   }
@@ -677,7 +677,7 @@ export const sandbox4_zh_TW = {
     "sfxSubtitle": "點選任意觸發區塊可直接命令聲音合成引擎。",
     "sfxWarning": "確保您的系統音訊已啟用以聽到程式聲音。",
     "footerTitle": "準備好在多元宇宙中佔有一席之地了嗎？",
-    "footerDesc": "釋放多模式人工智慧的創造潛力。起草劇本藍圖、塑造演員並發布今天安全儲存在 Firestore 中的沉浸式視覺圖畫書。",
+    "footerDesc": "釋放多模式人工智慧的創造潛力。起草劇本藍圖、塑造演員並發布今天安全儲存在 Story.Menu 中的沉浸式視覺圖畫書。",
     "btnConsole": "造訪創意控制台",
     "btnSandbox": "啟動本地沙箱"
   }

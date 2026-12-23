@@ -255,7 +255,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
   };
 
   const runLiveVerification = async () => {
-      alert("RUNNING VERIFICATION SCRIPT:\n\n1. Validating Database Connection...\n2. Checking Firebase Storage Access...\n3. Simulating Token Deduction Workflow...\n4. Validating UI Component Integrity...\n\nProcess will run in background. Check console for details.");
+      alert("RUNNING VERIFICATION SCRIPT:\n\n1. Validating Database Connection...\n2. Checking AI Providers...\n3. Simulating Token Deduction Workflow...\n4. Validating UI Component Integrity...\n\nProcess will run in background. Check console for details.");
       
       try {
           console.log("[VERIFICATION] Starting live app verification...");

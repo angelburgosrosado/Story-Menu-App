@@ -14,26 +14,19 @@ const { generateContent } = vi.hoisted(() => {
 });
 
 vi.mock('../db', () => ({
+    databaseUrl: () => '',
     getDbPool: () => null,
     isDatabaseConnected: () => false,
     initializeDatabaseSchema: vi.fn().mockResolvedValue(true),
-    markDatabaseOffline: vi.fn(),
     isConnectionError: () => false,
     resetConnectionState: vi.fn(),
 }));
 
-vi.mock('firebase-admin/auth', () => ({ getAuth: () => ({ verifyIdToken: async () => ({ email: 'maker@example.com' }) }) }));
-
-vi.mock('firebase-admin/firestore', () => {
-    const user = { exists: true, ref: {}, data: () => ({ role: 'admin', tokens: 1000000 }) };
-    return {
-        FieldValue: {},
-        getFirestore: () => ({
-            collection: () => ({ where: () => ({ get: async () => ({ empty: false, docs: [user] }) }), doc: () => ({ get: async () => ({ exists: false }) }), add: async () => ({}), get: async () => ({ empty: true, docs: [] }) }),
-            runTransaction: async (run: any) => run({ get: async () => user, update: () => undefined }),
-        }),
-    };
-});
+vi.mock('../auth/session', async (original) => ({
+    ...(await original<any>()),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
+}));
+vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'viewer', spendTokens: async () => true }));
 
 vi.mock('@google/genai', async (original) => ({
     ...(await original<any>()),
@@ -45,7 +38,7 @@ let base = '';
 const realFetch = globalThis.fetch;
 const post = (path: string, body: any) => realFetch(`${base}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer t', 'x-gemini-key': 'k' },
+    headers: { 'Content-Type': 'application/json', Cookie: 'signed-in', 'x-gemini-key': 'k' },
     body: JSON.stringify({ userEmail: 'maker@example.com', ...body }),
 });
 

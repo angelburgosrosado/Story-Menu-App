@@ -8,17 +8,7 @@ vi.mock('../db', () => ({
         query: vi.fn(),
     })),
     isDatabaseConnected: vi.fn(() => true),
-    markDatabaseOffline: vi.fn(),
     isConnectionError: vi.fn(() => false),
-}));
-
-// Mock Firestore
-vi.mock('firebase-admin/firestore', () => ({
-    getFirestore: vi.fn(() => ({
-        collection: vi.fn(() => ({
-            get: vi.fn(() => ({ docs: [] })),
-        })),
-    })),
 }));
 
 vi.mock('../middleware/featureFlags', () => ({

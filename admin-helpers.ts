@@ -3,8 +3,7 @@
  * Copies of functions originally in server.ts to avoid circular imports.
  */
 import crypto from 'crypto';
-import { getDbPool } from './db';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getSavedSetting } from './db/store';
 import { calculateTokenCost } from './pricingIntelligence';
 
 let memoryDb: any = {};
@@ -67,13 +66,10 @@ export function resolveAIRoute(
 
 export async function getSettingValue(key: string): Promise<string> {
     try {
-        const db = getFirestore();
-        const docSnap = await db.collection('app_settings').doc(key.toLowerCase()).get();
-        if (docSnap.exists) {
-            return docSnap.data()?.key_value || '';
-        }
+        const saved = await getSavedSetting(key.toLowerCase());
+        if (saved) return saved;
     } catch (err: any) {
-        console.warn(`Failed to fetch setting ${key} from Firestore:`, err.message);
+        console.warn(`Failed to read setting ${key}:`, err.message);
     }
 
     const memorySetting = memoryDb.app_settings?.find((s: any) => s.key_name === key.toLowerCase());

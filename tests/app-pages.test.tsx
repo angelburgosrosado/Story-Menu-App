@@ -17,10 +17,7 @@ vi.mock('../Account', () => ({ AuthScreen: () => null, AccountPanel: () => null 
 vi.mock('../CheckoutModal', () => ({ CheckoutModal: () => null }));
 vi.mock('../imageUtils', () => ({ fileToBase64: vi.fn() }));
 vi.mock('../audio', () => ({ playPageTurnSFX: vi.fn(), playSparkleSFX: vi.fn(), startProceduralSoundtrack: vi.fn(), stopProceduralSoundtrack: vi.fn() }));
-vi.mock('../firebase', () => ({ auth: {}, db: {}, signOutUser: vi.fn() }));
-vi.mock('firebase/auth', () => ({ onAuthStateChanged: () => () => undefined }));
-vi.mock('firebase/firestore', () => ({ doc: vi.fn(), getDoc: vi.fn() }));
-vi.mock('../storageFirestore', () => ({ saveCharacterToFirestore: vi.fn(), saveProjectToFirestore: vi.fn() }));
+vi.mock('../signIn', () => ({ onAccountChange: () => () => undefined, refreshAccount: vi.fn(), signOut: vi.fn() }));
 
 import App from '../App';
 

@@ -56,7 +56,7 @@ export const MyComics: React.FC<{ account: Account | null; open: (id: string) =>
                 <div className="buttons">
                     {account ? <>
                         <button type="button" className="btn" onClick={openClassic}>Open the earlier Studio</button>
-                        <button type="button" className="btn" onClick={() => { void signOut(); }}>Sign out</button>
+                        <button type="button" className="btn" onClick={() => { signOut().catch(error => alert(`You are still signed in: ${error.message}`)); }}>Sign out</button>
                     </> : <button type="button" className="btn" onClick={signIn}>Sign in</button>}
                 </div>
             </section>

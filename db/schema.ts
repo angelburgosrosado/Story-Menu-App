@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     display_name TEXT,
     role VARCHAR(50) DEFAULT 'viewer', -- viewer, creator, moderator, admin, super_admin
     tier VARCHAR(100) DEFAULT 'Free',
-    tokens INT NOT NULL DEFAULT 50,
+    tokens INT NOT NULL DEFAULT 100,
     subscription_id TEXT,
     subscription_status VARCHAR(50) DEFAULT 'active',
     payment_method VARCHAR(50),
@@ -713,4 +713,8 @@ CREATE TABLE IF NOT EXISTS audit_log (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
+
+-- CHANGES TO TABLES THAT ALREADY EXIST
+-- Free tokens for accounts made from now on. Balances people already have stay as they are.
+ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 100;
 `;

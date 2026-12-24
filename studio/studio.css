@@ -288,8 +288,18 @@
 .studio .letters { position: absolute; inset: 0; font-family: 'Comic Neue', 'Comic Sans MS', sans-serif; font-weight: 700; pointer-events: none; }
 .studio .letters > :is(.caption, .bubble) { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; background: #FFFFFF; border: 2px solid var(--ink); text-align: center; white-space: nowrap; color: var(--ink); }
 .studio .letters > .bubble { border-radius: 1em; }
-.studio .letters > span > span { display: block; }
-.studio .letters > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.studio .letters > :is(span, button) > span { display: block; }
+.studio .panel-slot { position: relative; }
+/* The panel's own border stays visible around the words */
+.studio .panel-slot > .letters { inset: 3px; overflow: hidden; }
+.studio .panel-slot > .tag { right: 3px; top: 3px; pointer-events: none; }
+.studio .letters > button { margin: 0; padding: 0; border-radius: 0; font: inherit; pointer-events: auto; cursor: grab; user-select: none; -webkit-user-select: none; }
+.studio .letters > button:active { cursor: grabbing; }
+/* A finger on any other panel scrolls the page */
+.studio .letters.active > button { touch-action: none; }
+.studio .letters > button:is(:hover, :focus-visible, :active) { outline: 3px solid #1B8DC7; outline-offset: 0; z-index: 1; }
+.studio .by-hand { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.studio .letters > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
 .studio .letters polygon { fill: #FFFFFF; }
 .studio .letters polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 

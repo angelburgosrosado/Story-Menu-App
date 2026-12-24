@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import type { Heads, Words } from './lettering';
+import type { Heads, Spot, Words } from './lettering';
 import type { CastMember, CoverKind, Covers, Head, Panel, Path, Photo, Place, PublicCover, PublicPanel, PublicStory, ReaderChoice, SetAside, Shot, Side, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
@@ -402,13 +402,21 @@ export const letteringOf = (panel: Panel, { caption, dialogue }: Pick<Panel, 'ca
     const { ratio, found } = headsOf(panel);
     return {
         caption,
+        ...(panel.captionAt && { captionAt: panel.captionAt }),
+        ...(panel.held && isPlacedByHand(panel) && { held: panel.held }),
         dialogue: dialogue.map(d => {
             const head = found.findIndex(f => f.who === d.characterId);
-            return { side: panel.characters.find(c => c.id === d.characterId)?.side || 'center', text: d.text, ...(head >= 0 && { head }) };
+            return { side: panel.characters.find(c => c.id === d.characterId)?.side || 'center', text: d.text, ...(head >= 0 && { head }), ...(d.at && { at: d.at }) };
         }),
         heads: { ...(ratio && { ratio }), boxes: found.map(({ x, y, w, h }) => ({ x, y, w, h })) },
     };
 };
+/** Keeps the caption and the bubbles where the person put them */
+export const placeByHand = (panel: Panel, { captionAt, held, dialogue }: Words): Panel =>
+    ({ ...panel, captionAt, held, dialogue: panel.dialogue.map((d, i) => ({ ...d, at: dialogue[i]?.at })) });
+export const isPlacedByHand = (panel: Panel): boolean => !!panel.captionAt || panel.dialogue.some(d => d.at);
+/** Lets the app find a place for the words again */
+export const placeByApp = ({ captionAt, held, ...panel }: Panel): Panel => ({ ...panel, dialogue: panel.dialogue.map(({ at, ...d }) => d) });
 export const titleOf = (story: Story): string => (story.readIn !== story.language && story.translations?.[story.readIn]?.title) || story.title;
 
 export const isTranslated = (story: Story, language: string): boolean => language === story.language
@@ -511,10 +519,12 @@ const publicCover = (story: Story, kind: CoverKind): PublicCover | null => {
     return { picture: clip(cover.picture, 64), description: clip(cover.action, 1000), line: clip(wordsOf(story, { ...cover, dialogue: list(cover.dialogue) }).caption, 600) };
 };
 
-const publicLettering = (panel: Panel, spoken: Panel['dialogue']): Pick<PublicPanel, 'dialogue' | 'heads'> => {
-    const { dialogue, heads } = letteringOf({ ...panel, ...(panel.heads && { heads: { ...panel.heads, found: list(panel.heads.found).slice(0, 12) } }) }, { caption: '', dialogue: spoken });
+const publicLettering = (panel: Panel, spoken: Panel['dialogue']): Pick<PublicPanel, 'dialogue' | 'heads' | 'captionAt' | 'held'> => {
+    const { dialogue, heads, captionAt, held } = letteringOf({ ...panel, ...(panel.heads && { heads: { ...panel.heads, found: list(panel.heads.found).slice(0, 12) } }) }, { caption: '', dialogue: spoken });
     const share = (value: unknown) => Math.max(0, Math.min(1, Number(value) || 0));
-    return { dialogue, heads: { ...(heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }), boxes: heads.boxes.map(b => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
+    const size = (value: unknown, low: number, high: number) => Math.max(low, Math.min(high, Number(value) || low));
+    const spot = (at: Spot): Spot => ({ x: share(at.x), y: share(at.y), wide: Math.max(0.2, share(at.wide)) });
+    return { ...(captionAt && { captionAt: spot(captionAt) }), ...(held && { held: { width: size(held.width, 100, 5000), size: size(held.size, 5, 100), letters: size(held.letters, 0.7, 1) } }), dialogue: dialogue.map(d => d.at ? { ...d, at: spot(d.at) } : d), heads: { ...(heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }), boxes: heads.boxes.map(b => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
 };
 
 /** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */

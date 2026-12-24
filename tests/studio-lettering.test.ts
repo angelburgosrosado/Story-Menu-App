@@ -1,7 +1,7 @@
 /** Words stay off heads */
 import { describe, expect, it } from 'vitest';
 import { headsRequest, tidyHeads } from '../ai/story';
-import { Box, headsIn, placeWords, Words, wrap } from '../studio/lettering';
+import { Box, headsIn, holdWords, moveWords, placeWords, Words, wrap } from '../studio/lettering';
 import * as S from '../studio/story';
 
 const measure = (text: string, size: number) => text.length * size * 0.52;
@@ -83,5 +83,75 @@ describe('heads in a drawing', () => {
         const [out] = S.publicStory({ ...S.newStory(), panels: [{ ...panel, heads: { ...panel.heads!, found: [{ who: 'mia', x: 'x', y: 9, w: 0.2, h: 0.2 } as any] } }] }).panels;
         expect(out.heads).toEqual({ ratio: 1.5, boxes: [{ x: 0, y: 1, w: 0.2, h: 0.2 }] });
         expect(JSON.stringify(out)).not.toContain('mia');
+    });
+});
+
+describe('words put in place by hand', () => {
+    const heads = { ratio: 4 / 3, boxes: [{ x: 0.1, y: 0.4, w: 0.2, h: 0.3 }, { x: 0.7, y: 0.4, w: 0.2, h: 0.3 }] };
+    const words: Words = { caption: 'At dawn, on the quiet side of the hill.', dialogue: [{ side: 'left', text: 'Where do you live?', head: 0 }, { side: 'right', text: '' }, { side: 'right', text: long, head: 1 }], heads };
+    const shrunk = (a: Box, b: Box) => hits({ x: a.x + 2, y: a.y + 2, w: a.w - 4, h: a.h - 4 }, b);
+    const where = ({ x, y, w, h, lines }: any) => ({ x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), lines });
+    const move = (words: Words, line: number | undefined, dx: number, dy: number, w = 440, h = 330) => {
+        const layout = place(words, w, h);
+        return moveWords(holdWords(words, layout, w, h), layout.items.find(i => i.line === line)!, dx, dy, w, h);
+    };
+    it('move only the box that was dragged, by the distance it was dragged', () => {
+        const before = place(words).items.map(where), after = place(move(words, 0, 30, 60)).items.map(where);
+        expect(after[1]).toEqual({ ...before[1], x: before[1].x + 30, y: before[1].y + 60 });
+        expect([after[0], after[2]]).toEqual([before[0], before[2]]);
+    });
+    it('stay inside the panel, and in the corner they were pushed into, at every size', () => {
+        const moved = move(move(words, 2, 9999, 9999), undefined, 9999, -9999);
+        for (const [w, h] of [[440, 330], [400, 300], [700, 525]]) {
+            const { items } = place(moved, w, h);
+            expect(items[0].x + items[0].w).toBeCloseTo(w);
+            expect(items[0].y).toBe(0);
+            expect(items[2].x + items[2].w).toBeCloseTo(w);
+            expect(items[2].y + items[2].h).toBeCloseTo(h);
+        }
+    });
+    it('may sit on a head, and then have no tail when it is the one who speaks', () => {
+        const alone = { ...words, caption: '', dialogue: [words.dialogue[0]] }, at = place(alone).items[0], [face] = headsIn(heads, 440, 330);
+        const [item] = place(move(alone, 0, face.x - at.x, face.y + face.h / 2 - at.y - at.h / 2 + 10)).items;
+        expect(hits(item, face)).toBe(true);
+        expect(item.tail).toBeUndefined();
+    });
+    it('step aside on a smaller panel instead of covering a face or each other, unless they were put there', () => {
+        const near = holdWords(words, place(words, 580, 326), 580, 326);
+        const faces = headsIn(heads, 332, 187), { items } = placeWords(near, 332, 187, { size: 12, smallest: 11 }, measure);
+        items.forEach((a, i) => {
+            for (const face of faces) expect(hits(a, face)).toBe(false);
+            for (const b of items.slice(i + 1)) expect(shrunk(a, b)).toBe(false);
+        });
+        const layout = place(words, 580, 326), [first, , last] = layout.items;
+        const onTop = moveWords(holdWords(words, layout, 580, 326), last, first.x - last.x, first.y - last.y, 580, 326);
+        const small = placeWords(onTop, 332, 187, { size: 12, smallest: 11 }, measure).items;
+        expect(shrunk(small[0], small[2])).toBe(true);
+    });
+    it('leave room for a line that is added later', () => {
+        const moved = move({ ...words, dialogue: [words.dialogue[0]] }, 0, 40, 0);
+        const { items } = place({ ...moved, dialogue: [...moved.dialogue, { side: 'right', text: 'Up there!', head: 1 }] });
+        expect(where(items[1])).toEqual(where(place(moved).items[1]));
+        expect(hits(items[2], items[0]) || hits(items[2], items[1])).toBe(false);
+    });
+    it('are kept with the panel through new words, a translation, undo and the reading link, until the app places them again', () => {
+        const panel = S.newPanel({ id: 'p', picture: 'art', characters: [{ id: 'mia', side: 'left' }], caption: 'Dawn.', dialogue: [{ characterId: 'mia', text: 'Hi' }] });
+        const moved = S.placeByHand(panel, move(S.letteringOf(panel), 0, 25, 25));
+        expect(moved.dialogue[0]).toMatchObject({ characterId: 'mia', text: 'Hi' });
+        const story = S.applyTranslation({ ...S.newStory(), panels: [moved] }, 'es-ES', ['T', 'Alba.', 'Hola', ...Array(9).fill('')]);
+        const spots = { captionAt: moved.captionAt, dialogue: [{ at: moved.dialogue[0].at }] };
+        expect(S.letteringOf(moved, S.wordsOf(story, moved))).toMatchObject({ ...spots, caption: 'Alba.' });
+        expect(S.publicStory(story).panels[0]).toMatchObject({ ...spots, caption: 'Alba.' });
+        expect(S.isTranslated(story, 'es-ES')).toBe(true);
+        expect(S.planOf(story, moved)).toBe(S.planOf(story, panel));
+        expect(S.isPlacedByHand(moved)).toBe(true);
+        expect(S.placeByApp(moved)).toEqual(panel);
+    });
+    it('reach the reading link as safe numbers', () => {
+        const at = { x: '<b>', y: 7, wide: -1, more: 'secret' } as any;
+        const [out] = S.publicStory({ ...S.newStory(), panels: [S.newPanel({ picture: 'art', caption: 'A', captionAt: at, held: { width: 'x', size: 1e9, letters: 99 } as any, dialogue: [{ characterId: 'x', text: 'Hi', at }] })] }).panels;
+        expect(out).toMatchObject({ captionAt: { x: 0, y: 1, wide: 0.2 }, held: { width: 100, size: 100, letters: 1 } });
+        expect(out.dialogue[0].at).toEqual({ x: 0, y: 1, wide: 0.2 });
+        expect(JSON.stringify(out)).not.toContain('secret');
     });
 });

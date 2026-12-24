@@ -7,9 +7,12 @@ interface LoginPageProps {
   onBack: () => void;
   onSuccess: () => void;
   onSwitchToSignup: () => void;
+  onForgotPassword: (email: string) => void;
+  /** Good news to show above the form, such as a changed password */
+  notice?: string;
 }
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onSuccess, onSwitchToSignup }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onSuccess, onSwitchToSignup, onForgotPassword, notice }) => {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,6 +96,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onSuccess, onSwitc
             <p className="text-gray-400">{t('login.auto4', 'Log in to continue your creative journey.')}</p>
           </div>
 
+          {notice && (
+            <div role="status" className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm rounded-lg">
+              {notice}
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-5">
 
             <div className="space-y-1">
@@ -127,6 +136,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBack, onSuccess, onSwitc
                   required
                   minLength={6}
                 />
+              </div>
+              <div className="text-right pt-1">
+                <button type="button" onClick={() => onForgotPassword(email)} className="text-sm text-purple-400 font-semibold hover:text-purple-300 transition-colors">
+                  {t('login.forgot', 'Forgot password?')}
+                </button>
               </div>
             </div>
 

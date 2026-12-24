@@ -13,6 +13,8 @@ const ALLOWED: Record<string, string> = {
     '/sign-up/email': 'POST',
     '/sign-in/social': 'POST',
     '/sign-out': 'POST',
+    '/request-password-reset': 'POST',
+    '/reset-password': 'POST',
 };
 
 /** Neon Auth's address follows from the database's, so every preview uses its own copy of the accounts. */

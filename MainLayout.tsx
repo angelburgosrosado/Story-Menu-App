@@ -11,6 +11,7 @@ import { Home } from './Home';
 import { SignupPage } from './SignupPage';
 import { viewAfterSignIn } from './signIn';
 import { LoginPage } from './LoginPage';
+import { ForgotPasswordPage, ResetPasswordPage } from './PasswordResetPages';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { PrivacyPolicy, TermsOfService, CookiePolicy, DMCA } from './LegalPages';
@@ -40,7 +41,9 @@ const getActiveSkin = (): 'comic' | 'kid-story' => {
 // The new Studio is the 'studio' view. The earlier one (StudioComponent) stays in 'classic' for older comics, plans and billing.
 export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNode }) => {
     const { t, i18n } = useTranslation();
-    const [currentView, setCurrentView] = useState<'home' | 'studio' | 'classic' | 'reader' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'progress'>((viewAfterSignIn() || 'home') as any);
+    const [currentView, setCurrentView] = useState<'home' | 'studio' | 'classic' | 'reader' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'forgot' | 'reset' | 'progress'>((viewAfterSignIn() || 'home') as any);
+    const [forgotEmail, setForgotEmail] = useState('');
+    const [passwordChanged, setPasswordChanged] = useState(false);
     const [selectedStoryId, setSelectedStoryId] = useState<number | null>(null);
     const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(getActiveSkin);
     const [tokenBalance, setTokenBalance] = useState<number | null>(null);
@@ -235,7 +238,11 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
             <main>
                 {currentView === 'home' && <Home onNavigate={handleNavigate} />}
                 {currentView === 'signup' && <SignupPage onBack={() => handleNavigate('home')} onSuccess={() => handleNavigate('studio')} onSwitchToLogin={() => handleNavigate('login')} />}
-                {currentView === 'login' && <LoginPage onBack={() => handleNavigate('home')} onSuccess={() => handleNavigate('studio')} onSwitchToSignup={() => handleNavigate('signup')} />}
+                {currentView === 'login' && <LoginPage onBack={() => handleNavigate('home')} onSuccess={() => handleNavigate('studio')} onSwitchToSignup={() => handleNavigate('signup')}
+                    onForgotPassword={email => { setForgotEmail(email); setPasswordChanged(false); handleNavigate('forgot'); }}
+                    notice={passwordChanged ? t('reset.done', 'Your password was changed. Sign in with the new one.') : undefined} />}
+                {currentView === 'forgot' && <ForgotPasswordPage email={forgotEmail} onBack={() => handleNavigate('login')} />}
+                {currentView === 'reset' && <ResetPasswordPage onDone={() => { setPasswordChanged(true); handleNavigate('login'); }} onAskAgain={() => handleNavigate('forgot')} />}
                 {currentView === 'studio' && skin === 'writers-journal' && <WritersJournalDashboard onNavigate={handleNavigate} />}
                 {currentView === 'studio' && skin === 'kid-story' && <KidStoryDashboard onNavigate={handleNavigate} />}
                 {currentView === 'studio' && skin === 'comic' && <Suspense fallback={null}><Studio onNavigate={handleNavigate} /></Suspense>}

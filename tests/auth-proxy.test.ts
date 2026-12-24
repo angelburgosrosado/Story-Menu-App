@@ -31,6 +31,15 @@ describe('sign-in', () => {
         expect(String(url)).toBe(`${neonAuthUrl()}/sign-in/email`);
         expect(init.headers).toMatchObject({ Cookie: '__Secure-neon-auth.x=2', Origin: 'https://story.menu' });
     });
+    it.each(['request-password-reset', 'reset-password'])('passes on %s', async path => {
+        neon.mockResolvedValue(new Response('{"status":true}', { headers: { 'Content-Type': 'application/json' } }));
+        const sent = path === 'reset-password' ? { token: 'from-the-email', newPassword: 'tidepools-2' } : { email: 'a@b.c', redirectTo: 'https://story.menu/reset-password' };
+        const res = await fetch(`${base}/api/auth/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://story.menu' }, body: JSON.stringify(sent) });
+        expect(res.status).toBe(200);
+        const [url, init] = neon.mock.calls[0] as any;
+        expect(String(url)).toBe(`${neonAuthUrl()}/${path}`);
+        expect(JSON.parse(init.body)).toEqual(sent);
+    });
     it('answers for nothing else, and not for other websites', async () => {
         expect((await fetch(`${base}/api/auth/admin/list-users`)).status).toBe(404);
         expect((await fetch(`${base}/api/auth/constructor`)).status).toBe(404);

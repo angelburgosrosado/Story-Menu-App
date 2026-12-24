@@ -1,9 +1,10 @@
 /** The steps that call an AI service. Each one saves its result into the session it started from. */
 import * as api from './api';
+import { comicFile } from './comics';
 import { fromDataUrl, shrink, toDataUrl, toWav } from './pictures';
 import type { Session } from './session';
 import {
-    applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, childNote, linesToTranslate, MAX_PHOTOS, missingForPlan, newPicture, newSheet, numberLines,
+    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, changePanel, Character, childNote, findPanel, isCover, linesToTranslate, MAX_PHOTOS, missingForPlan, needsDrawing, newPicture, newSheet, numberLines,
     planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords,
 } from './story';
 import type { CastMember, Place, Story } from './types';
@@ -41,6 +42,14 @@ export const findCast = (session: Session) => session.run('read', async () => {
 
 const safetyFor = (people: CastMember[]) => childNote(people.filter(p => p.under18).map(p => p.name || 'This person'));
 
+/** Puts someone from an earlier comic in this one, with a copy of their drawing, so either comic can be deleted */
+export const reuseCharacter = (session: Session, character: Character) => session.run('reuse', async () => {
+    const drawing = await comicFile(character.comic, character.member.sheet!);
+    if (!drawing) throw new api.ApiError(`The drawing of ${character.member.name} is still on the device it was made on.`, 0, 'elsewhere');
+    const file = await session.addFile(drawing);
+    session.update(s => addCharacter(s, character, file));
+});
+
 type Kind = 'cast' | 'places';
 export const drawSheet = (session: Session, kind: Kind, id: string, providers: api.Providers | null) => session.run(`sheet:${id}`, async () => {
     const { story } = session;
@@ -51,31 +60,38 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
     const mayUsePhotos = !story.minors || minorsAllowed(providers, 'image');
     const photos = mayUsePhotos ? (await Promise.all(item.photos.slice(0, 3).map(p => sendable(session.photo, p)))).filter((p): p is string => !!p) : [];
     const cast = kind === 'cast' ? [item as CastMember] : [];
+    // Someone from an earlier comic is redrawn from how they looked there
+    const reused = cast[0]?.reused;
+    const lookIsChild = !!reused?.fromPhoto && (!!story.minors || cast[0].under18);
+    const look = reused && (!lookIsChild || minorsAllowed(providers, 'image')) ? await sendable(session.file, reused.file) : null;
+    const fromPhoto = photos.length > 0 || (!!look && reused!.fromPhoto);
     const url = await api.drawPicture({
         type: kind === 'cast' ? 'character-sheet' : 'place-sheet',
         artStyle: artDirection(story), aspectRatio: '4:3',
         ...(kind === 'places' && { places: [{ id, name: item.name, description: item.description, landmarks: (item as Place).landmarks }] }),
-        prompt: kind === 'cast' ? [`CHARACTER: ${item.name}. ${item.description}`, safetyFor(cast)].filter(Boolean).join('\n') : `Name of the place: ${item.name}.`,
-        ...(photos.length && { references: photos.map(image => ({ role: 'photo', id, name: item.name, image })) }),
-        containsMinors: photos.length > 0 && !!story.minors,
+        prompt: kind === 'cast' ? [`CHARACTER: ${item.name}. ${item.description}`,
+            look && 'Redraw the same character from the reference, now in the art style above. Where the words here differ from the reference, follow the words.', safetyFor(cast)].filter(Boolean).join('\n') : `Name of the place: ${item.name}.`,
+        ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(image => ({ role: 'photo', id, name: item.name, image }))] }),
+        containsMinors: lookIsChild && !!look || photos.length > 0 && !!story.minors,
     });
     const sheet = await keepDrawing(session, url);
-    const change = <T extends CastMember | Place>(items: T[]) => items.map(x => x.id === id ? newSheet(x, sheet, photos.length > 0) : x);
+    const change = <T extends CastMember | Place>(items: T[]) => items.map(x => x.id === id ? newSheet(x, sheet, fromPhoto) : x);
     session.update(s => kind === 'cast' ? { ...s, cast: change(s.cast) } : { ...s, places: change(s.places) });
 });
 
 /** Draws every person and place that has no drawing yet, one after another. Stops at the first problem. */
 export const drawSheets = (session: Session, providers: api.Providers | null) => session.run('sheets', async () => {
-    const todo = (s: Story) => [...s.cast.map(c => ['cast', c] as const), ...s.places.map(p => ['places', p] as const)].filter(([, x]) => !x.sheet);
+    const todo = (s: Story) => [...s.cast.map(c => ['cast', c] as const), ...s.places.map(p => ['places', p] as const)].filter(([, x]) => needsDrawing(s, x));
     for (const [kind, { id }] of todo(session.story)) if (!await drawSheet(session, kind, id, providers)) return;
 });
 
-/** Names and describes who and where from the idea alone, for a story without photos */
+/** Names and describes who and where from the idea alone, around the people already in it */
 export const suggestCast = (session: Session) => session.run('suggest', async () => {
     const { story } = session;
     need(story.premise.trim() ? null : 'Say what happens in the story first.');
-    const suggestion = await api.suggestCast({ premise: story.premise, genre: story.genre, tone: story.mood, language: languageName(story.language) });
-    session.update(s => applySuggestion(s, suggestion));
+    const known = story.cast.length > 0;
+    const suggestion = await api.suggestCast({ cast: story.cast.map(({ name, description }) => ({ name, description })), premise: story.premise, genre: story.genre, tone: story.mood, language: languageName(story.language) });
+    session.update(s => applySuggestion(s, suggestion, known));
 });
 
 export const planStory = (session: Session) => session.run('plan', async () => {
@@ -90,27 +106,28 @@ export const planStory = (session: Session) => session.run('plan', async () => {
     session.update(s => applyStoryboard(s, board));
 });
 
+/** Draws a panel, or a cover with the id front or back */
 export const drawPanel = (session: Session, id: string) => session.run(`panel:${id}`, async () => {
     const { story } = session;
-    const panel = story.panels.find(p => p.id === id);
+    const panel = findPanel(story, id);
     if (!panel || panel.kept) return;
-    need(panel.action.trim() ? null : 'Say what the picture shows in the storyboard first.');
+    need(panel.action.trim() ? null : isCover(id) ? 'Say what the picture shows first.' : 'Say what the picture shows in the storyboard first.');
     const plan = planOf(story, panel);
     const images = await Promise.all(referencesFor(story, panel).map(async ({ file, ...ref }) => ({ ...ref, image: await sendable(session.file, file) })));
     const references = images.filter(r => r.image);
     const fromPhoto = references.some(r => r.fromPhoto);
     const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
     const url = await api.drawPicture({
-        type: 'panel', artStyle: artDirection(story), aspectRatio: ratioOf(story.panels, id),
+        type: isCover(id) ? `${id}-cover` : 'panel', artStyle: artDirection(story), aspectRatio: ratioOf(story.panels, id),
         panel: { placeId: panel.placeId, shot: panel.shot, time: panel.time, characters: panel.characters, action: panel.action },
         cast: people.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         prompt: safetyFor(people),
         references: references.map(({ fromPhoto: _, ...ref }) => ref),
-        containsMinors: fromPhoto && !!story.minors,
+        containsMinors: fromPhoto && (!!story.minors || people.some(p => p.under18)),
     });
     const picture = await keepDrawing(session, url);
-    session.update(s => ({ ...s, panels: s.panels.map(p => p.id === id ? newPicture(p, picture, fromPhoto, plan) : p) }));
+    session.update(s => changePanel(s, id, p => newPicture(p, picture, fromPhoto, plan)));
 });
 
 const stopping = new WeakSet<Session>();

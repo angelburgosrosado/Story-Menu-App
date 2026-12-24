@@ -22,7 +22,9 @@ interface Drawn {
     fromPhoto: boolean;
     kept: boolean;
 }
-export interface CastMember extends Drawn { under18: boolean }
+/** Where someone from an earlier comic came from, and the drawing that shows how they look */
+export interface Reused { id: string; title: string; file: string; artStyle: string; fromPhoto: boolean }
+export interface CastMember extends Drawn { under18: boolean; reused?: Reused }
 export interface Place extends Drawn { landmarks: string[] }
 
 export interface Panel {
@@ -43,6 +45,10 @@ export interface Panel {
     /** Narration, with the words it reads, so changed words are noticed */
     narration: { file: string; words: string } | null;
 }
+
+export type CoverKind = 'front' | 'back';
+/** Covers are planned and drawn like panels. The caption holds the line under the title, or the words on the back. */
+export type Covers = Record<CoverKind, Panel>;
 
 export interface Translation {
     title: string;
@@ -71,6 +77,8 @@ export interface Story {
     cast: CastMember[];
     places: Place[];
     panels: Panel[];
+    /** Missing until the story is planned or a cover is changed */
+    covers?: Covers;
     translations: Record<string, Translation>;
 }
 
@@ -86,4 +94,5 @@ export interface PublicPanel {
     caption: string;
     dialogue: { side: Side; text: string }[];
 }
-export interface PublicStory { title: string; language: string; panels: PublicPanel[] }
+export interface PublicCover { picture: string; description: string; line: string }
+export interface PublicStory { title: string; language: string; panels: PublicPanel[]; front: PublicCover | null; back: PublicCover | null }

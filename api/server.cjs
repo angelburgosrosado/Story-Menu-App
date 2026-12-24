@@ -90072,7 +90072,7 @@ var SUGGESTION_SCHEMA = object({
     name: text("A short name"),
     description: text("How to draw them: apparent age, build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences."),
     under18: { type: "boolean", description: "Always false for an animal or a creature" }
-  }), "One to four"),
+  }), "At most four"),
   places: list(object({
     name: text("What to call it, two to four words"),
     description: text("What the place is, its light and colors. One or two sentences."),
@@ -90082,6 +90082,7 @@ var SUGGESTION_SCHEMA = object({
 var suggestionRequest = (body) => {
   const premise = words(body.premise, 4e3);
   if (!premise) throw bad("Say what the story is about.");
+  const known = readCast((Array.isArray(body.cast) ? body.cast : []).map((c, i) => ({ ...c, id: `known-${i}` })));
   const extra = [["Genre", words(body.genre, 80)], ["Tone", words(body.tone, 80)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}
 `).join("");
   return {
@@ -90089,17 +90090,20 @@ var suggestionRequest = (body) => {
     prompt: `Suggest who is in this comic and where it happens, so an artist can draw them the same way in every panel.
 
 STORY: ${premise}
-${extra}
-Include everyone the story mentions, with the names it gives them. Pets and creatures that matter count as people. Add someone only when the story cannot work without them.
+${extra}${known.length ? `
+ALREADY IN IT, do not list them again:
+${known.map((c) => `- ${c.name || "unnamed"}. ${c.description}`).join("\n")}
+` : ""}
+${known.length ? "List only the others the story mentions, or nobody when it needs nobody else." : "Include everyone the story mentions, with the names it gives them."} Pets and creatures that matter count as people. Add someone only when the story cannot work without them.
 Make each one easy to tell apart by shape and color. Do not use characters, brands or real people from anywhere else unless the story names them.
 At most four people and two places. Write in ${words(body.language, 40) || "English"}.`
   };
 };
-var tidySuggestion = (answer) => {
+var tidySuggestion = (answer, known = false) => {
   const items = (value) => Array.isArray(value) ? value : [];
   const people = items(answer?.people).slice(0, 6).map((p) => ({ name: words(p?.name, 80), description: words(p?.description), under18: p?.under18 === true })).filter((p) => p.description);
   const places = items(answer?.places).slice(0, 4).map((p) => ({ name: words(p?.name, 80), description: words(p?.description), landmarks: items(p?.landmarks).slice(0, 6).map((l) => words(l, 120)).filter(Boolean) })).filter((p) => p.description);
-  if (!people.length || !places.length) throw new AiError("failed", "The suggestion came back incomplete. Please try again.");
+  if (!people.length && !known || !places.length) throw new AiError("failed", "The suggestion came back incomplete. Please try again.");
   return { people, places };
 };
 var SHOTS = ["wide", "full", "medium", "close-up", "over-the-shoulder", "high-angle", "low-angle"];
@@ -90127,7 +90131,17 @@ var storyboardRequest = (body) => {
       action: text("What the picture shows, in English, for the artist. No lettering."),
       caption: text("Narrator text, at most 20 words. Empty when the picture says enough."),
       dialogue: list(object({ characterId, text: text("At most 15 words") }), "Speech in reading order. Empty when nobody speaks.")
-    }))
+    })),
+    frontCover: object({
+      placeId: { type: "string", enum: places.map((p) => p.id) },
+      characters: list(object({ id: characterId, side: { type: "string", enum: SIDES } }), "The one to three who matter most"),
+      action: text("One striking picture that sums up the story without giving away the ending, in English, for the artist. No lettering.")
+    }),
+    backCover: object({
+      placeId: { type: "string", enum: places.map((p) => p.id) },
+      action: text("A quiet picture of a place or an object from the story, with nobody in it, in English. No lettering."),
+      words: text("What it says on the back to make someone want to read it, at most 35 words. Do not give away the ending.")
+    })
   });
   const extra = [["Genre", words(body.genre, 80)], ["Tone", words(body.tone, 80)], ["Readers", words(body.audience, 120)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n");
   const prompt = `Plan a comic of exactly ${count2} panels, with a beginning, a middle and an ending.
@@ -90147,25 +90161,35 @@ RULES
 3. Open each new place with a wide shot. Vary the shots after that.
 4. Each panel follows from the one before it. Objects people hold or wear stay with them until the story changes that. The time of day only moves on when the story does.
 5. A character who speaks is visible in that panel.
-6. Write captions and dialogue in ${words(body.language, 40) || "English"}. Write actions in English.`;
+6. Write captions, dialogue and the words on the back cover in ${words(body.language, 40) || "English"}. Write actions in English.`;
   return { request: { prompt, schema }, count: count2, cast, places };
 };
 var tidyStoryboard = (board, plan) => {
   const known = (id) => plan.cast.some((c) => c.id === id);
+  const placeOf = (part) => plan.places.some((p) => p.id === part?.placeId) ? part.placeId : plan.places[0].id;
+  const whoIn = (part) => (Array.isArray(part?.characters) ? part.characters : []).filter((c, at, all) => known(c.id) && all.findIndex((o) => o.id === c.id) === at).map((c) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : "center" }));
   const panels = (Array.isArray(board?.panels) ? board.panels : []).slice(0, plan.count).map((panel, i) => ({
     number: i + 1,
-    placeId: plan.places.some((p) => p.id === panel.placeId) ? panel.placeId : plan.places[0].id,
+    placeId: placeOf(panel),
     shot: SHOTS.includes(panel.shot) ? panel.shot : "medium",
     time: TIMES.includes(panel.time) ? panel.time : "day",
-    characters: (panel.characters || []).filter((c, at, all) => known(c.id) && all.findIndex((o) => o.id === c.id) === at).map((c) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : "center" })),
+    characters: whoIn(panel),
     action: words(panel.action, 1e3),
     caption: words(panel.caption, 400),
     dialogue: (panel.dialogue || []).filter((d) => known(d.characterId) && words(d.text)).map((d) => ({ characterId: d.characterId, text: words(d.text, 300) }))
   }));
   if (panels.length < plan.count) throw new AiError("failed", "The storyboard came back incomplete. Please try again.");
-  return { title: words(board.title, 120), panels };
+  const [front, back] = [board.frontCover, board.backCover];
+  return {
+    title: words(board.title, 120),
+    panels,
+    covers: {
+      front: { placeId: placeOf(front), characters: whoIn(front), action: words(front?.action, 1e3) || panels[0].action },
+      back: { placeId: placeOf(back), action: words(back?.action, 1e3) || "The place, quiet and empty, after the story.", words: words(back?.words, 400) }
+    }
+  };
 };
-var DRAWING_TYPES = ["panel", "character-sheet", "place-sheet"];
+var DRAWING_TYPES = ["panel", "front-cover", "back-cover", "character-sheet", "place-sheet"];
 var ROLES = {
   character: (name) => `character sheet of ${name || "a character"}, the only guide to their face, hair, build and clothes`,
   place: (name) => `${name || "the place"}, the only guide to where fixed things stand`,
@@ -90190,7 +90214,8 @@ var drawingRequest = (body) => {
   });
   const scene = words(body.prompt, 4e3);
   const panel = body.panel;
-  if (type === "panel" ? !words(panel?.action) && !scene : !scene && !references.length) throw bad("Say what to draw.");
+  const isSheet = type.endsWith("-sheet");
+  if (!isSheet ? !words(panel?.action) && !scene : !scene && !references.length) throw bad("Say what to draw.");
   const lines = [`ART STYLE: ${words(body.artStyle, 300) || "comic book illustration"}.`];
   if (type === "character-sheet") {
     lines.push(`Draw a character sheet of one character on a plain background: full body from the front, full body from the side, and a close-up of the face. Same face, hair or fur, and clothes in all three.`);
@@ -90200,6 +90225,8 @@ var drawingRequest = (body) => {
     if (place) lines.push(`PLACE: ${place.description}${place.landmarks.length ? ` From left to right: ${place.landmarks.join(", ")}.` : ""}`);
   } else {
     lines.push("Draw one single scene that fills the whole picture, right up to all four edges. No frame, border, outline or white margin around it, and no split into panels: the app adds the frame later.");
+    if (type === "front-cover") lines.push("It is the front cover of a comic book: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.");
+    if (type === "back-cover") lines.push("It is the back cover of a comic book: a quiet picture with little detail in the lower half, because words go there.");
     if (panel) {
       const place = places.find((p) => p.id === panel.placeId);
       if (place) lines.push(`PLACE: ${place.name} ${place.description}${place.landmarks.length ? ` Fixed things from left to right when seen from the front: ${place.landmarks.join(", ")}. Keep them where they are.` : ""}`);
@@ -90216,7 +90243,7 @@ ${people.map((c) => `- ${SIDES.includes(c.side) ? `${c.side} side: ` : ""}${c.na
   if (type === "panel") lines.push("Leave some calm space near the top for them.");
   return {
     containsMinors,
-    request: { prompt: lines.join("\n"), references, aspectRatio: body.aspectRatio || (type === "panel" ? "3:4" : "4:3"), draft: body.draft === true }
+    request: { prompt: lines.join("\n"), references, aspectRatio: body.aspectRatio || (isSheet ? "4:3" : "3:4"), draft: body.draft === true }
   };
 };
 
@@ -90901,9 +90928,16 @@ var spokenWords = (story, panel) => {
 };
 var clip = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
 var list2 = (value) => Array.isArray(value) ? value : [];
+var publicCover = (story, kind) => {
+  const cover = story.covers?.[kind];
+  if (!cover?.picture) return null;
+  return { picture: clip(cover.picture, 64), description: clip(cover.action, 1e3), line: clip(wordsOf(story, { ...cover, dialogue: list2(cover.dialogue) }).caption, 600) };
+};
 var publicStory = (story) => ({
   title: clip(titleOf(story), 200),
   language: clip(story.readIn, 20),
+  front: publicCover(story, "front"),
+  back: publicCover(story, "back"),
   panels: list2(story.panels).filter((p) => p?.picture).map((p) => {
     const safe = { ...p, characters: list2(p.characters), dialogue: list2(p.dialogue) };
     const words2 = wordsOf(story, safe);
@@ -90957,7 +90991,10 @@ var STORIES_SCHEMA = `
 `;
 var isUuid = (value) => typeof value === "string" && UUID.test(value);
 var text3 = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
-var publicFileIds = (story) => new Set(publicStory(story).panels.flatMap((p) => [p.picture, p.narration]).filter(Boolean));
+var publicFileIds = (story) => {
+  const { panels, front, back } = publicStory(story);
+  return new Set([...panels.flatMap((p) => [p.picture, p.narration]), front?.picture, back?.picture].filter(Boolean));
+};
 var createStoriesRouter = ({ getPool, requireUser }) => {
   const router12 = (0, import_express5.Router)();
   let tablesReady = null;
@@ -91009,6 +91046,13 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
       [owner(req), MAX_STORIES]
     );
     return res.json(rows.map((row) => ({ id: row.id, title: row.title, revision: row.revision, updatedAt: row.updated_at, shared: row.shared })));
+  }));
+  router12.get("/cast", withDb(async (db, req, res) => {
+    const { rows } = await db.query(
+      `SELECT id, title, updated_at, story->'cast' AS "cast", story->>'artStyle' AS art_style, story->'minors' AS minors FROM comics WHERE owner_email = $1 ORDER BY updated_at DESC LIMIT $2`,
+      [owner(req), MAX_STORIES]
+    );
+    return res.json(rows.map((row) => ({ id: row.id, title: row.title, updatedAt: row.updated_at, artStyle: row.art_style || "", minors: row.minors === true, cast: Array.isArray(row.cast) ? row.cast : [] })));
   }));
   router12.get("/:id", withDb(async (db, req, res) => {
     const { rows } = await db.query("SELECT story, revision, share_token FROM comics WHERE id = $1 AND owner_email = $2", [req.params.id, owner(req)]);
@@ -92709,7 +92753,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
     const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
     await chargeFor(req, "text", choice, ctx, 2e3);
     const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
-    return res.json({ ...tidySuggestion(value), provider, model });
+    return res.json({ ...tidySuggestion(value, Array.isArray(req.body.cast) && req.body.cast.length > 0), provider, model });
   }));
   app2.post("/api/ai/storyboard", requireUser, aiGenerationLimiter, aiHandler("Planning the storyboard", async (req, res) => {
     const plan = storyboardRequest(req.body);

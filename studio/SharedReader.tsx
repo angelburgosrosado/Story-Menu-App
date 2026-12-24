@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ApiError, shared } from './api';
 import { ComicPage, Lettering, StoredPicture } from './ComicPage';
+import { Cover } from './Covers';
 import type { PublicPanel, PublicStory } from './types';
 
 export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
@@ -66,9 +67,11 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
                         {story.panels.some(p => p.narration) && <button type="button" className="btn main" lang="en" onClick={() => reading ? stop() : void readAloud()}>{reading ? 'Stop reading' : 'Read aloud'}</button>}
                     </div>
                     {soundFailed && <p className="notice" role="alert" lang="en">The narrator couldn’t be played.</p>}
+                    {story.front && <Cover kind="front" load={load} picture={story.front.picture} alt={story.front.description} title={story.title} line={story.front.line} />}
                     {story.panels.length ? <ComicPage panels={story.panels} render={(p: PublicPanel) => (
                         <div id={`panel-${p.id}`} className={`comic-panel ${reading === p.id ? 'is-read' : ''}`}><StoredPicture load={load} id={p.picture} alt={p.description} /><Lettering words={p} /></div>
                     )} /> : <p lang="en">Nothing has been drawn yet. Come back soon.</p>}
+                    {story.back && <Cover kind="back" load={load} picture={story.back.picture} alt={story.back.description} title={story.title} line={story.back.line} />}
                 </>}
                 <p className="made" lang="en">Made with <a href="/">Story.Menu</a></p>
             </main>

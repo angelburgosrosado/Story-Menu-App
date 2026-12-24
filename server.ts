@@ -1127,7 +1127,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
         const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
         await chargeFor(req, 'text', choice, ctx, 2000);
         const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
-        return res.json({ ...tidySuggestion(value), provider, model });
+        return res.json({ ...tidySuggestion(value, Array.isArray(req.body.cast) && req.body.cast.length > 0), provider, model });
     }));
 
     app.post('/api/ai/storyboard', requireUser, aiGenerationLimiter, aiHandler('Planning the storyboard', async (req, res) => {

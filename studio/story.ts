@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import type { CastMember, Panel, Photo, Place, PublicStory, SetAside, Shot, Side, Step, Story, Time } from './types';
+import type { CastMember, CoverKind, Covers, Panel, Photo, Place, PublicCover, PublicStory, SetAside, Shot, Side, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -73,6 +73,70 @@ export const isEmpty = (s: Story) => !s.photos.length && !s.premise.trim() && !s
 export const replaceIn = <T extends { id: string }>(items: T[], id: string, change: Partial<NoInfer<T>>): T[] =>
     items.map(item => item.id === id ? { ...item, ...change } : item);
 
+// ── Covers ──────────────────────────────────────────────────────────────────
+
+export const COVERS: Record<CoverKind, string> = { front: 'Front cover', back: 'Back cover' };
+export const isCover = (id: string): id is CoverKind => id === 'front' || id === 'back';
+
+/** The covers of a story, or a first plan for them when it has none yet */
+export const coversOf = (s: Story): Covers => s.covers || {
+    front: newPanel({
+        id: 'front', shot: 'full', placeId: s.places[0]?.id || '', characters: s.cast.slice(0, 3).map((c, i) => ({ id: c.id, side: (['left', 'right', 'center'] as const)[i] })),
+        action: s.premise.trim() ? `The moment that sums up the story: ${s.premise.trim().slice(0, 400)}` : '',
+    }),
+    back: newPanel({ id: 'back', shot: 'wide', placeId: s.places[0]?.id || '', action: 'The place, quiet and empty, after the story.' }),
+};
+export const findPanel = (s: Story, id: string): Panel | undefined => isCover(id) ? coversOf(s)[id] : s.panels.find(p => p.id === id);
+/** Changes one panel or cover */
+export const changePanel = (s: Story, id: string, change: (panel: Panel) => Panel): Story => {
+    if (!isCover(id)) return { ...s, panels: s.panels.map(p => p.id === id ? change(p) : p) };
+    const covers = coversOf(s);
+    return { ...s, covers: { ...covers, [id]: change(covers[id]) } };
+};
+const mapPanels = (s: Story, change: (panel: Panel) => Panel): Story =>
+    ({ ...s, panels: s.panels.map(change), ...(s.covers && { covers: { front: change(s.covers.front), back: change(s.covers.back) } }) });
+/** Every panel, and the covers after them */
+const drawnParts = (s: Story): Panel[] => s.covers ? [...s.panels, s.covers.front, s.covers.back] : s.panels;
+
+/** How big the title is, as a share of the cover's width, so long titles still fit */
+export const coverTitleSize = (title: string): number => {
+    const letter = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(title) ? 1 : 0.74;
+    const longest = letter === 1 ? 1 : Math.max(1, ...title.split(/\s+/).map(w => w.length));
+    return Math.min(0.16, 0.9 / (longest * letter), Math.sqrt(0.36 / (Math.max(1, title.length) * letter)));
+};
+
+// ── Characters from earlier comics ──────────────────────────────────────────
+
+/** What is known about one of someone's comics when looking for its characters */
+export interface CastSource { id: string; title: string; artStyle: string; minors: boolean | null; updatedAt: number; cast: CastMember[] }
+export interface Character { key: string; comic: string; title: string; artStyle: string; minors: boolean; member: CastMember }
+
+const originOf = (c: CastMember) => c.reused?.id || c.id;
+/** Everyone who has been drawn, once each, as they looked last */
+export const collectCharacters = (sources: CastSource[]): Character[] => {
+    const found = new Map<string, Character>();
+    for (const s of [...sources].sort((a, b) => b.updatedAt - a.updatedAt)) for (const member of s.cast || []) {
+        const key = originOf(member);
+        if (member.sheet && member.name?.trim() && !found.has(key)) found.set(key, { key, comic: s.id, title: s.title, artStyle: s.artStyle, minors: !!s.minors, member });
+    }
+    return [...found.values()];
+};
+export const hasCharacter = (s: Story, key: string): boolean => s.cast.some(c => originOf(c) === key);
+
+/** Adds someone from an earlier comic, with their drawing already copied into this one as `file` */
+export const addCharacter = (s: Story, { key, title, artStyle, minors, member }: Character, file: string): Story => hasCharacter(s, key) ? s : {
+    ...s,
+    minors: member.fromPhoto && (minors || member.under18) ? true : s.minors,
+    cast: [...s.cast, newMember({
+        name: member.name, description: member.description, under18: member.under18, sheet: file, fromPhoto: member.fromPhoto,
+        reused: { id: key, title, file, artStyle, fromPhoto: member.fromPhoto },
+    })],
+};
+/** Someone still shown the way they were drawn in an earlier comic, in another style than this one */
+export const inOldStyle = (s: Story, item: CastMember | Place): boolean =>
+    'reused' in item && !!item.reused && item.sheet === item.reused.file && item.reused.artStyle !== s.artStyle;
+export const needsDrawing = (s: Story, item: CastMember | Place): boolean => !item.sheet || (!item.kept && inOldStyle(s, item));
+
 // ── Photos to cast ──────────────────────────────────────────────────────────
 
 /** Turns a reading of the photos into cast and places. `sent` are the photos in the order they were sent. */
@@ -83,7 +147,7 @@ export const applyReading = (story: Story, reading: any, sent: Photo[]): Story =
         ...story,
         // The person's own "yes" is never turned into a "no" by a guess
         minors: story.minors || people.some(p => p.looksUnder18),
-        cast: people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos) })),
+        cast: [...story.cast.filter(c => c.reused), ...people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos) }))],
         places: ((reading.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks, photos: ids(p.photos) })),
         photos: story.photos.map(photo => {
             const at = sent.findIndex(s => s.id === photo.id);
@@ -92,15 +156,18 @@ export const applyReading = (story: Story, reading: any, sent: Photo[]): Story =
     };
 };
 
-/** Turns cast and places suggested from the idea into ones that can be edited and drawn. What the person added meanwhile stays. */
-export const applySuggestion = (story: Story, suggestion: any): Story => ({
+/** Turns cast and places suggested from the idea into ones that can be edited and drawn. What the person added meanwhile stays.
+    `known` says the cast was sent along, so the people suggested come on top of it. */
+export const applySuggestion = (story: Story, suggestion: any, known = false): Story => ({
     ...story,
-    cast: story.cast.length ? story.cast : ((suggestion.people || []) as any[]).map(p => newMember({ name: p.name, description: p.description, under18: !!p.under18 })),
+    cast: story.cast.length && !known ? story.cast : [...story.cast, ...((suggestion.people || []) as any[])
+        .filter(p => !story.cast.some(c => c.name.trim().toLowerCase() === String(p.name).trim().toLowerCase()))
+        .map(p => newMember({ name: p.name, description: p.description, under18: !!p.under18 }))],
     places: story.places.length ? story.places : ((suggestion.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks })),
 });
 
-/** Pictures a story needs: every panel, and one reference drawing for each person and place */
-export const picturesNeeded = (s: Story): number => (s.panels.length || s.panelCount) + (s.cast.length || 2) + (s.places.length || 1);
+/** Pictures a story needs: every panel, and one reference drawing for each person and place that has none */
+export const picturesNeeded = (s: Story): number => (s.panels.length || s.panelCount) + (s.cast.length ? s.cast.filter(c => needsDrawing(s, c)).length : 2) + (s.places.length || 1);
 
 /** Where someone left off, and how to say it */
 export const progressOf = (s: Story): { step: Step; text: string } => {
@@ -113,7 +180,7 @@ export const progressOf = (s: Story): { step: Step; text: string } => {
 };
 /** The picture that stands for a story in a list */
 export const coverOf = (s: Story): { file: string; kind: 'drawing' | 'photo' } | null => {
-    const drawing = s.panels.find(p => p.picture)?.picture || [...s.cast, ...s.places].find(x => x.sheet)?.sheet;
+    const drawing = s.covers?.front.picture || s.panels.find(p => p.picture)?.picture || [...s.cast, ...s.places].find(x => x.sheet)?.sheet;
     if (drawing) return { file: drawing, kind: 'drawing' };
     return s.photos[0] ? { file: s.photos[0].id, kind: 'photo' } : null;
 };
@@ -137,6 +204,10 @@ export const applyStoryboard = (story: Story, board: any): Story => ({
     panels: (board.panels as any[]).map(p => newPanel({
         placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
     })),
+    covers: board.covers && {
+        front: newPanel({ id: 'front', shot: 'full', placeId: board.covers.front.placeId, characters: board.covers.front.characters, action: board.covers.front.action }),
+        back: newPanel({ id: 'back', shot: 'wide', placeId: board.covers.back.placeId, action: board.covers.back.action, caption: board.covers.back.words }),
+    },
 });
 
 // ── Storyboard ──────────────────────────────────────────────────────────────
@@ -175,11 +246,11 @@ export const newPicture = (panel: Panel, picture: string, fromPhoto: boolean, dr
 
 /** Takes a person or place out of the story without leaving panels that point at nothing */
 export const removeMember = (s: Story, id: string): Story => ({
-    ...s, cast: s.cast.filter(c => c.id !== id), panels: s.panels.map(p => placeCharacter(p, id, null)),
+    ...mapPanels(s, p => placeCharacter(p, id, null)), cast: s.cast.filter(c => c.id !== id),
 });
 export const removePlace = (s: Story, id: string): Story => {
     const places = s.places.filter(p => p.id !== id);
-    return { ...s, places, panels: s.panels.map(p => p.placeId === id ? { ...p, placeId: places[0]?.id || '' } : p) };
+    return { ...mapPanels(s, p => p.placeId === id ? { ...p, placeId: places[0]?.id || '' } : p), places };
 };
 
 export interface Warning { text: string; fix?: { label: string; apply: (s: Story) => Story } }
@@ -231,7 +302,7 @@ export const planOf = (story: Story, panel: Panel): string => {
 };
 export const planChanged = (story: Story, panel: Panel): boolean => !!panel.picture && panel.drawnFrom !== planOf(story, panel);
 
-export type AspectRatio = '16:9' | '4:3';
+export type AspectRatio = '16:9' | '4:3' | '3:4';
 /** Wide panels get a full row, the others stand in pairs. A panel without a partner gets a full row too. */
 export const pageRows = <T extends { shot: string }>(panels: T[]): { panels: { panel: T; index: number }[]; ratio: AspectRatio }[] => {
     const rows: { panels: { panel: T; index: number }[]; ratio: AspectRatio }[] = [];
@@ -243,20 +314,23 @@ export const pageRows = <T extends { shot: string }>(panels: T[]): { panels: { p
     }
     return rows;
 };
-export const ratioOf = (panels: Panel[], id: string): AspectRatio =>
-    pageRows(panels).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
+export const ratioOf = (panels: Panel[], id: string): AspectRatio => isCover(id) ? '3:4'
+    : pageRows(panels).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
 
-export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel'; id?: string; name?: string; file: string; fromPhoto: boolean }
+export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel' | 'style'; id?: string; name?: string; file: string; fromPhoto: boolean }
 
-/** What a panel is drawn from: who is in it, where it is, and the last finished panel in the same place */
+/** What a panel or cover is drawn from: who is in it, where it is, and the last finished panel in the same place */
 export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const at = story.panels.findIndex(p => p.id === panel.id);
     const cast = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet);
     const place = story.places.find(p => p.id === panel.placeId);
-    const before = story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId);
+    const front = panel.id === 'back' && coversOf(story).front;
+    const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId);
     const scene: ReferencePlan[] = [
         ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto }] : []),
         ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto }] : []),
+        // Both covers belong together
+        ...(front && front.picture ? [{ role: 'style' as const, file: front.picture, fromPhoto: front.fromPhoto }] : []),
     ];
     return [
         ...cast.slice(0, MAX_REFERENCES - scene.length).map(m => ({ role: 'character' as const, id: m.id, name: m.name, file: m.sheet!, fromPhoto: m.fromPhoto })),
@@ -286,11 +360,11 @@ export const wordsOf = (story: Story, panel: Panel): { caption: string; dialogue
 export const titleOf = (story: Story): string => (story.readIn !== story.language && story.translations?.[story.readIn]?.title) || story.title;
 
 export const isTranslated = (story: Story, language: string): boolean => language === story.language
-    || story.panels.every(p => story.translations[language]?.panels[p.id]?.from === originalWords(p));
+    || drawnParts(story).every(p => (!p.caption.trim() && !p.dialogue.length) || story.translations[language]?.panels[p.id]?.from === originalWords(p));
 
 /** Every line to translate, numbered, so the answer can be put back in place */
 export const linesToTranslate = (story: Story): string[] =>
-    [story.title || 'Untitled', ...story.panels.flatMap(p => [p.caption, ...p.dialogue.map(d => d.text)])].map(l => l.replace(/\s+/g, ' ').trim());
+    [story.title || 'Untitled', ...drawnParts(story).flatMap(p => [p.caption, ...p.dialogue.map(d => d.text)])].map(l => l.replace(/\s+/g, ' ').trim());
 
 export const numberLines = (lines: string[]): string => lines.map((l, i) => l && `${i + 1}. ${l}`).filter(Boolean).join('\n');
 
@@ -307,7 +381,7 @@ export const readNumberedLines = (answer: string, lines: string[]): string[] | n
 
 export const applyTranslation = (story: Story, language: string, translated: string[]): Story => {
     const rest = translated.slice(1);
-    const panels = Object.fromEntries(story.panels.map(p => {
+    const panels = Object.fromEntries(drawnParts(story).map(p => {
         const caption = rest.shift()!;
         return [p.id, { from: originalWords(p), caption, lines: p.dialogue.map(() => rest.shift()!) }];
     }));
@@ -324,11 +398,10 @@ export const spokenWords = (story: Story, panel: Panel): string => {
 
 /** Photos and set-aside drawings stay on the device that added them */
 export const forAccount = (s: Story): Story => ({
-    ...s,
+    ...mapPanels(s, p => ({ ...p, previous: null })),
     photos: [],
     cast: s.cast.map(c => ({ ...c, photos: [], previous: null })),
     places: s.places.map(p => ({ ...p, photos: [], previous: null })),
-    panels: s.panels.map(p => ({ ...p, previous: null })),
 });
 
 /** Puts this device's photos and set-aside drawings back into a story that came from the account */
@@ -342,26 +415,37 @@ export const withDeviceParts = (saved: Story, local: Story | undefined): Story =
         cast: keep(saved.cast, local.cast, o => ({ photos: o.photos, previous: o.previous })),
         places: keep(saved.places, local.places, o => ({ photos: o.photos, previous: o.previous })),
         panels: keep(saved.panels, local.panels, o => ({ previous: o.previous })),
+        ...(saved.covers && local.covers && { covers: {
+            front: { ...saved.covers.front, previous: local.covers.front.previous }, back: { ...saved.covers.back, previous: local.covers.back.previous },
+        } }),
     };
 };
 
 /** Files the account keeps a copy of */
 export const accountFiles = (s: Story): string[] => [...new Set([
-    ...s.cast.map(c => c.sheet), ...s.places.map(p => p.sheet), ...s.panels.flatMap(p => [p.picture, p.narration?.file]),
+    ...s.cast.flatMap(c => [c.sheet, c.reused?.file]), ...s.places.map(p => p.sheet), ...drawnParts(s).flatMap(p => [p.picture, p.narration?.file]),
 ].filter((f): f is string => !!f))];
 
 /** Every file a story uses on this device */
 export const deviceFiles = (s: Story): string[] => [...new Set([
-    ...accountFiles(s), ...s.photos.map(p => p.id), ...[...s.cast, ...s.places, ...s.panels].map(x => x.previous?.file).filter((f): f is string => !!f),
+    ...accountFiles(s), ...s.photos.map(p => p.id), ...[...s.cast, ...s.places, ...drawnParts(s)].map(x => x.previous?.file).filter((f): f is string => !!f),
 ])];
 
 const clip = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
 const list = (value: unknown): any[] => Array.isArray(value) ? value : [];
 
+const publicCover = (story: Story, kind: CoverKind): PublicCover | null => {
+    const cover = story.covers?.[kind];
+    if (!cover?.picture) return null;
+    return { picture: clip(cover.picture, 64), description: clip(cover.action, 1000), line: clip(wordsOf(story, { ...cover, dialogue: list(cover.dialogue) }).caption, 600) };
+};
+
 /** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */
 export const publicStory = (story: Story): PublicStory => ({
     title: clip(titleOf(story), 200),
     language: clip(story.readIn, 20),
+    front: publicCover(story, 'front'),
+    back: publicCover(story, 'back'),
     panels: list(story.panels).filter((p: Panel) => p?.picture).map((p: Panel) => {
         const safe: Panel = { ...p, characters: list(p.characters), dialogue: list(p.dialogue) };
         const words = wordsOf(story, safe);

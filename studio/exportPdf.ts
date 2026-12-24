@@ -1,6 +1,6 @@
 /** Makes the comic into a PDF. Words are drawn with the browser's own text, so every language comes out right. */
 import type { Words } from './ComicPage';
-import { pageRows } from './story';
+import { coverTitleSize, pageRows } from './story';
 
 const [PAGE_W, PAGE_H, MARGIN, GAP] = [612, 792, 36, 10]; // US Letter, in points
 const PIXELS = 2.6; // picture dots per point, about 190 dpi
@@ -76,14 +76,57 @@ const drawPanel = async (picture: Blob, words: Words, w: number, h: number): Pro
     return canvas;
 };
 
-export const makePdf = async (title: string, panels: { shot: string; picture: Blob; words: Words }[]): Promise<Blob> => {
+/** A cover fills the whole sheet. The title sits at the top of the front, the words near the bottom. */
+const drawCover = async (picture: Blob, title: string, line: string, back: boolean): Promise<HTMLCanvasElement> => {
+    const canvas = await drawPanel(picture, { caption: '', dialogue: [] }, PAGE_W, PAGE_H);
+    const ctx = canvas.getContext('2d')!;
+    const measure = (s: string) => ctx.measureText(s).width;
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    if (title.trim() && !back) {
+        let size = coverTitleSize(title) * PAGE_W, lines: string[] = [];
+        for (; size > 14; size *= 0.94) {
+            ctx.font = `800 ${size}px "Anybody Variable", "Arial Black", sans-serif`;
+            lines = wrap(measure, title, PAGE_W * 0.9);
+            if (Math.max(...lines.map(measure)) <= PAGE_W * 0.92 && lines.length * size <= PAGE_H * 0.36) break;
+        }
+        ctx.strokeStyle = '#161A2B';
+        ctx.lineWidth = size * 0.2;
+        ctx.fillStyle = '#FFD21F';
+        const at = (i: number) => PAGE_H * 0.045 + size * (i * 1.02 + 0.5);
+        lines.forEach((l, i) => ctx.strokeText(l, PAGE_W / 2, at(i)));
+        lines.forEach((l, i) => ctx.fillText(l, PAGE_W / 2, at(i)));
+    }
+    if (line.trim()) {
+        const size = 19, lead = size * 1.3, pad = 16;
+        ctx.font = `700 ${size}px ${FONT}`;
+        const lines = wrap(measure, line, PAGE_W * 0.76 - pad * 2);
+        const w = Math.max(...lines.map(measure)) + pad * 2, h = lines.length * lead + pad * 1.4;
+        const [x, y] = [(PAGE_W - w) / 2, PAGE_H * 0.95 - h];
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = '#161A2B';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, w, h);
+        ctx.fillStyle = '#161A2B';
+        lines.forEach((l, i) => ctx.fillText(l, PAGE_W / 2, y + pad * 0.7 + lead * (i + 0.5)));
+    }
+    return canvas;
+};
+
+interface CoverSheet { picture: Blob; line: string }
+export const makePdf = async (title: string, panels: { shot: string; picture: Blob; words: Words }[], front?: CoverSheet, back?: CoverSheet): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');
     await document.fonts?.load(`700 12px "Comic Neue"`).catch(() => []);
+    if (front) await document.fonts?.load(`800 12px "Anybody Variable"`, title).catch(() => []);
     const doc = new jsPDF({ unit: 'pt', format: [PAGE_W, PAGE_H] });
     doc.setProperties({ title: title || 'Comic', creator: 'Story.Menu' });
     const width = PAGE_W - MARGIN * 2;
     let y = MARGIN;
-    if (title.trim()) {
+    if (front) {
+        doc.addImage(await drawCover(front.picture, title, front.line, false), 'JPEG', 0, 0, PAGE_W, PAGE_H);
+        doc.addPage();
+    } else if (title.trim()) {
         const canvas = document.createElement('canvas');
         canvas.width = width * PIXELS;
         canvas.height = 44 * PIXELS;
@@ -109,6 +152,10 @@ export const makePdf = async (title: string, panels: { shot: string; picture: Bl
             doc.setLineWidth(2).setDrawColor('#161A2B').rect(x, y, w, h);
         }
         y += h + GAP;
+    }
+    if (back) {
+        doc.addPage();
+        doc.addImage(await drawCover(back.picture, title, back.line, true), 'JPEG', 0, 0, PAGE_W, PAGE_H);
     }
     return doc.output('blob');
 };

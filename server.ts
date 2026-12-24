@@ -2583,7 +2583,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     });
 
     // simulated TTS audio narration generation
-    app.post('/api/narration/generate-audio', async (req, res): Promise<any> => {
+    app.post('/api/narration/generate-audio', requireUser, async (req, res): Promise<any> => {
         const { text, voiceId, projectId, parentContentId } = req.body;
         const jobId = crypto.randomUUID();
         const assetId = crypto.randomUUID();
@@ -2741,7 +2741,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     });
 
     // Create Simulated Generation Action
-    app.post('/api/image/generate-panel', async (req, res): Promise<any> => {
+    app.post('/api/image/generate-panel', requireUser, async (req, res): Promise<any> => {
         const { projectId, panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } = req.body;
         const jobId = crypto.randomUUID();
         const requestId = crypto.randomUUID();
@@ -2800,7 +2800,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         return res.json({ success: true, asset, panelRequest });
     });
 
-    app.post('/api/image/generate-cover', async (req, res): Promise<any> => {
+    app.post('/api/image/generate-cover', requireUser, async (req, res): Promise<any> => {
         const { projectId, title, subtitle, styleId, personaIds } = req.body;
         const jobId = crypto.randomUUID();
         const requestId = crypto.randomUUID();
@@ -2853,7 +2853,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     });
 
     // ─── Async generation job endpoints (BullMQ-backed) ────────────────────
-    app.post('/api/image/generate-panel/async', async (req, res): Promise<any> => {
+    app.post('/api/image/generate-panel/async', requireUser, async (req, res): Promise<any> => {
         const { projectId, panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } = req.body;
         if (!projectId || !panelTitle) {
             return res.status(400).json({ error: 'Missing projectId or panelTitle' });
@@ -2900,7 +2900,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         return res.json({ success: true, jobId, requestId, assetId, status: 'pending', queueJobId: id });
     });
 
-    app.post('/api/image/generate-cover/async', async (req, res): Promise<any> => {
+    app.post('/api/image/generate-cover/async', requireUser, async (req, res): Promise<any> => {
         const { projectId, title, subtitle, styleId, personaIds } = req.body;
         if (!projectId || !title) {
             return res.status(400).json({ error: 'Missing projectId or title' });
@@ -2946,7 +2946,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         return res.json({ success: true, jobId, requestId, assetId, status: 'pending', queueJobId: id });
     });
 
-    app.post('/api/narration/generate-audio/async', async (req, res): Promise<any> => {
+    app.post('/api/narration/generate-audio/async', requireUser, async (req, res): Promise<any> => {
         const { text, voiceId, projectId, parentContentId } = req.body;
         if (!text) {
             return res.status(400).json({ error: 'Missing text' });

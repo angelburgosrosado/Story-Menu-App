@@ -157,6 +157,18 @@ describe('sending photos', () => {
     });
 });
 
+describe('the earlier picture and narration addresses', () => {
+    const request = { projectId: 'p1', panelTitle: 'Page 1', title: 'Reef', text: 'Hello', beatSummary: 'A reef' };
+    const records = async () => (await sql(`SELECT (SELECT count(*) FROM image_generation_jobs) + (SELECT count(*) FROM narration_jobs) AS n`)).rows[0].n;
+    it.each(['image/generate-panel', 'image/generate-cover', 'narration/generate-audio'].flatMap(path => [path, `${path}/async`]))('%s needs an account', async (path) => {
+        const before = Number(await records());
+        expect((await call('POST', `/api/${path}`, {}, request)).status).toBe(401);
+        expect(Number(await records())).toBe(before);
+        expect((await call('POST', `/api/${path}`, ana, request)).status).toBe(200);
+        expect(Number(await records())).toBe(before + 1);
+    });
+});
+
 describe('paying', () => {
     it('charges the listed price whatever the browser says', async () => {
         stripe.create.mockResolvedValue({ client_secret: 'secret' });

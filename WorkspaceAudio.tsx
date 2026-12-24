@@ -131,6 +131,8 @@ export const WorkspaceAudio: React.FC<WorkspaceAudioProps> = ({
             durationMs: data.durationMs
           };
         }
+      } else if (res.status === 401) {
+        alert('Sign in to add narration.');
       }
     } catch (e) {
       console.error("Failed to execute TTS generation", e);

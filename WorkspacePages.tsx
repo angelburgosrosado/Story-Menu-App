@@ -189,6 +189,8 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
         fetchJobs();
         // Invoke local callback to refresh state
         onGenerateSinglePage('story', activePage.pageIndex, activePage.type, rewrite);
+      } else if (response.status === 401) {
+        alert('Sign in to build your pages.');
       }
     } catch (e) {
       console.error(e);
@@ -215,6 +217,8 @@ export const WorkspacePages: React.FC<WorkspacePagesProps> = ({
       if (response.ok) {
         fetchJobs();
         onGenerateSinglePage('cover', 0, 'cover');
+      } else if (response.status === 401) {
+        alert('Sign in to build your pages.');
       }
     } catch (e) {
       console.error(e);

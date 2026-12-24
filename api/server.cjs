@@ -94145,7 +94145,7 @@ ${text4}
       return res.json(DEFAULT_SOUNDTRACKS);
     }
   });
-  app2.post("/api/narration/generate-audio", async (req, res) => {
+  app2.post("/api/narration/generate-audio", requireUser, async (req, res) => {
     const { text: text4, voiceId, projectId, parentContentId } = req.body;
     const jobId = import_crypto11.default.randomUUID();
     const assetId = import_crypto11.default.randomUUID();
@@ -94290,7 +94290,7 @@ ${text4}
       return res.json([]);
     }
   });
-  app2.post("/api/image/generate-panel", async (req, res) => {
+  app2.post("/api/image/generate-panel", requireUser, async (req, res) => {
     const { projectId, panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } = req.body;
     const jobId = import_crypto11.default.randomUUID();
     const requestId = import_crypto11.default.randomUUID();
@@ -94371,7 +94371,7 @@ ${text4}
     }
     return res.json({ success: true, asset, panelRequest });
   });
-  app2.post("/api/image/generate-cover", async (req, res) => {
+  app2.post("/api/image/generate-cover", requireUser, async (req, res) => {
     const { projectId, title, subtitle, styleId, personaIds } = req.body;
     const jobId = import_crypto11.default.randomUUID();
     const requestId = import_crypto11.default.randomUUID();
@@ -94444,7 +94444,7 @@ ${text4}
     }
     return res.json({ success: true, asset, coverRequest });
   });
-  app2.post("/api/image/generate-panel/async", async (req, res) => {
+  app2.post("/api/image/generate-panel/async", requireUser, async (req, res) => {
     const { projectId, panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } = req.body;
     if (!projectId || !panelTitle) {
       return res.status(400).json({ error: "Missing projectId or panelTitle" });
@@ -94510,7 +94510,7 @@ ${text4}
     const id = await enqueueGenerationJob({ kind: "panel", jobId, requestId, assetId, projectId, payload: { panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } });
     return res.json({ success: true, jobId, requestId, assetId, status: "pending", queueJobId: id });
   });
-  app2.post("/api/image/generate-cover/async", async (req, res) => {
+  app2.post("/api/image/generate-cover/async", requireUser, async (req, res) => {
     const { projectId, title, subtitle, styleId, personaIds } = req.body;
     if (!projectId || !title) {
       return res.status(400).json({ error: "Missing projectId or title" });
@@ -94574,7 +94574,7 @@ ${text4}
     const id = await enqueueGenerationJob({ kind: "cover", jobId, requestId, assetId, projectId, payload: { title, subtitle, styleId, personaIds } });
     return res.json({ success: true, jobId, requestId, assetId, status: "pending", queueJobId: id });
   });
-  app2.post("/api/narration/generate-audio/async", async (req, res) => {
+  app2.post("/api/narration/generate-audio/async", requireUser, async (req, res) => {
     const { text: text4, voiceId, projectId, parentContentId } = req.body;
     if (!text4) {
       return res.status(400).json({ error: "Missing text" });

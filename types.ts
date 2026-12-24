@@ -315,6 +315,7 @@ export interface Persona {
     sort_order: number;
     status: 'Active' | 'Archived';
     created_at?: string;
+    canEdit?: boolean; // true for characters the signed-in person made
 }
 
 export interface ReferenceImage {

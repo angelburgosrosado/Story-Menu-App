@@ -86,7 +86,7 @@ const SUGGESTION_SCHEMA = object({
         name: text('A short name'),
         description: text('How to draw them: apparent age, build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences.'),
         under18: { type: 'boolean', description: 'Always false for an animal or a creature' },
-    }), 'One to four'),
+    }), 'At most four'),
     places: list(object({
         name: text('What to call it, two to four words'),
         description: text('What the place is, its light and colors. One or two sentences.'),
@@ -97,24 +97,26 @@ const SUGGESTION_SCHEMA = object({
 export const suggestionRequest = (body: any): TextRequest & { schema: any } => {
     const premise = words(body.premise, 4000);
     if (!premise) throw bad('Say what the story is about.');
+    const known = readCast((Array.isArray(body.cast) ? body.cast : []).map((c: any, i: number) => ({ ...c, id: `known-${i}` })));
     const extra = [['Genre', words(body.genre, 80)], ['Tone', words(body.tone, 80)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}\n`).join('');
     return {
         schema: SUGGESTION_SCHEMA,
         prompt: `Suggest who is in this comic and where it happens, so an artist can draw them the same way in every panel.
 
 STORY: ${premise}
-${extra}
-Include everyone the story mentions, with the names it gives them. Pets and creatures that matter count as people. Add someone only when the story cannot work without them.
+${extra}${known.length ? `\nALREADY IN IT, do not list them again:\n${known.map(c => `- ${c.name || 'unnamed'}. ${c.description}`).join('\n')}\n` : ''}
+${known.length ? 'List only the others the story mentions, or nobody when it needs nobody else.' : 'Include everyone the story mentions, with the names it gives them.'} Pets and creatures that matter count as people. Add someone only when the story cannot work without them.
 Make each one easy to tell apart by shape and color. Do not use characters, brands or real people from anywhere else unless the story names them.
 At most four people and two places. Write in ${words(body.language, 40) || 'English'}.`,
     };
 };
 
-export const tidySuggestion = (answer: any): CastSuggestion => {
+/** `known` says the story already has a cast, so it is fine to suggest nobody new */
+export const tidySuggestion = (answer: any, known = false): CastSuggestion => {
     const items = (value: any): any[] => Array.isArray(value) ? value : [];
     const people = items(answer?.people).slice(0, 6).map(p => ({ name: words(p?.name, 80), description: words(p?.description), under18: p?.under18 === true })).filter(p => p.description);
     const places = items(answer?.places).slice(0, 4).map(p => ({ name: words(p?.name, 80), description: words(p?.description), landmarks: items(p?.landmarks).slice(0, 6).map(l => words(l, 120)).filter(Boolean) })).filter(p => p.description);
-    if (!people.length || !places.length) throw new AiError('failed', 'The suggestion came back incomplete. Please try again.');
+    if ((!people.length && !known) || !places.length) throw new AiError('failed', 'The suggestion came back incomplete. Please try again.');
     return { people, places };
 };
 
@@ -136,6 +138,12 @@ export interface Panel {
     action: string;
     caption: string;
     dialogue: { characterId: string; text: string }[];
+}
+
+/** What the two covers show. The app writes the title and the words on them. */
+export interface Covers {
+    front: { placeId: string; characters: { id: string; side: string }[]; action: string };
+    back: { placeId: string; action: string; words: string };
 }
 
 const readCast = (value: any): CastMember[] => (Array.isArray(value) ? value : []).slice(0, 12)
@@ -169,6 +177,16 @@ export const storyboardRequest = (body: any): { request: TextRequest & { schema:
             caption: text('Narrator text, at most 20 words. Empty when the picture says enough.'),
             dialogue: list(object({ characterId, text: text('At most 15 words') }), 'Speech in reading order. Empty when nobody speaks.'),
         })),
+        frontCover: object({
+            placeId: { type: 'string', enum: places.map(p => p.id) },
+            characters: list(object({ id: characterId, side: { type: 'string', enum: SIDES } }), 'The one to three who matter most'),
+            action: text('One striking picture that sums up the story without giving away the ending, in English, for the artist. No lettering.'),
+        }),
+        backCover: object({
+            placeId: { type: 'string', enum: places.map(p => p.id) },
+            action: text('A quiet picture of a place or an object from the story, with nobody in it, in English. No lettering.'),
+            words: text('What it says on the back to make someone want to read it, at most 35 words. Do not give away the ending.'),
+        }),
     });
     const extra = [['Genre', words(body.genre, 80)], ['Tone', words(body.tone, 80)], ['Readers', words(body.audience, 120)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n');
     const prompt = `Plan a comic of exactly ${count} panels, with a beginning, a middle and an ending.
@@ -188,30 +206,39 @@ RULES
 3. Open each new place with a wide shot. Vary the shots after that.
 4. Each panel follows from the one before it. Objects people hold or wear stay with them until the story changes that. The time of day only moves on when the story does.
 5. A character who speaks is visible in that panel.
-6. Write captions and dialogue in ${words(body.language, 40) || 'English'}. Write actions in English.`;
+6. Write captions, dialogue and the words on the back cover in ${words(body.language, 40) || 'English'}. Write actions in English.`;
     return { request: { prompt, schema }, count, cast, places };
 };
 
-export const tidyStoryboard = (board: any, plan: { count: number; cast: CastMember[]; places: Place[] }): { title: string; panels: Panel[] } => {
+export const tidyStoryboard = (board: any, plan: { count: number; cast: CastMember[]; places: Place[] }): { title: string; panels: Panel[]; covers: Covers } => {
     const known = (id: any) => plan.cast.some(c => c.id === id);
+    const placeOf = (part: any): string => plan.places.some(p => p.id === part?.placeId) ? part.placeId : plan.places[0].id;
+    const whoIn = (part: any): Panel['characters'] => (Array.isArray(part?.characters) ? part.characters : []).filter((c: any, at: number, all: any[]) => known(c.id) && all.findIndex(o => o.id === c.id) === at)
+        .map((c: any) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : 'center' }));
     const panels = (Array.isArray(board?.panels) ? board.panels : []).slice(0, plan.count).map((panel: any, i: number): Panel => ({
         number: i + 1,
-        placeId: plan.places.some(p => p.id === panel.placeId) ? panel.placeId : plan.places[0].id,
+        placeId: placeOf(panel),
         shot: SHOTS.includes(panel.shot) ? panel.shot : 'medium',
         time: TIMES.includes(panel.time) ? panel.time : 'day',
-        characters: (panel.characters || []).filter((c: any, at: number, all: any[]) => known(c.id) && all.findIndex(o => o.id === c.id) === at)
-            .map((c: any) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : 'center' })),
+        characters: whoIn(panel),
         action: words(panel.action, 1000),
         caption: words(panel.caption, 400),
         dialogue: (panel.dialogue || []).filter((d: any) => known(d.characterId) && words(d.text)).map((d: any) => ({ characterId: d.characterId, text: words(d.text, 300) })),
     }));
     if (panels.length < plan.count) throw new AiError('failed', 'The storyboard came back incomplete. Please try again.');
-    return { title: words(board.title, 120), panels };
+    const [front, back] = [board.frontCover, board.backCover];
+    return {
+        title: words(board.title, 120), panels,
+        covers: {
+            front: { placeId: placeOf(front), characters: whoIn(front), action: words(front?.action, 1000) || panels[0].action },
+            back: { placeId: placeOf(back), action: words(back?.action, 1000) || 'The place, quiet and empty, after the story.', words: words(back?.words, 400) },
+        },
+    };
 };
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
 
-const DRAWING_TYPES = ['panel', 'character-sheet', 'place-sheet'];
+const DRAWING_TYPES = ['panel', 'front-cover', 'back-cover', 'character-sheet', 'place-sheet'];
 const ROLES: Record<string, (name: string) => string> = {
     character: name => `character sheet of ${name || 'a character'}, the only guide to their face, hair, build and clothes`,
     place: name => `${name || 'the place'}, the only guide to where fixed things stand`,
@@ -241,7 +268,8 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
 
     const scene = words(body.prompt, 4000);
     const panel = body.panel;
-    if (type === 'panel' ? !words(panel?.action) && !scene : !scene && !references.length) throw bad('Say what to draw.');
+    const isSheet = type.endsWith('-sheet');
+    if (!isSheet ? !words(panel?.action) && !scene : !scene && !references.length) throw bad('Say what to draw.');
 
     const lines = [`ART STYLE: ${words(body.artStyle, 300) || 'comic book illustration'}.`];
     if (type === 'character-sheet') {
@@ -252,6 +280,8 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
         if (place) lines.push(`PLACE: ${place.description}${place.landmarks.length ? ` From left to right: ${place.landmarks.join(', ')}.` : ''}`);
     } else {
         lines.push('Draw one single scene that fills the whole picture, right up to all four edges. No frame, border, outline or white margin around it, and no split into panels: the app adds the frame later.');
+        if (type === 'front-cover') lines.push('It is the front cover of a comic book: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.');
+        if (type === 'back-cover') lines.push('It is the back cover of a comic book: a quiet picture with little detail in the lower half, because words go there.');
         if (panel) {
             const place = places.find(p => p.id === panel.placeId);
             if (place) lines.push(`PLACE: ${place.name} ${place.description}${place.landmarks.length ? ` Fixed things from left to right when seen from the front: ${place.landmarks.join(', ')}. Keep them where they are.` : ''}`);
@@ -270,6 +300,6 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
 
     return {
         containsMinors,
-        request: { prompt: lines.join('\n'), references, aspectRatio: body.aspectRatio || (type === 'panel' ? '3:4' : '4:3'), draft: body.draft === true },
+        request: { prompt: lines.join('\n'), references, aspectRatio: body.aspectRatio || (isSheet ? '4:3' : '3:4'), draft: body.draft === true },
     };
 };

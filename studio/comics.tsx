@@ -10,6 +10,10 @@ import type { Story } from './types';
 
 export interface Comic { id: string; title: string; updatedAt: number; where: string }
 
+/** A drawing from any of someone's comics: from this browser, or from the account */
+export const comicFile = async (comic: string, file: string): Promise<Blob | null> =>
+    (await getFile(comic, file).catch(() => undefined)) || (getUser() ? cloud.getFile(comic, file).catch(() => null) : null);
+
 export const useComics = (account: Account | null) => {
     const [items, setItems] = useState<Comic[] | null>(null);
     const [error, setError] = useState<ApiError>();
@@ -39,7 +43,7 @@ export const ComicCard: React.FC<{ comic: Comic; open: (id: string) => void; chi
     }, [id, updatedAt]);
     const cover = story && coverOf(story);
     const kind = cover?.kind;
-    const load = useCallback(async (file: string) => (await getFile(id, file)) || (kind === 'photo' ? null : cloud.getFile(id, file)), [id, kind]);
+    const load = useCallback(async (file: string) => kind === 'photo' ? (await getFile(id, file)) || null : comicFile(id, file), [id, kind]);
     return (
         <li className="comic">
             <button type="button" className="open" onClick={() => open(id)}>

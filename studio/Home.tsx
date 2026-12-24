@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { calculateTokenCost } from '../pricingIntelligence';
 import { Account, refreshAccount } from './account';
 import { getChoices, Job, Providers, setChoice } from './api';
+import { Characters } from './Characters';
 import { ComicCard, useComics } from './comics';
 import { applyIdea, Idea, IDEAS, SAMPLE } from './ideas';
 import { findCast, minorsAllowed, suggestCast } from './make';
@@ -64,8 +65,8 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
         : usePhotos && story.minors === null ? 'Say whether anyone in the photos is under 18.' : '';
 
     const start = async () => {
-        // Ready-made ideas already know who is in them, so nothing has to be asked of an AI service yet
-        if (!usePhotos && hasCast) return begin('cast');
+        // Ready-made ideas already know who and where, so nothing has to be asked of an AI service yet
+        if (!usePhotos && hasCast && story.places.length) return begin('cast');
         if (!account) return signIn();
         if (usePhotos) { if (await findCast(draft)) begin('cast'); return; }
         begin('cast');
@@ -90,6 +91,7 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                     <PhotoTray session={draft} photos={story.photos} />
                     {note && <p className="notice" role="status">{note}</p>}
                     <div className="buttons">{picker(story.photos.length ? 'Add more photos' : 'Add photos', '')}<span className="quiet">Of the people and places, if you have them.</span></div>
+                    <Characters session={draft} view={view} account={account} />
                     {story.photos.length > 0 && <Under18 session={draft} minors={story.minors} />}
                     {mustDescribe && photos.length > 0 && <p className="notice">None of the connected AI services may see photos of children yet, so your photos stay on this device and the cast is made from your words.</p>}
                 </div>

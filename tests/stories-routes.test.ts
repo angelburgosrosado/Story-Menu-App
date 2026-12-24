@@ -66,6 +66,28 @@ describe('saved comics', () => {
         expect((await call('GET', `/shared/${token}/files/pic-1`)).status).toBe(404);
     });
 
+    it('lists the cast of every comic, for its owner only', async () => {
+        const id = ID.replace(/1$/, '2'), cast = [{ id: 'mia', name: 'Mia', sheet: 'sheet-1' }];
+        await call('PUT', `/${id}`, 'ana', { story: { ...comic, title: 'With Mia', artStyle: 'Noir ink', minors: true, cast }, revision: 0 });
+        expect((await call('GET', '/cast')).status).toBe(401);
+        expect((await call('GET', '/cast', 'ben')).body).toEqual([]);
+        const found = (await call('GET', '/cast', 'ana')).body;
+        expect(found[0]).toMatchObject({ id, title: 'With Mia', artStyle: 'Noir ink', minors: true, cast });
+        expect(found[1]).toMatchObject({ id: ID, cast: [], minors: false });
+        await call('DELETE', `/${id}`, 'ana');
+    });
+
+    it('shows a cover through the link only when it is part of the comic', async () => {
+        const id = ID.replace(/1$/, '3'), front = { id: 'front', picture: 'cover-1', caption: 'By Ana', action: 'Mia waves' };
+        await call('PUT', `/${id}`, 'ana', { story: { ...comic, covers: { front, back: { id: 'back', picture: null } } }, revision: 0 });
+        for (const file of ['cover-1', 'old-cover']) await call('PUT', `/${id}/files/${file}`, 'ana', { mimeType: 'image/jpeg', base64: JPEG });
+        const token = (await call('PUT', `/${id}/share`, 'ana', { on: true })).body.shareToken;
+        expect((await call('GET', `/shared/${token}`)).body).toMatchObject({ front: { picture: 'cover-1', line: 'By Ana' }, back: null });
+        expect((await call('GET', `/shared/${token}/files/cover-1`)).status).toBe(200);
+        expect((await call('GET', `/shared/${token}/files/old-cover`)).status).toBe(404);
+        await call('DELETE', `/${id}`, 'ana');
+    });
+
     it('clears unused drawings, and deletes everything with the comic', async () => {
         const tidy = async (who: string, revision: number) => (await call('POST', `/${ID}/tidy`, who, { revision, keep: ['pic-1'] })).body.removed;
         expect(await tidy('ana', 2)).toBe(0); // too recent

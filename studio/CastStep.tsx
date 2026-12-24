@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
+import { Characters } from './Characters';
 import { StoredPicture } from './ComicPage';
 import { drawSheet, drawSheets, minorsAllowed, planStory, suggestCast } from './make';
 import { StoryOptions } from './Options';
 import { Confirm, Problem, ScreenProps } from './parts';
-import { missingForPlan, newMember, newPlace, newSheet, removeMember, removePlace, replaceIn } from './story';
+import { inOldStyle, missingForPlan, needsDrawing, newMember, newPlace, newSheet, removeMember, removePlace, replaceIn } from './story';
 import type { CastMember, Place } from './types';
 
 /** Landmarks are typed as one line, so commas can be typed freely */
@@ -19,7 +20,7 @@ const Landmarks: React.FC<{ value: string[]; onChange: (landmarks: string[]) => 
 export const CastStep: React.FC<ScreenProps> = ({ session, view, account, providers, go, signIn }) => {
     const { story, busy, errors } = view;
     const all = [...story.cast, ...story.places];
-    const undrawn = all.filter(x => !x.sheet).length;
+    const undrawn = all.filter(x => needsDrawing(story, x)).length;
     const kept = all.filter(x => x.kept).length;
     const [planning, drawing] = [busy.has('plan'), busy.has('sheets')];
     const missing = missingForPlan(story);
@@ -43,6 +44,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
         const making = busy.has(`sheet:${item.id}`) || drawing;
         return (
             <>
+                {inOldStyle(story, item) && !item.kept && <p className="notice">This is how {item.name || 'this character'} looked in {(item as CastMember).reused!.artStyle.toLowerCase()}. Redraw to match this comic’s style.</p>}
                 <Problem error={errors[`sheet:${item.id}`]} signIn={signIn} />
                 <div className="buttons end">
                     {item.sheet && <button type="button" className="btn keep" aria-pressed={item.kept} onClick={() => change(kind, item.id, { kept: !item.kept })}>{item.kept ? 'Kept' : 'Keep'}</button>}
@@ -64,11 +66,11 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
             {!!story.minors && all.some(x => x.photos.length) && !!providers && !minorsAllowed(providers, 'image') && (
                 <div className="notice"><p>Photos of children aren’t sent to the drawing service. It draws from your words instead, so describe hair, clothes and colors.</p></div>
             )}
-            {!all.length && !!story.premise.trim() && (
+            {(!story.cast.length || !story.places.length) && !story.panels.length && !!story.premise.trim() && (
                 <section className="card stack">
-                    <p>{busy.has('suggest') ? 'Reading your idea and working out who is in it and where it happens.' : 'Nobody is here yet. The writer can suggest the cast and places from your idea, and you change whatever you like.'}</p>
+                    <p>{busy.has('suggest') ? 'Reading your idea and working out who is in it and where it happens.' : story.cast.length ? 'There is no place yet. The writer can suggest where it happens, and anyone else the story needs.' : 'Nobody is here yet. The writer can suggest the cast and places from your idea, and you change whatever you like.'}</p>
                     <Problem error={errors.suggest} signIn={signIn} />
-                    <div className="buttons"><button type="button" className="btn main" disabled={busy.has('suggest')} onClick={signedIn(() => { void suggestCast(session); })}>{busy.has('suggest') ? 'Suggesting the cast' : 'Suggest the cast and places'}</button></div>
+                    <div className="buttons"><button type="button" className="btn main" disabled={busy.has('suggest')} onClick={signedIn(() => { void suggestCast(session); })}>{busy.has('suggest') ? 'Suggesting the cast' : story.cast.length ? 'Suggest the rest' : 'Suggest the cast and places'}</button></div>
                 </section>
             )}
             <div className="cards">
@@ -90,6 +92,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                 ))}
                 <button type="button" className="add" onClick={() => session.update(s => ({ ...s, cast: [...s.cast, newMember()] }))}>Add a person or animal</button>
             </div>
+            <Characters session={session} view={view} account={account} />
             {story.places.map((p, i) => (
                 <section key={p.id} className="card flush place" aria-label={p.name || `Place ${i + 1}`}>
                     <div className="place-art">
@@ -118,7 +121,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                         ? <>
                             <button type="button" className={`btn ${undrawn ? '' : 'main'}`} onClick={() => go('board')}>Open the storyboard</button>
                             {planning ? <button type="button" className="btn" disabled>Planning the story</button>
-                                : <Confirm label="Plan it again" question={`This replaces all ${story.panels.length} panels, drawn ones too.`} confirm="Plan it again" onConfirm={plan} />}
+                                : <Confirm label="Plan it again" question={`This replaces all ${story.panels.length} panels, drawn ones too, and the covers.`} confirm="Plan it again" onConfirm={plan} />}
                         </>
                         : <button type="button" className={`btn ${undrawn ? '' : 'main'}`} disabled={!!missing || planning} onClick={plan}>{planning ? 'Planning the story' : 'Plan the story'}</button>}
                     <span role="status">{missing || (all.length ? `${kept} of ${all.length} kept` : '')}</span>

@@ -98,7 +98,7 @@ export const planStory = (session: Session) => session.run('plan', async () => {
     const { story } = session;
     need(missingForPlan(story));
     const board = await api.planStoryboard({
-        premise: story.premise, panelCount: story.panelCount, language: languageName(story.language),
+        premise: story.premise, panelCount: story.panelCount, readerChooses: !!story.readerChooses, language: languageName(story.language),
         cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         genre: story.genre, tone: story.mood, audience: audienceFor(story),

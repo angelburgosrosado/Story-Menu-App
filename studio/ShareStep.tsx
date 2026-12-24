@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { ComicPage, Lettering, StoredPicture } from './ComicPage';
+import { ReaderPages } from './Choice';
+import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
 import { makePdf } from './exportPdf';
 import { narrate, readIn } from './make';
 import { Confirm, Languages, Problem, ScreenProps } from './parts';
-import { coversOf, describePlan, isTranslated, SHOTS, spokenWords, titleOf, wordsOf } from './story';
+import { coversOf, describePlan, isTranslated, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
 import type { CoverKind, Panel } from './types';
 
 export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, signIn }) => {
     const { story, busy, errors, shareToken } = view;
     const [copied, setCopied] = useState('');
     const drawn = story.panels.filter(p => p.picture);
+    const { panels: shown, choice } = readable(story);
     const left = story.panels.length - drawn.length;
     const translated = story.readIn !== story.language;
     const lettering = (p: Panel) => {
@@ -23,7 +25,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
     );
     const silent = drawn.filter(p => { const w = spokenWords(story, p); return w && p.narration?.words !== w; }).length;
 
-    if (!drawn.length) return (
+    if (!shown.length) return (
         <main>
             <div className="intro"><h1 className="display small">Share your comic</h1><p>Finished panels show up here. Draw the first one to get started.</p></div>
             <div><button type="button" className="btn main" onClick={() => go('draw')}>Go to drawing</button></div>
@@ -39,10 +41,10 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
     });
     const download = () => session.run('pdf', async () => {
         const panels = [];
-        for (const p of drawn) {
+        for (const p of shown) {
             const picture = await session.file(p.picture!);
             if (!picture) throw new Error('One of the drawings is still on another device. Open the comic there and try again.');
-            panels.push({ shot: p.shot, picture, words: lettering(p) });
+            panels.push({ path: p.path, shot: p.shot, picture, words: lettering(p) });
         }
         const coverFor = async (kind: CoverKind) => {
             if (!covers[kind].picture) return undefined;
@@ -50,7 +52,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
             if (!picture) throw new Error('One of the covers is still on another device. Open the comic there and try again.');
             return { picture, line: wordsOf(story, covers[kind]).caption };
         };
-        const url = URL.createObjectURL(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back')));
+        const url = URL.createObjectURL(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }));
         const a = document.createElement('a');
         a.href = url;
         a.download = `${(titleOf(story) || 'comic').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.pdf`;
@@ -70,14 +72,13 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
             <div className="split">
                 <div className="page-column stack">
                     {coverOnPage('front')}
-                    <ComicPage panels={drawn} render={(p: Panel) => (
+                    <ReaderPages panels={shown} choice={choice} after={coverOnPage('back')} render={(p: Panel) => (
                         <div className="comic-panel"><StoredPicture load={session.file} id={p.picture!} alt={`${SHOTS[p.shot]} view. ${describePlan(story, p)}`} /><Lettering words={lettering(p)} /></div>
                     )} />
-                    {coverOnPage('back')}
                 </div>
                 <aside className="stack">
                     <h1 className="display small" dir="auto">{titleOf(story) || 'Your comic'}</h1>
-                    {left > 0 && <div className="notice"><p>{left === 1 ? '1 panel is' : `${left} panels are`} still in pencil, so {left === 1 ? 'it isn’t' : 'they aren’t'} in the comic yet.</p><button type="button" className="btn" onClick={() => go('draw')}>Keep drawing</button></div>}
+                    {left > 0 && <div className="notice"><p>{left === 1 ? '1 panel is' : `${left} panels are`} still in pencil, so {left === 1 ? 'it isn’t' : 'they aren’t'} in the comic yet.{story.choice && !choice && ' The question shows up once both endings have a drawing.'}</p><button type="button" className="btn" onClick={() => go('draw')}>Keep drawing</button></div>}
                     {!covers.front.picture && <div className="buttons"><button type="button" className="btn" onClick={() => go('draw')}>Add covers</button><span className="quiet">Under the page, when you draw.</span></div>}
                     {translated
                         ? <label className="field">Title in this language<input value={titleOf(story)} maxLength={120} onChange={e => session.update(s => {

@@ -15,7 +15,8 @@ export const AI_MODELS = {
     'claude-haiku-5-5': { type: 'text', costUsd: 0.0003 },
     
     // Audio/Voice Models (Cost per generation in USD)
-    'gemini-3.1-flash-tts-preview': { type: 'audio', costUsd: 0.01 },
+    'gemini-3.8-flash-lite-tts': { type: 'audio', costUsd: 0.01 }, // estimate: Google bills by token
+    'gpt-audio-1.5': { type: 'audio', costUsd: 0.015 }, // estimate: OpenAI bills by token, for about ten seconds of sound
     'eleven_flash_v2_5': { type: 'audio', costUsd: 0.01 }, // estimate: ElevenLabs bills by character
 };
 

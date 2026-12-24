@@ -98,7 +98,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
                             if (readAloud && !account) return signIn();
                             session.update(s => ({ ...s, readAloud }));
                             if (readAloud) void narrate(session);
-                        }} /><span><strong>Read aloud.</strong> A narrator reads each panel as it comes into view.</span></label>
+                        }} /><span><strong>Read aloud.</strong> An AI voice reads each panel as it comes into view.</span></label>
                         {busy.has('narrate') ? <p role="status">Recording the narrator. {silent} to go.</p>
                             : story.readAloud && silent > 0 && <div className="notice"><p>{silent === 1 ? '1 panel has' : `${silent} panels have`} no recording for these words yet.</p><button type="button" className="btn" onClick={() => account ? void narrate(session) : signIn()}>Record {silent === 1 ? 'it' : 'them'}</button></div>}
                         <Problem error={errors.narrate} signIn={signIn} />

@@ -58,7 +58,7 @@ export function resolveAIRoute(
     return {
         providerId: 'prov-google',
         modelId: isAudioWorkflow ? 'model-gemini-tts' : isImageWorkflow ? 'model-gemini-image' : 'model-gemini-flash',
-        modelSlug: isAudioWorkflow ? 'gemini-3.1-flash-tts-preview' : isImageWorkflow ? 'gemini-2.5-flash-image' : 'gemini-2.5-flash',
+        modelSlug: isAudioWorkflow ? 'gemini-3.8-flash-lite-tts' : isImageWorkflow ? 'gemini-2.5-flash-image' : 'gemini-2.5-flash',
         providerSlug: 'google-ai',
         resolvedBy: 'hardcoded_fallback'
     };

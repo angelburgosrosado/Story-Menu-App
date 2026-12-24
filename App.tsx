@@ -557,7 +557,7 @@ const App: React.FC = () => {
 
   const generateSpeech = async (text: string, voiceName: string): Promise<string> => {
     try {
-      await handleTokenDeduction('gemini-3.1-flash-tts-preview', 1); // 1 generation
+      await handleTokenDeduction('gemini-3.8-flash-lite-tts', 1); // 1 generation
       const geminiKey = localStorage.getItem('GEMINI_API_KEY') || '';
       const res = await fetch('/api/gemini/speech', {
         method: 'POST',

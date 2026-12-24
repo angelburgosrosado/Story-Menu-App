@@ -108,14 +108,14 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
                 </div>
             </div>
             <aside className="settings" aria-label={`Settings for ${name(panel).toLowerCase()}`}>
-                <div className="settings-body">
+                <div className="settings-body" key={panel.id}>
                     <h2 className="display small">{name(panel)}</h2>
-                    <Problem error={errors[`panel:${panel.id}`]} signIn={signIn} />
                     <p>{panel.kept ? `Kept ${cover ? 'covers' : 'panels'} are never redrawn. Press Kept to unlock it.` : drawing(panel) ? (cover ? 'Drawing from the cast and the place.' : 'Drawing from the cast, the place and the panel before it.')
                         : planChanged(story, panel) ? 'The plan, the cast or the place changed after this was drawn. Redraw it to match.' : panel.picture ? `Happy with it? Keep it, or redraw only this ${cover ? 'cover' : 'panel'}.` : cover ? 'Covers are optional. Each one is one more picture.' : 'Still a pencil plan.'}</p>
                     <PanelSettings session={session} story={story} panel={panel} cover={cover} />
                 </div>
                 <div className="settings-foot">
+                    <Problem error={errors[`panel:${panel.id}`]} signIn={signIn} />
                     {panel.previous && !panel.kept && <button type="button" className="btn wide" disabled={drawing(panel)} onClick={() => { const { file, fromPhoto, drawnFrom } = panel.previous!; change(newPicture(panel, file, fromPhoto, drawnFrom)); }}>Use the other drawing</button>}
                     <button type="button" className={`btn ${panel.picture ? '' : 'wide'}`} disabled={panel.kept || anyDrawing} onClick={() => draw(panel.id)}><Icon name="redraw" />{drawing(panel) ? 'Drawing' : panel.picture ? 'Redraw' : cover ? 'Draw this cover' : 'Draw this panel'}</button>
                     {panel.picture && <button type="button" className="btn keep" aria-pressed={panel.kept} disabled={drawing(panel)} onClick={() => change({ kept: !panel.kept })}>{panel.kept ? 'Kept' : 'Keep it'}</button>}

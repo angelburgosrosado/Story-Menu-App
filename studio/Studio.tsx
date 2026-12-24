@@ -5,7 +5,7 @@ import '@fontsource/comic-neue/700.css';
 import './studio.css';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { takeIdea } from '../homeIdea';
-import { Account, useAccount } from './account';
+import { Account, refreshAccount, useAccount } from './account';
 import { AiServices } from './AiServices';
 import { ApiError, getProviders, Providers } from './api';
 import { BoardStep } from './BoardStep';
@@ -189,6 +189,12 @@ const Open: React.FC<Omit<ScreenProps, 'view'> & { page: Page; keepTab: (id: str
         window.addEventListener('beforeunload', warn);
         return () => window.removeEventListener('beforeunload', warn);
     }, [unsaved, view.busy.size]);
+    // Drawing costs tokens, so the balance in the bar is asked for again after each job
+    const working = useRef(false);
+    useEffect(() => {
+        if (working.current && !busy.size && props.account) void refreshAccount();
+        working.current = busy.size > 0;
+    }, [busy, props.account]);
     return (
         <>
             <div className="toolbar">

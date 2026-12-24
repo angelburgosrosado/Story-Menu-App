@@ -4,6 +4,7 @@ import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
 import '@fontsource/comic-neue/700.css';
 import './studio.css';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { takeIdea } from '../homeIdea';
 import { useAccount } from './account';
 import { AiServices } from './AiServices';
 import { ApiError, getProviders, Providers } from './api';
@@ -18,7 +19,7 @@ import { PhotosStep } from './PhotosStep';
 import { Sample } from './Sample';
 import { SaveState, Session } from './session';
 import { ShareStep } from './ShareStep';
-import { progressOf } from './story';
+import { ART_STYLES, progressOf } from './story';
 import type { Step } from './types';
 
 const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
@@ -71,7 +72,10 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
     const recallDraft = useCallback(async () => {
         const id = localStorage.getItem(DRAFT);
         const saved = id && id !== recall().id ? await Session.load(id).catch(() => null) : null;
-        newDraft(saved && !saved.story.panels.length ? saved : undefined);
+        const idea = takeIdea();
+        // A line from the homepage is a new story. The draft it replaces stays in My comics.
+        const draft = newDraft(saved && !saved.story.panels.length && !idea?.premise ? saved : undefined);
+        if (idea) draft.update(s => ({ ...s, premise: idea.premise || s.premise, artStyle: idea.artStyle && idea.artStyle in ART_STYLES ? idea.artStyle : s.artStyle }));
     }, [newDraft]);
 
     // Opens the last comic once it is known who is here, and lets go of it when someone else signs in

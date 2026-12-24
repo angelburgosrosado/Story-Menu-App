@@ -1,28 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft } from 'lucide-react';
+import { AuthPage, FormProblem } from './AuthPage';
 import { requestPasswordReset, resetLinkFailure, resetPassword } from './signIn';
-
-const INPUT = 'w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all';
-const SUBMIT = 'w-full py-4 rounded-xl font-bold text-lg bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 hover:from-indigo-500 hover:via-purple-500 hover:to-pink-400 text-white transition-all disabled:opacity-50';
-const LABEL = 'block text-sm font-medium text-gray-300 ml-1 mb-1';
-const LINK = 'text-purple-400 font-semibold hover:text-purple-300 transition-colors';
-
-const Card = ({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) => (
-  <div className="min-h-screen w-full bg-slate-950 flex items-center justify-center p-8 font-sans text-white">
-    <div className="w-full max-w-md space-y-8">
-      <div>
-        <h2 className="text-3xl font-bold mb-2">{title}</h2>
-        <p className="text-gray-400">{intro}</p>
-      </div>
-      {children}
-    </div>
-  </div>
-);
-
-const Problem = ({ children }: { children: React.ReactNode }) => (
-  <div role="alert" className="p-3 bg-red-500/10 border border-red-500/20 text-red-400 text-sm rounded-lg">{children}</div>
-);
 
 /** Asks for the address and has a reset link sent to it */
 export const ForgotPasswordPage: React.FC<{ email: string; onBack: () => void }> = ({ email: typed, onBack }) => {
@@ -48,26 +27,25 @@ export const ForgotPasswordPage: React.FC<{ email: string; onBack: () => void }>
   };
 
   return (
-    <Card title={t('reset.forgotTitle', 'Forgot your password?')} intro={t('reset.forgotIntro', 'Enter your email and we will send you a link to choose a new one.')}>
-      <form onSubmit={send} className="space-y-5">
-        <div>
-          <label htmlFor="reset-email" className={LABEL}>{t('reset.email', 'Email address')}</label>
-          <input id="reset-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} className={INPUT} placeholder="alex@example.com" />
-        </div>
-        {error && <Problem>{error}</Problem>}
+    <AuthPage title={t('reset.forgotTitle', 'Forgot your password?')} intro={t('reset.forgotIntro', 'Enter your email and we will send you a link to choose a new one.')}>
+      <form onSubmit={send}>
+        <label className="field">{t('reset.email', 'Email address')}
+          <input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
+        </label>
+        {error && <FormProblem>{error}</FormProblem>}
         {sentTo && (
-          <div role="status" className="p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-sm rounded-lg">
+          <div role="status" className="notice">
             {t('reset.sent', 'If {{email}} has an account, a reset link is on its way. It works for one hour. Check your spam folder if you do not see it.', { email: sentTo, interpolation: { escapeValue: false } })}
           </div>
         )}
-        <button type="submit" disabled={loading} className={SUBMIT}>
+        <button type="submit" disabled={loading} className="btn main big">
           {sentTo ? t('reset.sendAgain', 'Send it again') : t('reset.send', 'Send reset link')}
         </button>
       </form>
-      <button type="button" onClick={onBack} className={`flex items-center gap-2 text-sm ${LINK}`}>
-        <ArrowLeft size={16} /> {t('reset.back', 'Back to sign in')}
+      <button type="button" onClick={onBack} className="link">
+        {t('reset.back', 'Back to sign in')}
       </button>
-    </Card>
+    </AuthPage>
   );
 };
 
@@ -94,20 +72,18 @@ export const ResetPasswordPage: React.FC<{ onDone: () => void; onAskAgain: () =>
   };
 
   return (
-    <Card title={t('reset.newTitle', 'Choose a new password')} intro={t('reset.newIntro', 'Use at least 8 characters.')}>
-      <form onSubmit={save} className="space-y-5">
-        <div>
-          <label htmlFor="new-password" className={LABEL}>{t('reset.new', 'New password')}</label>
-          <input id="new-password" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} className={INPUT} />
-        </div>
-        <div>
-          <label htmlFor="repeat-password" className={LABEL}>{t('reset.repeat', 'Repeat new password')}</label>
-          <input id="repeat-password" type="password" autoComplete="new-password" required minLength={8} value={repeated} onChange={e => setRepeated(e.target.value)} className={INPUT} />
-        </div>
-        {error && <Problem>{error}</Problem>}
-        <button type="submit" disabled={loading} className={SUBMIT}>{t('reset.save', 'Save new password')}</button>
+    <AuthPage title={t('reset.newTitle', 'Choose a new password')} intro={t('reset.newIntro', 'Use at least 8 characters.')}>
+      <form onSubmit={save}>
+        <label className="field">{t('reset.new', 'New password')}
+          <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={e => setPassword(e.target.value)} />
+        </label>
+        <label className="field">{t('reset.repeat', 'Repeat new password')}
+          <input type="password" autoComplete="new-password" required minLength={8} value={repeated} onChange={e => setRepeated(e.target.value)} />
+        </label>
+        {error && <FormProblem>{error}</FormProblem>}
+        <button type="submit" disabled={loading} className="btn main big">{t('reset.save', 'Save new password')}</button>
       </form>
-      <button type="button" onClick={onAskAgain} className={`text-sm ${LINK}`}>{t('reset.askAgain', 'Get a new link')}</button>
-    </Card>
+      <button type="button" onClick={onAskAgain} className="link">{t('reset.askAgain', 'Get a new link')}</button>
+    </AuthPage>
   );
 };

@@ -90423,7 +90423,9 @@ var ALLOWED = {
   "/sign-in/email": "POST",
   "/sign-up/email": "POST",
   "/sign-in/social": "POST",
-  "/sign-out": "POST"
+  "/sign-out": "POST",
+  "/request-password-reset": "POST",
+  "/reset-password": "POST"
 };
 function neonAuthUrl() {
   const configured = (process.env.NEON_AUTH_BASE_URL || "").trim().replace(/\/+$/, "");

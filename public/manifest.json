@@ -1,15 +1,19 @@
 {
-  "name": "Story.Menu — AI Comic Book & Story Creator",
+  "name": "Story.Menu",
   "short_name": "Story.Menu",
-  "description": "Turn your photos into a comic. Story.Menu plans the story with you, then draws it one panel at a time.",
+  "description": "Write one line or add a few photos and get a finished comic.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0c0e14",
-  "theme_color": "#6366f1",
+  "background_color": "#E9EFF3",
+  "theme_color": "#161A2B",
   "orientation": "portrait-primary",
   "scope": "/",
   "lang": "en",
-  "categories": ["entertainment", "education", "books"],
+  "categories": [
+    "entertainment",
+    "education",
+    "books"
+  ],
   "icons": [
     {
       "src": "/icons/icon-72x72.png",
@@ -81,13 +85,23 @@
       "name": "Create Story",
       "short_name": "Create",
       "url": "/setup",
-      "icons": [{ "src": "/icons/create.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/icons/create.png",
+          "sizes": "96x96"
+        }
+      ]
     },
     {
       "name": "Gallery",
       "short_name": "Gallery",
       "url": "/gallery",
-      "icons": [{ "src": "/icons/gallery.png", "sizes": "96x96" }]
+      "icons": [
+        {
+          "src": "/icons/gallery.png",
+          "sizes": "96x96"
+        }
+      ]
     }
   ]
 }

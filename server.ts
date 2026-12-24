@@ -33,7 +33,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, drawPicture, listProviders, parseJson, speakText, takePhotoOutOfText, toDataUrl, toPicture, writeJson, writeText } from './ai';
 import type { Reference, Usage } from './ai';
-import { drawingRequest, isDrawingRequest, photoRequest, storyboardRequest, suggestionRequest, tidyPhotoReading, tidyStoryboard, tidySuggestion } from './ai/story';
+import { drawingRequest, headsRequest, isDrawingRequest, photoRequest, storyboardRequest, suggestionRequest, tidyHeads, tidyPhotoReading, tidyStoryboard, tidySuggestion } from './ai/story';
 import { databaseUrl, getDbPool, isDatabaseConnected, initializeDatabaseSchema, resetConnectionState } from './db';
 import { getRole, getSavedSetting, isBootstrapAdmin, spendTokens } from './db/store';
 import { ALLOWED_ORIGINS, getSessionUser, hasConfirmedEmail } from './auth/session';
@@ -60,7 +60,7 @@ import { CastMemberBrief, describeCastMember, focusCharacter } from './storyCast
 import Stripe from 'stripe';
 import { DEFAULT_CATEGORIES, DEFAULT_FORMATS, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS, DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY, DEFAULT_WORKFLOWS, DEFAULT_VOICES, DEFAULT_SOUNDTRACKS, DEFAULT_NARRATION_WORKFLOWS } from './admin-constants';
 
-import { generalLimiter, aiGenerationLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
+import { generalLimiter, aiGenerationLimiter, pictureCheckLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
 import { securityHeaders, validate, validateImageUpload, geminiSuggestSchema } from './middleware/security';
 import { logger } from './middleware/logger';
 import { errorTracker } from './middleware/errorTracker';
@@ -1136,6 +1136,13 @@ Sitemap: https://storymenu.app/sitemap.xml`
         await chargeFor(req, 'text', choice, ctx, 5000);
         const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
         return res.json({ ...tidyStoryboard(value, plan), provider, model });
+    }));
+
+    // Part of drawing a panel, so it costs the person nothing extra
+    app.post('/api/ai/find-heads', requireUser, pictureCheckLimiter, aiHandler('Placing the words', async (req, res) => {
+        const { request, containsMinors, cast } = headsRequest(req.body);
+        const { value } = logged(req, await writeJson(request, { provider: req.body.provider, containsMinors }, aiContext(req)));
+        return res.json({ heads: tidyHeads(value, cast) });
     }));
 
     app.post(aiPaths('speech'), aiGenerationLimiter, aiHandler('Speech generation', async (req, res) => {

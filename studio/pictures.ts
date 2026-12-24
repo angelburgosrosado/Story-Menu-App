@@ -73,6 +73,12 @@ export const shrink = async (source: Blob, longest: number, quality = 0.88, cutF
     }
 };
 
+export const sizeOf = async (picture: Blob): Promise<{ width: number; height: number }> => {
+    const bitmap = await createImageBitmap(picture), { width, height } = bitmap;
+    bitmap.close();
+    return { width, height };
+};
+
 /** iPhone photos (HEIC) only open in some browsers, so they are converted first. */
 export const readPhoto = async (file: File): Promise<Blob> => {
     let source: Blob = file;

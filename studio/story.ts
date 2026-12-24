@@ -1,5 +1,6 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import type { CastMember, CoverKind, Covers, Panel, Path, Photo, Place, PublicCover, PublicStory, ReaderChoice, SetAside, Shot, Side, Step, Story, Time } from './types';
+import type { Heads, Words } from './lettering';
+import type { CastMember, CoverKind, Covers, Head, Panel, Path, Photo, Place, PublicCover, PublicPanel, PublicStory, ReaderChoice, SetAside, Shot, Side, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -106,13 +107,9 @@ export const coverTitleSize = (title: string): number => {
 };
 
 // ── The reader's choice ─────────────────────────────────────────────────────
+// New stories have one ending. This keeps comics that were made with two working.
 
 export const PATHS: Path[] = ['a', 'b'];
-/** How a number of panels is shared out: most before the choice, and the same number for each ending */
-export const splitPanels = (count: number): { before: number; each: number } => {
-    const each = Math.max(1, Math.round(count / 4));
-    return { before: count - each * 2, each };
-};
 /** The parts of a story that are read in one go: everything before the choice, then each path */
 export const sectionsOf = <T extends { path?: Path }>(panels: T[]): { path?: Path; panels: T[] }[] =>
     [undefined, ...PATHS].map(path => ({ path, panels: panels.filter(p => p.path === path) })).filter(s => s.panels.length);
@@ -233,9 +230,9 @@ export const applyStoryboard = (story: Story, board: any): Story => ({
     title: board.title || story.title,
     translations: {},
     readIn: story.language,
-    choice: board.choice,
+    choice: undefined,
     panels: (board.panels as any[]).map(p => newPanel({
-        ...(p.path && { path: p.path }), placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
+        placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
     })),
     covers: board.covers && {
         front: newPanel({ id: 'front', shot: 'full', placeId: board.covers.front.placeId, characters: board.covers.front.characters, action: board.covers.front.action }),
@@ -391,6 +388,27 @@ export const wordsOf = (story: Story, panel: Panel): { caption: string; dialogue
     if (!t || t.from !== originalWords(panel)) return { caption: panel.caption, dialogue: panel.dialogue };
     return { caption: t.caption, dialogue: panel.dialogue.map((d, i) => ({ ...d, text: t.lines[i] ?? d.text })) };
 };
+
+/** Roughly where heads are in a view, for panels nobody has looked at: how wide, how high up and how tall */
+const HEAD_GUESS: Partial<Record<Shot, [number, number, number]>> = { wide: [0.14, 0.25, 0.3], full: [0.16, 0.15, 0.3], 'high-angle': [0.16, 0.2, 0.35], 'close-up': [0.44, 0.1, 0.62] };
+const HEAD_X: Record<Side, number> = { left: 0.26, center: 0.5, right: 0.74 };
+const headsOf = (panel: Panel): { ratio?: number; found: Head[] } => {
+    if (panel.picture && panel.heads?.picture === panel.picture) return panel.heads;
+    const [w, y, h] = HEAD_GUESS[panel.shot] || [0.28, 0.14, 0.42];
+    return { found: panel.characters.map(({ id, side }) => ({ who: id, x: HEAD_X[side] - w / 2, y, w, h })) };
+};
+/** Words with what is needed to place them: who says what, and the heads to stay off */
+export const letteringOf = (panel: Panel, { caption, dialogue }: Pick<Panel, 'caption' | 'dialogue'> = panel): Words & { heads: Heads } => {
+    const { ratio, found } = headsOf(panel);
+    return {
+        caption,
+        dialogue: dialogue.map(d => {
+            const head = found.findIndex(f => f.who === d.characterId);
+            return { side: panel.characters.find(c => c.id === d.characterId)?.side || 'center', text: d.text, ...(head >= 0 && { head }) };
+        }),
+        heads: { ...(ratio && { ratio }), boxes: found.map(({ x, y, w, h }) => ({ x, y, w, h })) },
+    };
+};
 export const titleOf = (story: Story): string => (story.readIn !== story.language && story.translations?.[story.readIn]?.title) || story.title;
 
 export const isTranslated = (story: Story, language: string): boolean => language === story.language
@@ -477,6 +495,12 @@ const publicCover = (story: Story, kind: CoverKind): PublicCover | null => {
     return { picture: clip(cover.picture, 64), description: clip(cover.action, 1000), line: clip(wordsOf(story, { ...cover, dialogue: list(cover.dialogue) }).caption, 600) };
 };
 
+const publicLettering = (panel: Panel, spoken: Panel['dialogue']): Pick<PublicPanel, 'dialogue' | 'heads'> => {
+    const { dialogue, heads } = letteringOf({ ...panel, ...(panel.heads && { heads: { ...panel.heads, found: list(panel.heads.found).slice(0, 12) } }) }, { caption: '', dialogue: spoken });
+    const share = (value: unknown) => Math.max(0, Math.min(1, Number(value) || 0));
+    return { dialogue, heads: { ...(heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }), boxes: heads.boxes.map(b => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
+};
+
 /** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */
 export const publicStory = (story: Story): PublicStory => {
     const { panels, choice } = readable(story);
@@ -498,7 +522,7 @@ export const publicStory = (story: Story): PublicStory => {
                 narration: current ? clip(p.narration!.file, 64) : null,
                 description: clip(p.action, 1000),
                 caption: clip(words.caption, 600),
-                dialogue: words.dialogue.slice(0, 6).map(d => ({ side: safe.characters.find(c => c.id === d.characterId)?.side || 'center', text: clip(d.text, 400) })),
+                ...publicLettering(safe, words.dialogue.slice(0, 6).map(d => ({ ...d, text: clip(d.text, 400) }))),
             };
         }),
     };

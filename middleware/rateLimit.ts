@@ -64,6 +64,13 @@ export const aiGenerationLimiter = rateLimit({
     message: 'AI generation rate limit. Please wait before creating more.'
 });
 
+/** For the small look at a finished drawing that decides where its words go. A long comic asks for many at once. */
+export const pictureCheckLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 60,
+    message: 'Too many drawings at once. Please wait a minute.'
+});
+
 export const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,  // 15 minutes
     max: 10,                     // 10 login attempts per 15 min

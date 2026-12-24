@@ -1,6 +1,6 @@
 /** Calls to the server. The sign-in token is added to every /api/ request in index.tsx. */
 import type { CastSource } from './story';
-import type { PublicStory, Story } from './types';
+import type { Head, PublicStory, Story } from './types';
 import { toBase64 } from './pictures';
 
 export class ApiError extends Error {
@@ -47,6 +47,7 @@ const ai = (job: Job, path: string, body: object) => send('POST', `/api/ai/${pat
 export const readPhotos = (body: object) => ai('text', 'read-photos', body);
 export const suggestCast = (body: object) => ai('text', 'suggest-cast', body);
 export const planStoryboard = (body: object) => ai('text', 'storyboard', body);
+export const findHeads = (body: object): Promise<{ heads: Head[] }> => ai('text', 'find-heads', body);
 export const drawPicture = async (body: object): Promise<string> => (await ai('image', 'image', body)).imageUrl;
 export const speak = async (text: string): Promise<string> => (await ai('speech', 'speech', { text })).base64Audio;
 // The server fills userEmail in from the sign-in, so the right account pays

@@ -1,13 +1,13 @@
 /** The steps that call an AI service. Each one saves its result into the session it started from. */
 import * as api from './api';
 import { comicFile } from './comics';
-import { fromDataUrl, shrink, toDataUrl, toWav } from './pictures';
+import { fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
 import type { Session } from './session';
 import {
     addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, changePanel, Character, childNote, findPanel, isCover, linesToTranslate, MAX_PHOTOS, missingForPlan, needsDrawing, newPicture, newSheet, numberLines,
     planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords,
 } from './story';
-import type { CastMember, Place, Story } from './types';
+import type { CastMember, Panel, Place, Story } from './types';
 
 const LONGEST_SENT = 1024;
 const languageName = (code: string) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;
@@ -98,7 +98,7 @@ export const planStory = (session: Session) => session.run('plan', async () => {
     const { story } = session;
     need(missingForPlan(story));
     const board = await api.planStoryboard({
-        premise: story.premise, panelCount: story.panelCount, readerChooses: !!story.readerChooses, language: languageName(story.language),
+        premise: story.premise, panelCount: story.panelCount, language: languageName(story.language),
         cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         genre: story.genre, tone: story.mood, audience: audienceFor(story),
@@ -128,7 +128,31 @@ export const drawPanel = (session: Session, id: string) => session.run(`panel:${
     });
     const picture = await keepDrawing(session, url);
     session.update(s => changePanel(s, id, p => newPicture(p, picture, fromPhoto, plan)));
+    void findHeads(session);
 });
+
+const looking = new WeakMap<Session, Map<string, Promise<void>>>();
+const lookFor = async (session: Session, { id, picture, fromPhoto, characters }: Panel) => {
+    const [{ story }, file] = [session, await session.file(picture!)];
+    if (!file) return;
+    const { width, height } = await sizeOf(file);
+    const people = story.cast.filter(m => characters.some(c => c.id === m.id));
+    const { heads } = await api.findHeads({
+        image: await toDataUrl(await shrink(file, LONGEST_SENT, 0.85)), cast: people.map(({ id, name, description }) => ({ id, name, description })),
+        containsMinors: fromPhoto && (!!story.minors || people.some(p => p.under18)),
+    });
+    if (!Array.isArray(heads)) return;
+    session.update(s => changePanel(s, id, p => p.picture === picture ? { ...p, heads: { picture: picture!, ratio: width / height, found: heads } } : p));
+};
+/** Looks where the heads are in every drawing that has not been looked at, so the words can stay off them.
+    Each drawing gets one try. When it fails, the words are placed from the plan instead. */
+export const findHeads = async (session: Session): Promise<void> => {
+    const tried = looking.get(session) || new Map<string, Promise<void>>();
+    looking.set(session, tried);
+    const waiting = session.story.panels.filter(p => p.picture && p.heads?.picture !== p.picture);
+    for (const panel of waiting) if (!tried.has(panel.picture!)) tried.set(panel.picture!, lookFor(session, panel).catch(() => {}));
+    await Promise.all(waiting.map(p => tried.get(p.picture!)));
+};
 
 const stopping = new WeakSet<Session>();
 /** Finishes the panel being drawn, then stops */

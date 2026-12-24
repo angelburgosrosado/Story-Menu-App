@@ -2,7 +2,6 @@
  * The photo-to-comic steps: read photos, plan the storyboard, and describe one drawing.
  */
 import { AiError, ASPECT_RATIOS, ImageRequest, Reference, TextRequest, toPicture } from './core';
-import { splitPanels } from '../studio/story';
 
 const MAX_PHOTOS = 8;
 const MAX_REFERENCES = 9; // one below the smallest service limit
@@ -132,8 +131,6 @@ interface Place { id: string; name: string; description: string; landmarks: stri
 
 export interface Panel {
     number: number;
-    /** Which ending it belongs to, in a story where the reader chooses */
-    path?: 'a' | 'b';
     placeId: string;
     shot: string;
     time: string;
@@ -149,9 +146,7 @@ export interface Covers {
     back: { placeId: string; action: string; words: string };
 }
 
-/** The question the story stops at, and the two ways it can go on */
-export interface ReaderChoice { question: string; options: { a: string; b: string } }
-interface StoryboardPlan { count: number; cast: CastMember[]; places: Place[]; readerChooses?: boolean }
+interface StoryboardPlan { count: number; cast: CastMember[]; places: Place[] }
 
 const readCast = (value: any): CastMember[] => (Array.isArray(value) ? value : []).slice(0, 12)
     .map((c: any) => ({ id: words(c?.id, 60), name: words(c?.name, 80), description: words(c?.description), personality: words(c?.personality, 300) }))
@@ -171,9 +166,6 @@ export const storyboardRequest = (body: any): StoryboardPlan & { request: TextRe
     if (!premise) throw bad('Say what the story is about.');
     const count = body.panelCount === undefined ? 12 : body.panelCount;
     if (!Number.isInteger(count) || count < 1 || count > MAX_PANELS) throw bad(`A storyboard can have 1 to ${MAX_PANELS} panels.`);
-    const readerChooses = body.readerChooses === true;
-    if (readerChooses && count < 4) throw bad('A story with a choice needs at least 4 panels.');
-    const { before, each } = splitPanels(count);
 
     const characterId = { type: 'string', enum: cast.map(c => c.id) };
     const panel = object({
@@ -187,14 +179,8 @@ export const storyboardRequest = (body: any): StoryboardPlan & { request: TextRe
     });
     const schema = object({
         title: text('Short title for the story'),
-        ...(readerChooses ? {
-            opening: list(panel, `Exactly ${before} panels, up to the moment of the choice`),
-            question: text('What the reader is asked, at most 15 words'),
-            optionA: text('The first answer, at most 8 words, starting with what to do'),
-            endingA: list(panel, `Exactly ${each} panels: what happens after the first answer, to its own ending`),
-            optionB: text('The second answer, at most 8 words, starting with what to do'),
-            endingB: list(panel, `Exactly ${each} panels: what happens after the second answer, to its own ending`),
-        } : { panels: list(panel) }),
+        ending: text('How the story ends, in one sentence: what is settled, and how. Decide this before the panels.'),
+        panels: list(panel, `Exactly ${count} panels. The last one shows the ending.`),
         frontCover: object({
             placeId: { type: 'string', enum: places.map(p => p.id) },
             characters: list(object({ id: characterId, side: { type: 'string', enum: SIDES } }), 'The one to three who matter most'),
@@ -207,10 +193,7 @@ export const storyboardRequest = (body: any): StoryboardPlan & { request: TextRe
         }),
     });
     const extra = [['Genre', words(body.genre, 80)], ['Tone', words(body.tone, 80)], ['Readers', words(body.audience, 120)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n');
-    const shape = readerChooses
-        ? `Plan a comic where the reader chooses what happens. It has ${before} opening ${before === 1 ? 'panel' : 'panels'}, then a question with two answers, then two different endings of ${each} ${each === 1 ? 'panel' : 'panels'} each. The reader sees the opening and only the ending they choose.`
-        : `Plan a comic of exactly ${count} panels, with a beginning, a middle and an ending.`;
-    const prompt = `${shape}
+    const prompt = `Plan a comic of exactly ${count} panels that tells one complete story, with a beginning, a middle and a definite ending.
 
 STORY: ${premise}
 ${extra}
@@ -227,24 +210,19 @@ RULES
 3. Open each new place with a wide shot. Vary the shots after that.
 4. Each panel follows from the one before it. Objects people hold or wear stay with them until the story changes that. The time of day only moves on when the story does.
 5. A character who speaks is visible in that panel.
-6. Write captions, dialogue and the words on the back cover in ${words(body.language, 40) || 'English'}. Write actions in English.${readerChooses ? `
-7. The opening ends at a real turning point, just before anyone acts. Its last panel leads straight to the question.
-8. The two answers are clearly different things a character could do, and neither is plainly the right one. Write the question and the answers in ${words(body.language, 40) || 'English'} too.
-9. Each ending starts right after the last opening panel, shows what the answer led to, and finishes the story by itself. Neither ending mentions the other. Both are worth reading.` : ''}`;
-    return { request: { prompt, schema }, count, cast, places, readerChooses };
+6. Write captions, dialogue and the words on the back cover in ${words(body.language, 40) || 'English'}. Write actions in English.
+7. Finish the story. The last panel shows how it turns out: what the characters wanted is won, lost or settled, and nothing important is left open. Never end on a question, a cliffhanger, a choice for the reader or "to be continued".
+8. Say what happens plainly enough that a reader knows the ending from the last panel alone.`;
+    return { request: { prompt, schema }, count, cast, places };
 };
 
-export const tidyStoryboard = (board: any, plan: StoryboardPlan): { title: string; panels: Panel[]; choice?: ReaderChoice; covers: Covers } => {
+export const tidyStoryboard = (board: any, plan: StoryboardPlan): { title: string; panels: Panel[]; covers: Covers } => {
     const known = (id: any) => plan.cast.some(c => c.id === id);
     const placeOf = (part: any): string => plan.places.some(p => p.id === part?.placeId) ? part.placeId : plan.places[0].id;
     const whoIn = (part: any): Panel['characters'] => (Array.isArray(part?.characters) ? part.characters : []).filter((c: any, at: number, all: any[]) => known(c.id) && all.findIndex(o => o.id === c.id) === at)
         .map((c: any) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : 'center' }));
-    const part = (value: any, count: number, path?: Panel['path']): any[] => (Array.isArray(value) ? value : []).slice(0, count).map(panel => ({ ...panel, path }));
-    const { before, each } = splitPanels(plan.count);
-    const planned = plan.readerChooses ? [...part(board?.opening, before), ...part(board?.endingA, each, 'a'), ...part(board?.endingB, each, 'b')] : part(board?.panels, plan.count);
-    const panels = planned.map((panel: any, i: number): Panel => ({
+    const panels = (Array.isArray(board?.panels) ? board.panels : []).slice(0, plan.count).map((panel: any, i: number): Panel => ({
         number: i + 1,
-        ...(panel.path && { path: panel.path }),
         placeId: placeOf(panel),
         shot: SHOTS.includes(panel.shot) ? panel.shot : 'medium',
         time: TIMES.includes(panel.time) ? panel.time : 'day',
@@ -253,16 +231,50 @@ export const tidyStoryboard = (board: any, plan: StoryboardPlan): { title: strin
         caption: words(panel.caption, 400),
         dialogue: (panel.dialogue || []).filter((d: any) => known(d.characterId) && words(d.text)).map((d: any) => ({ characterId: d.characterId, text: words(d.text, 300) })),
     }));
-    const choice = plan.readerChooses ? { question: words(board?.question, 200), options: { a: words(board?.optionA, 80), b: words(board?.optionB, 80) } } : undefined;
-    if (panels.length < plan.count || (choice && !(choice.question && choice.options.a && choice.options.b))) throw new AiError('failed', 'The storyboard came back incomplete. Please try again.');
+    if (panels.length < plan.count) throw new AiError('failed', 'The storyboard came back incomplete. Please try again.');
     const [front, back] = [board.frontCover, board.backCover];
     return {
-        title: words(board.title, 120), panels, ...(choice && { choice }),
+        title: words(board.title, 120), panels,
         covers: {
             front: { placeId: placeOf(front), characters: whoIn(front), action: words(front?.action, 1000) || panels[0].action },
             back: { placeId: placeOf(back), action: words(back?.action, 1000) || 'The place, quiet and empty, after the story.', words: words(back?.words, 400) },
         },
     };
+};
+
+// ── Heads in a drawing ──────────────────────────────────────────────────────
+
+/** Someone's head, as shares of the picture's width and height */
+export interface Head { who?: string; x: number; y: number; w: number; h: number }
+
+export const headsRequest = (body: any): { request: TextRequest & { schema: any }; containsMinors: boolean; cast: CastMember[] } => {
+    const containsMinors = requireMinorsAnswer(body), cast = readCast(body.cast);
+    const edge = (what: string) => ({ type: 'integer', description: `${what}, from 0 to 1000` });
+    return {
+        containsMinors, cast,
+        request: {
+            pictures: [toPicture(body.image)],
+            schema: object({
+                heads: list(object({
+                    who: { type: 'string', enum: [...cast.map(c => c.id), 'someone-else'] },
+                    left: edge('Left edge'), top: edge('Top edge'), right: edge('Right edge'), bottom: edge('Bottom edge'),
+                }), 'One for each head'),
+            }),
+            prompt: `This is one panel of a comic. Find the head of every person, animal and creature in it, so that speech bubbles can be placed without covering a face.
+For each head give the box around all of it: from the top of the hair, hat, ears or horns to the chin, and from side to side, with the snout or beak.
+Measure from the top left corner of the picture. 0 is the left or top edge, and 1000 is the right or bottom edge.
+Include heads that are small, turned away or partly hidden. Leave out faces on signs, toys and pictures.
+${cast.length ? `Say who each one is:\n${cast.map(c => `- ${c.id}: ${c.name || 'unnamed'}. ${c.description}`).join('\n')}` : ''}`,
+        },
+    };
+};
+
+export const tidyHeads = (answer: any, cast: CastMember[]): Head[] => {
+    const share = (value: any) => Math.max(0, Math.min(1000, Number(value) || 0)) / 1000;
+    return (Array.isArray(answer?.heads) ? answer.heads : []).slice(0, 12).map((head: any): Head => {
+        const [left, right] = [share(head?.left), share(head?.right)].sort((a, b) => a - b), [top, bottom] = [share(head?.top), share(head?.bottom)].sort((a, b) => a - b);
+        return { ...(cast.some(c => c.id === head?.who) && { who: head.who }), x: left, y: top, w: right - left, h: bottom - top };
+    }).filter((h: Head) => h.w > 0.005 && h.h > 0.005);
 };
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
@@ -325,7 +337,7 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
     }
     if (scene) lines.push(scene);
     lines.push('Do not draw any lettering: no captions, speech bubbles, sound effects, titles, signatures or watermarks. The app adds the words later.');
-    if (type === 'panel') lines.push('Leave some calm space near the top for them.');
+    if (type === 'panel') lines.push('Leave calm space along the top for them: keep every face below the top quarter of the picture.');
 
     return {
         containsMinors,

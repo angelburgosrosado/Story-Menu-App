@@ -44,6 +44,7 @@ export const setChoice = (job: Job, provider: string | undefined) => localStorag
 
 const ai = (job: Job, path: string, body: object) => send('POST', `/api/ai/${path}`, { ...body, provider: getChoices()[job] });
 export const readPhotos = (body: object) => ai('text', 'read-photos', body);
+export const suggestCast = (body: object) => ai('text', 'suggest-cast', body);
 export const planStoryboard = (body: object) => ai('text', 'storyboard', body);
 export const drawPicture = async (body: object): Promise<string> => (await ai('image', 'image', body)).imageUrl;
 export const speak = async (text: string): Promise<string> => (await ai('speech', 'speech', { text })).base64Audio;

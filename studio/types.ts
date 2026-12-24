@@ -61,6 +61,11 @@ export interface Story {
     readIn: string;
     readAloud: boolean;
     artStyle: string;
+    /** Names from the lists in story.ts. Stories made before these choices existed have none. */
+    colors?: string;
+    genre?: string;
+    mood?: string;
+    readers?: string;
     panelCount: number;
     photos: Photo[];
     cast: CastMember[];

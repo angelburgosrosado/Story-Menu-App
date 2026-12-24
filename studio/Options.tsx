@@ -1,0 +1,51 @@
+/** How the comic looks and reads. The dashboard and the cast page show the same choices. */
+import React from 'react';
+import { Languages } from './parts';
+import type { Session, SessionView } from './session';
+import { ART_STYLES, COLORS, GENRES, MOODS, OWN_COLORS, PANEL_COUNTS, READERS } from './story';
+import type { Story } from './types';
+
+const ART: Record<string, string> = {
+    'Bold ink and flat color': 'ink', 'Soft watercolor': 'watercolor', 'Color anime': 'anime', 'Black and white manga': 'manga', '3D cartoon film': 'film3d',
+    'Classic newspaper strip': 'newspaper', 'Painted graphic novel': 'painted', 'Vintage superhero': 'vintage', 'Realistic comic': 'realistic', 'Noir ink': 'noir',
+    'Cut paper': 'papercut', 'Block world': 'blocks', 'Pixel art': 'pixel', 'Retro science fiction': 'retroscifi', 'Simple lines': 'minimal',
+};
+export const styleArt = (style: string) => `/studio/styles/${ART[style] || 'ink'}.webp`;
+
+/** The same scene drawn in every style, so the difference is easy to see */
+export const StyleGallery: React.FC<{ value: string; onPick: (style: string) => void }> = ({ value, onPick }) => (
+    <div className="gallery" role="group" aria-label="Picture style">
+        {Object.keys(ART_STYLES).map(name => (
+            <button key={name} type="button" className="tile" aria-pressed={value === name} onClick={() => onPick(name)}>
+                <img src={styleArt(name)} alt="" width="640" height="480" loading="lazy" />
+                <span>{name}</span>
+            </button>
+        ))}
+    </div>
+);
+
+const Pick: React.FC<{ label: string; any: string; options: string[]; value: string | undefined; onPick: (value: string) => void; disabled?: boolean }> = ({ label, any, options, value, onPick, disabled }) => (
+    <label className="field">{label}
+        <select value={value || ''} disabled={disabled} onChange={e => onPick(e.target.value)}>
+            <option value="">{any}</option>
+            {options.map(o => <option key={o}>{o}</option>)}
+        </select>
+    </label>
+);
+
+export const StoryOptions: React.FC<{ session: Session; view: SessionView; withStyle?: boolean; children?: React.ReactNode }> = ({ session, view: { story }, withStyle, children }) => {
+    const set = (change: Partial<Story>) => session.update(s => ({ ...s, ...change }));
+    const ownColors = OWN_COLORS.includes(story.artStyle);
+    return (
+        <div className="options">
+            {withStyle && <label className="field">Picture style<select value={story.artStyle} onChange={e => set({ artStyle: e.target.value })}>{Object.keys(ART_STYLES).map(n => <option key={n}>{n}</option>)}</select></label>}
+            <Pick label="Colors" any={ownColors ? 'Set by the style' : 'Up to the artist'} options={Object.keys(COLORS)} value={ownColors ? '' : story.colors} disabled={ownColors} onPick={colors => set({ colors })} />
+            <Pick label="Kind of story" any="Any kind" options={GENRES} value={story.genre} onPick={genre => set({ genre })} />
+            <Pick label="Mood" any="Fits the story" options={MOODS} value={story.mood} onPick={mood => set({ mood })} />
+            <Pick label="Made for" any="Everyone" options={Object.keys(READERS)} value={story.readers} onPick={readers => set({ readers })} />
+            <label className="field">Length<select value={story.panelCount} onChange={e => set({ panelCount: Number(e.target.value) })}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>
+            <Languages label="Written in" value={story.language} disabled={story.panels.length > 0} onPick={language => set({ language, readIn: language })} />
+            {children}
+        </div>
+    );
+};

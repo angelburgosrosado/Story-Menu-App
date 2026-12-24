@@ -20,12 +20,15 @@ export interface Placed extends Box {
 export interface Layout { size: number; lead: number; items: Placed[] }
 type Measure = (text: string, size: number) => number;
 
+// Where a line may end: at spaces, after a dash, and anywhere in languages written without spaces
+const pieces = (text: string): string[] =>
+    text.trim().match(/[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]|\s+|[^\s\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f\-\u2010-\u2015]*[\-\u2010-\u2015]+|[^\s\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f\-\u2010-\u2015]+/g) || [];
+
 export const wrap = (measure: (s: string) => number, text: string, width: number): string[] => {
     const lines: string[] = [];
     let line = '';
-    // Languages written without spaces can break anywhere, and so can a word that is wider than the line
-    const parts = (text.trim().match(/[\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]|\s+|[^\s\u3040-\u30ff\u3400-\u9fff\u0e00-\u0e7f]+/g) || [])
-        .flatMap(part => measure(part) > width ? [...part] : [part]);
+    // A word that is wider than the line is broken
+    const parts = pieces(text).flatMap(part => measure(part) > width ? [...part] : [part]);
     for (const part of parts) {
         if (line && measure((line + part).trimEnd()) > width) { lines.push(line.trimEnd()); line = part.trimStart(); } else line += part;
     }
@@ -74,15 +77,18 @@ const arrange = (words: Words, w: number, h: number, size: number, measure: Meas
     const bodies = heads.map(b => ({ x: b.x - b.w * 0.4, y: b.y + b.h, w: b.w * 1.8, h: b.h * 3.5 }));
     const onBody = (box: Box) => bodies.reduce((sum, body) => sum + shared(box, body), 0) / (box.w * box.h);
     const shape = (text: string, share: number, padX: number, padY: number) => {
-        const lines = wrap(s => measure(s, size), text, w * share - padX * 2);
-        return { lines, w: Math.max(...lines.map(l => measure(l, size))) + padX * 2, h: lines.length * lead + padY * 2 };
+        const room = w * share - padX * 2;
+        const lines = wrap(s => measure(s, size), text, room);
+        // Any other width is better than one that breaks a word
+        const broken = pieces(text).some(piece => measure(piece, size) > room) ? 60 : 0;
+        return { lines, broken, w: Math.max(...lines.map(l => measure(l, size))) + padX * 2, h: lines.length * lead + padY * 2 };
     };
 
     const captionSpots = (): Spot[] => [0.72, 0.5, 0.97, 0.38, 0.28].flatMap((share, i) => {
         const box = shape(words.caption, share, size * 0.6, size * 0.28);
         return ([[0, 0, 0], [w - box.w, 0, 3], [0, h - box.h, 9], [w - box.w, h - box.h, 9]] as const).map(([x, y, cost]) => {
             const at = { ...box, x, y };
-            return { ...at, kind: 'caption' as const, cost: cost + i * 1.5 + onBody(at) * 6 + covered(at) + (box.h > h * 0.6 ? 300 : 0) };
+            return { ...at, kind: 'caption' as const, cost: cost + box.broken + i * 1.5 + onBody(at) * 6 + covered(at) + (box.h > h * 0.6 ? 300 : 0) };
         });
     });
 
@@ -98,7 +104,7 @@ const arrange = (words: Words, w: number, h: number, size: number, measure: Meas
                 const at = { ...box, x: margin + Math.max(0, across) * (n % 15) / 14, y: margin + Math.max(0, down) * Math.floor(n / 15) / 14 };
                 const near = apart(at, speaker), middle = { x: at.x + at.w / 2, y: at.y + at.h / 2 };
                 const crosses = others.some(o => [0.2, 0.4, 0.6, 0.8].some(t => shared({ x: middle.x + (mouth.x - middle.x) * t, y: middle.y + (mouth.y - middle.y) * t, w: 0.01, h: 0.01 }, o) > 0));
-                const cost = covered(at) + near / Math.min(w, h) * 25 + (middle.y > mouth.y ? 9 : at.y + at.h > speaker.y ? 2 : 0) + onBody(at) * 14 + at.y / h * 3 + i * 1.5
+                const cost = covered(at) + near / Math.min(w, h) * 25 + (middle.y > mouth.y ? 9 : at.y + at.h > speaker.y ? 2 : 0) + onBody(at) * 14 + at.y / h * 3 + i * 1.5 + box.broken
                     + (others.some(o => apart(at, o) < near) ? 8 : 0) + (crosses ? 15 : 0) + (down < 0 || across < 0 ? 300 : 0);
                 return { ...at, kind: 'bubble', cost, tail: tailTo(at, mouth, found ? near : size * 1.2, size) };
             });

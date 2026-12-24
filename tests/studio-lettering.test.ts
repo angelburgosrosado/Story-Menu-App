@@ -48,6 +48,12 @@ describe('placing words', () => {
         const [head] = headsIn({ ratio: 1, boxes: [{ x: 0.4, y: 0.4, w: 0.2, h: 0.2 }] }, 400, 200);
         expect([head.x, head.y, head.w, head.h].map(Math.round)).toEqual([160, 60, 80, 80]);
     });
+    it('ends a line after a dash and keeps words whole in a small panel', () => {
+        expect(wrap(s => s.length, 'Pendulum moving\u2014keep a well-known pace', 9)).toEqual(['Pendulum', 'moving\u2014', 'keep a', 'well-', 'known', 'pace']);
+        const { items } = place({ caption: '', dialogue: [{ side: 'left', text: 'Pendulum moving\u2014keep that extraordinarily steady pressure!' }] }, 300, 225);
+        expect(items[0].lines.join(' ')).toContain('extraordinarily');
+        expect(items[0].lines.join(' ')).toContain('moving\u2014');
+    });
     it('breaks a word that is wider than the line', () => {
         expect(wrap(s => s.length, 'a Donaudampfschiff', 8)).toEqual(['a Donaud', 'ampfschi', 'ff']);
     });

@@ -83,26 +83,6 @@ describe('Component Tests', () => {
         });
     });
 
-    describe('CheckoutModal', () => {
-        it('should render checkout form', async () => {
-            const { CheckoutModal } = await import('../CheckoutModal');
-            // Test form rendering
-            expect(true).toBe(true); // Placeholder
-        });
-
-        it('should validate email field', async () => {
-            const { CheckoutModal } = await import('../CheckoutModal');
-            // Test email validation
-            expect(true).toBe(true); // Placeholder
-        });
-
-        it('should show payment method selection', async () => {
-            const { CheckoutModal } = await import('../CheckoutModal');
-            // Test payment method
-            expect(true).toBe(true); // Placeholder
-        });
-    });
-
     describe('LegalPages', () => {
         it('should render privacy policy', async () => {
             const { LegalPages } = await import('../LegalPages');

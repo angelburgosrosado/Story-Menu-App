@@ -114,6 +114,28 @@
 .studio.pop .foot > div { display: contents; }
 .studio.pop .foot nav { display: flex; flex-wrap: wrap; gap: 0 18px; }
 
+/* Prices: the plans are three panels of one strip */
+.studio.pop .pricing .box { display: flex; flex-direction: column; gap: 22px; }
+.studio.pop .plans { gap: 0; border: 5px solid var(--ink); }
+.studio.pop .plans > li { padding: 22px 22px 26px; border: 0; border-radius: 0; background: none; }
+.studio.pop .plans > li + li { border-left: 5px solid var(--ink); }
+.studio.pop .plans h3 { font: 400 24px/1.1 var(--head); }
+.studio.pop .amount { color: var(--ink); }
+.studio.pop .plans .amount strong { font: 400 52px/1 var(--head); }
+.studio.pop .spines { height: 92px; border-bottom: 5px solid var(--ink); }
+.studio.pop .spines i { background: var(--bg); }
+.studio.pop .spines i:nth-child(3n) { background: var(--red); }
+.studio.pop .spines i:nth-child(5n + 2) { background: var(--yellow); }
+.studio.pop .spines i:nth-child(7n + 4) { background: var(--ink); }
+.studio.pop .packs { gap: 0; }
+.studio.pop .packs > li { padding: 0 22px; border: 0; border-radius: 0; background: none; }
+.studio.pop .packs > li + li { border-left: 4px dotted var(--ink); }
+.studio.pop .packs .amount strong { font: 400 34px/1 var(--head); }
+.studio.pop .pricing .caption-box { align-self: flex-start; }
+.studio.pop .how-counted { margin-top: 18px; }
+.studio.pop .first-free { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.studio.pop .first-free h2 { margin: 0; }
+
 /* Sign in, sign up and a new password */
 .studio.pop > main.auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 48px; align-items: center; }
 .studio.pop .auth-form { width: 100%; max-width: 540px; justify-self: end; display: flex; flex-direction: column; gap: 20px; padding: 28px 30px; background: #FFFFFF; color: var(--ink); border: 6px solid var(--ink); }
@@ -178,6 +200,10 @@
     .studio.pop .covers-list button { flex: 1 1 0; min-width: 0; }
     .studio.pop .covers-list span { font-size: 16px; line-height: 1.25; }
     .studio.pop > main.auth { grid-template-columns: minmax(0, 1fr); }
+    .studio.pop .plans > li + li { border-left: 0; border-top: 5px solid var(--ink); }
+    .studio.pop .packs { gap: 22px; }
+    .studio.pop .packs > li { padding: 0; }
+    .studio.pop .packs > li + li { border-left: 0; border-top: 4px dotted var(--ink); padding-top: 22px; }
     .studio.pop .auth-form { max-width: none; padding: 22px 18px; }
     .studio.pop .auth-art { display: none; }
     .studio.pop > main.legal { margin: 0; border-width: 0 0 6px; padding: 28px 18px 40px; }

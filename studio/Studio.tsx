@@ -8,6 +8,7 @@ import { takeIdea } from '../homeIdea';
 import { Account, refreshAccount, useAccount } from './account';
 import { AiServices } from './AiServices';
 import { ApiError, getProviders, Providers } from './api';
+import { PLANS_EVENT } from './billing';
 import { BoardStep } from './BoardStep';
 import { CastStep } from './CastStep';
 import { Characters } from './Characters';
@@ -19,6 +20,7 @@ import { Icon, IconName } from './Icon';
 import { MyComics } from './MyComics';
 import { StyleGallery } from './Options';
 import { Problem, ScreenProps } from './parts';
+import { Plans } from './Plans';
 import { PhotosStep } from './PhotosStep';
 import { Sample } from './Sample';
 import { SaveState, Session } from './session';
@@ -30,11 +32,12 @@ const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
     { id: 'photos', name: 'Photos', screen: PhotosStep }, { id: 'cast', name: 'Cast', screen: CastStep }, { id: 'board', name: 'Storyboard', screen: BoardStep },
     { id: 'draw', name: 'Draw', screen: DrawStep }, { id: 'share', name: 'Share', screen: ShareStep },
 ];
-type Hub = 'start' | 'mine' | 'people' | 'styles' | 'sample' | 'ai';
+type Hub = 'start' | 'mine' | 'people' | 'styles' | 'sample' | 'ai' | 'plans';
 type Page = Step | Hub;
 const HUBS: { id: Hub; name: string; icon: IconName }[] = [
     { id: 'start', name: 'New comic', icon: 'plus' }, { id: 'mine', name: 'My comics', icon: 'book' }, { id: 'people', name: 'Characters', icon: 'person' },
     { id: 'styles', name: 'Styles', icon: 'style' }, { id: 'sample', name: 'Sample comic', icon: 'photo' }, { id: 'ai', name: 'AI services', icon: 'ai' },
+    { id: 'plans', name: 'Plans and tokens', icon: 'tokens' },
 ];
 
 /** The comics open in the bar at the top, kept in this browser */
@@ -105,6 +108,12 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
         if (before) { setTabs([]); setPage('start'); newDraft(); void show(undefined); } else if (before === undefined) { void show(recall().id); void recallDraft(); }
     }, [account, show, newDraft, recallDraft]);
 
+    useEffect(() => {
+        const plans = () => go('plans');
+        window.addEventListener(PLANS_EVENT, plans);
+        return () => window.removeEventListener(PLANS_EVENT, plans);
+    }, [go]);
+
     const loadProviders = useCallback(() => {
         setProvidersFailed(false);
         getProviders().then(setProviders, () => setProvidersFailed(true));
@@ -136,15 +145,16 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
                             <button type="button" className="tab-close" title="Close" aria-label={`Close ${t.title}`} onClick={() => close(t.id)}><Icon name="close" size={14} /></button></span>
                     ); })}
                 </nav>
-                {account ? <p className="tokens"><strong>{account.tokens} tokens</strong></p> : account === null && <button type="button" className="btn" onClick={signIn}>Sign in</button>}
+                {account ? <button type="button" className="tokens" title="Plans and tokens" onClick={() => go('plans')}><strong>{account.tokens} tokens</strong></button> : account === null && <button type="button" className="btn" onClick={signIn}>Sign in</button>}
             </header>
             {!inComic && <nav className="menu" aria-label="Your Studio">
                 {HUBS.map(h => <button key={h.id} type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}><Icon name={h.icon} />{h.name}</button>)}
-                {account && <button type="button" className="foot-link" onClick={() => onNavigate('classic')}>Plans and earlier comics</button>}
+                {account && <button type="button" className="foot-link" onClick={() => onNavigate('classic')}>Earlier comics</button>}
             </nav>}
             <div className="screen">
                 {error && <div className="strip"><Problem error={error} /></div>}
                 {page === 'ai' ? <AiServices providers={providers} failed={providersFailed} retry={loadProviders} />
+                    : page === 'plans' && account !== undefined ? <Plans account={account} signIn={signIn} />
                     : page === 'sample' ? <Sample use={() => { draft?.update(s => applyIdea(s, SAMPLE)); go('start'); }} />
                         : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} openClassic={() => onNavigate('classic')} open={open} create={() => go('start')} deleted={drop} />
                             : (page === 'people' || page === 'styles') && draft && account !== undefined ? <Shelf key={draft.id} page={page} draft={draft} account={account} done={() => go('start')} />

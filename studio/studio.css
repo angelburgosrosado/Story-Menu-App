@@ -412,3 +412,25 @@
     .studio .sheet[aria-busy=true] > img { animation: studio-wait 1.6s ease-in-out infinite alternate; }
     @keyframes studio-wait { to { opacity: .45; } }
 }
+
+/* Plans and token packs. The website's price page uses the same lists (site.css) */
+.studio button.tokens { padding: 0; border: 0; background: none; cursor: pointer; }
+.studio button.tokens:hover { color: var(--yellow); }
+.studio :is(.plans, .packs) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.studio :is(.plans, .packs) > li { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.studio .plans h3 { margin: 0; }
+.studio .plans > .mine { border-color: var(--yellow); }
+.studio :is(.plans, .packs) :is(.btn, .confirm, .yours) { margin-top: auto; }
+.studio .yours { min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--yellow); }
+.studio .amount { color: var(--muted); }
+.studio .amount strong { color: var(--text); font-size: 30px; line-height: 1; margin-right: 4px; }
+.studio .spines { display: flex; align-items: flex-end; height: 56px; width: 100%; border-bottom: 3px solid var(--edge); }
+.studio .spines i { flex: 0 1 4px; height: 92%; margin-right: 1px; background: var(--blue); }
+.studio .spines i:nth-child(3n) { height: 100%; background: var(--yellow); }
+.studio .spines i:nth-child(5n + 2) { height: 84%; background: var(--text); }
+.studio .spines i:nth-child(7n + 4) { height: 96%; background: var(--pencil); }
+.studio .billing section { display: flex; flex-direction: column; gap: 16px; }
+.studio.plans-dialog { width: min(1100px, 94vw); min-height: 0; max-height: 92vh; overflow-y: auto; margin: auto; padding: 16px; border: 1px solid var(--edge); border-radius: 8px; }
+.studio.plans-dialog::backdrop { background: rgb(0 0 0 / 0.7); }
+.studio.plans-dialog > .btn { float: right; }
+@media (max-width: 760px) { .studio :is(.plans, .packs) { grid-template-columns: minmax(0, 1fr); } }

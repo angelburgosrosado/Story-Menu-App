@@ -5,6 +5,7 @@
 import { Router, Request, Response } from 'express';
 import { getDbPool, isDatabaseConnected } from '../db';
 import crypto from 'crypto';
+import { endPlan } from './billing';
 import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
@@ -115,6 +116,9 @@ router.put('/customers/:email', customerRoute('Updating the customer', async (po
 }));
 /** Removes the account, everything saved under it, and the sign-in that goes with it. */
 router.delete('/customers/:email', customerRoute('Deleting the customer', async (pool, req, res) => {
+    // Before anything is removed: if the plan cannot be ended, the account stays and the admin hears about it
+    const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE LOWER(email) = LOWER($1)', [req.params.email]);
+    await endPlan(rows[0]?.stripe_customer_id, getSettingValue);
     const client = await pool.connect();
     try {
         await client.query('BEGIN');

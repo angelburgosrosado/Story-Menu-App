@@ -31,7 +31,7 @@ export const Book: React.FC<BookProps> = (props) => {
             try {
                 const creator = JSON.parse(creatorData);
                 const tier = creator.tier || '';
-                setHasWatermarkRemoval(tier.includes('Watermark') || tier.includes('Pro') || tier.includes('Enterprise') || tier.includes('Publisher'));
+                setHasWatermarkRemoval(!!tier && tier !== 'Free');
             } catch (e) {}
         }
     }, []);

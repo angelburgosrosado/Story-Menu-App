@@ -1,20 +1,20 @@
 /** Accounts and everything saved under them: the real app on a real Postgres engine. */
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import type { Server } from 'http';
 
-const stripe = vi.hoisted(() => {
+vi.hoisted(() => {
     Object.assign(process.env, { VERCEL: '1', DATABASE_URL: 'postgres://stand-in@db.example/app', ADMIN_EMAIL: 'boss@example.com', STRIPE_SECRET_KEY: 'sk_test', STRIPE_WEBHOOK_SECRET: 'whsec' });
-    return { create: vi.fn(), retrieve: vi.fn(), event: vi.fn() };
 });
 vi.mock('pg', async () => (await import('./neon')).pgDriver);
-vi.mock('stripe', () => ({ default: class { paymentIntents = { create: stripe.create, retrieve: stripe.retrieve }; webhooks = { constructEvent: stripe.event }; } }));
+vi.mock('stripe', async () => ({ default: (await import('./stripe')).StandInStripe }));
 vi.mock('../middleware/rateLimit', async (original) => {
     const pass = (_req: any, _res: any, next: any) => next();
     return { ...(await original<any>()), generalLimiter: pass, checkoutLimiter: pass };
 });
 
 import { signIn, sql, startApp, stop } from './neon';
-import { priceOrder } from '../checkoutPrices';
+import { payCheckout, payMonth, stripe } from './stripe';
+import { refundTokens } from '../db/store';
 
 let server: Server, call: Awaited<ReturnType<typeof startApp>>['call'];
 let ana: Record<string, string>, ben: Record<string, string>, boss: Record<string, string>;
@@ -137,6 +137,14 @@ describe('personas', () => {
 });
 
 describe('sending photos', () => {
+    /** Every other company answers with this */
+    const outside = (body: any, status = 200) => {
+        const real = globalThis.fetch;
+        vi.stubEnv('LEONARDO_API_KEY', 'leo'); vi.stubEnv('BFL_API_KEY', 'bfl');
+        vi.stubGlobal('fetch', (url: any, init: any) => String(url).startsWith('http://127.0.0.1') ? real(url, init) : Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })));
+    };
+    afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
     it('keeps nothing sent to the old photo addresses, whoever sends it', async () => {
         const photo = { fileName: 'me.jpg', mimeType: 'image/jpeg', previewUrl: 'data:image/jpeg;base64,AAAA' };
         for (const who of [{}, ana]) {
@@ -147,13 +155,27 @@ describe('sending photos', () => {
         }
         expect((await sql('SELECT 1 FROM reference_images')).rowCount).toBe(0);
     });
-    it('for a Leonardo portrait needs an account, and costs its tokens', async () => {
+    it('for a Leonardo portrait needs an account, and costs its tokens once there is a portrait', async () => {
         const request = { desc: 'A sailor', referenceImage: 'AAAA' };
         expect((await call('POST', '/api/leonardo/persona', {}, request)).status).toBe(401);
         const eve = await signIn('eve');
         const before = await balance(eve);
         expect((await call('POST', '/api/leonardo/persona', eve, request)).status).toBe(200);
+        expect(await balance(eve)).toBe(before); // no key, so only a stand-in picture
+        outside({ uploadInitImage: { url: 'https://up.example/', id: 'i' }, sdGenerationJob: { generationId: 'g' }, generations_by_pk: { status: 'COMPLETE', generated_images: [{ url: 'https://cdn.example/1.png' }] } });
+        expect((await call('POST', '/api/leonardo/persona', eve, request)).status).toBe(200);
         expect(await balance(eve)).toBeLessThan(before);
+    }, 10000);
+    it('gives the tokens back when a picture fails', async () => {
+        const fay = await signIn('fay');
+        const before = await balance(fay);
+        outside({ error: 'down' }, 500);
+        expect((await call('POST', '/api/leonardo/persona', fay, { desc: 'A sailor' })).status).toBe(500);
+        const failed = await call('POST', '/api/ai/image', fay, { prompt: 'A fox', provider: 'bfl', containsMinors: false, aspectRatio: '1:1', references: [] });
+        expect(failed.status).toBeGreaterThanOrEqual(500);
+        expect(failed.body.refunded).toBe(true);
+        expect((await call('POST', '/api/ai/image', fay, { type: 'cover', provider: 'leonardo' })).status).toBeGreaterThanOrEqual(500);
+        expect(await balance(fay)).toBe(before);
     });
 });
 
@@ -170,38 +192,111 @@ describe('the earlier picture and narration addresses', () => {
 });
 
 describe('paying', () => {
-    it('charges the listed price whatever the browser says', async () => {
-        stripe.create.mockResolvedValue({ client_secret: 'secret' });
-        const res = await call('POST', '/api/checkout/intent', ana, { type: 'subscription', item: 'Pro', addons: ['watermark', 'watermark'], amount: 1, tokens: 999999 });
-        expect(res.body).toEqual({ clientSecret: 'secret' });
-        expect(stripe.create.mock.calls[0][0]).toMatchObject({ amount: 1200, metadata: { email: 'ana@example.com', tokens: '1000', tier: 'Starter Tier w/ Watermark Removal' } });
-        for (const bad of [{}, { type: 'topup', item: 'constructor' }, { type: 'subscription', item: 'Pro', addons: ['free'] }]) expect(priceOrder(bad)).toBeNull();
-        expect((await call('POST', '/api/checkout/intent', {}, { type: 'topup', item: 'Starter' })).status).toBe(401);
+    const from = (type: string, object: any) => call('POST', '/api/webhooks/stripe', { 'stripe-signature': 'signed' }, { id: 'evt', type, data: { object } });
+    const tier = async (who: Record<string, string>) => (await call('GET', '/api/me', who)).body.tier;
+    const plan = async (who: Record<string, string>) => (await call('GET', '/api/checkout/plan', who)).body;
+    const checkout = async (who: Record<string, string>, item: string) => { const res = await call('POST', '/api/checkout', who, { item, price: 1 }); expect(res.status, JSON.stringify(res.body)).toBe(200); return stripe.last; };
+    const planAtStripe = () => Object.values(stripe.subscriptions).at(-1)!;
+
+    it('sells only what is on the list, at its price, to someone signed in', async () => {
+        expect((await call('GET', '/api/checkout')).body).toEqual({ open: true });
+        for (const item of ['constructor', 'Pro', undefined]) expect((await call('POST', '/api/checkout', ana, { item })).status).toBe(400);
+        expect((await call('POST', '/api/checkout', {}, { item: 'starter' })).status).toBe(401);
+        const session = await checkout(ana, 'pack_small');
+        expect(session).toMatchObject({ mode: 'payment', success_url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/\?paid=\{CHECKOUT_SESSION_ID\}$/) });
+        expect(stripe.prices[session.line_items[0].price]).toMatchObject({ unit_amount: 500, currency: 'usd', product: 'story_menu_pack_small' });
+        expect(stripe.prices[session.line_items[0].price].recurring).toBeUndefined();
+        await checkout(ana, 'pack_small');
+        expect(Object.values(stripe.prices)).toHaveLength(1);
+        expect(Object.values(stripe.customers)).toHaveLength(1);
     });
-    it('gives the tokens once, to the payer only', async () => {
-        const intent = { id: 'pi_1', status: 'succeeded', metadata: { email: 'ana@example.com', tier: 'Starter Tier', tokens: '1000', label: 'Starter Tier' } };
-        stripe.retrieve.mockResolvedValue(intent);
-        stripe.event.mockReturnValue({ id: 'evt', type: 'payment_intent.succeeded', data: { object: intent } });
-        expect((await call('POST', '/api/checkout', ben, { paymentIntentId: 'pi_1' })).status).toBe(403);
-        expect((await call('POST', '/api/checkout', ana, { paymentIntentId: 'pi_1' })).body).toMatchObject({ success: true, tier: 'Starter Tier', tokensAwarded: 1000 });
-        expect((await call('POST', '/api/webhooks/stripe', { 'stripe-signature': 's' }, { any: 1 })).status).toBe(200);
-        await call('POST', '/api/checkout', ana, { paymentIntentId: 'pi_1' });
-        expect(await balance(ana)).toBe(1100);
-        expect((await call('GET', '/api/me', ana)).body.tier).toBe('Starter Tier');
-        stripe.retrieve.mockResolvedValue({ ...intent, id: 'pi_2', status: 'processing' });
-        expect((await call('POST', '/api/checkout', ana, { paymentIntentId: 'pi_2' })).status).toBe(400);
-        expect((await call('POST', '/api/checkout', ana, { paymentMethod: 'PayPal' })).status).toBe(400);
-        expect(await balance(ana)).toBe(1100);
+    it('gives a pack once, to the payer only, and only when it is paid', async () => {
+        const { id } = await checkout(ana, 'pack_small');
+        expect((await call('POST', '/api/checkout/done', ana, { session: id })).body.paid).toBe(false);
+        await from('checkout.session.completed', { id });
+        expect(await balance(ana)).toBe(100);
+        payCheckout(id);
+        expect((await call('POST', '/api/checkout/done', ben, { session: id })).status).toBe(403);
+        await Promise.all([from('checkout.session.async_payment_succeeded', { id }), call('POST', '/api/checkout/done', ana, { session: id })]);
+        expect((await call('POST', '/api/checkout/done', ana, { session: id })).body).toEqual({ paid: true, name: 'Small pack', tokens: 350 });
+        expect(await balance(ana)).toBe(450);
+        expect(await tier(ana)).toBe('Free');
     });
-    it('a token pack keeps the plan', async () => {
-        const intent = { id: 'pi_3', metadata: { email: 'ana@example.com', tier: '', tokens: '500' } };
-        stripe.event.mockReturnValue({ id: 'evt', type: 'payment_intent.succeeded', data: { object: intent } });
-        await call('POST', '/api/webhooks/stripe', { 'stripe-signature': 's' }, { any: 1 });
-        expect((await call('GET', '/api/me', ana)).body).toMatchObject({ tier: 'Starter Tier', tokenBalance: 1600 });
+    it('takes the tokens back after a refund, once, and never below zero', async () => {
+        const session = Object.values(stripe.sessions).find(s => s.payment_status === 'paid')!;
+        await from('charge.refunded', { refunded: false, payment_intent: session.payment_intent });
+        expect(await balance(ana)).toBe(450);
+        for (const type of ['charge.refunded', 'charge.dispute.created']) await from(type, { refunded: true, payment_intent: session.payment_intent });
+        await from('checkout.session.completed', { id: session.id });
+        expect(await balance(ana)).toBe(100);
+    });
+    it('a plan adds its tokens every paid month', async () => {
+        const session = await checkout(ana, 'starter');
+        expect(stripe.prices[session.line_items[0].price]).toMatchObject({ unit_amount: 900, recurring: { interval: 'month' } });
+        const second = await checkout(ana, 'starter');
+        expect(stripe.sessions[session.id].status).toBe('expired');
+        payCheckout(second.id);
+        await from('checkout.session.completed', { id: second.id });
+        await from('invoice.paid', { id: second.invoice });
+        expect([await balance(ana), await tier(ana)]).toEqual([900, 'Starter']);
+        expect((await call('POST', '/api/checkout', ana, { item: 'creator' })).body.code).toBe('has_plan');
+        const next = payMonth(planAtStripe());
+        await from('invoice.paid', { id: next.id });
+        await from('invoice.paid', { id: next.id });
+        expect(await balance(ana)).toBe(1700);
+        expect(await plan(ana)).toMatchObject({ plan: 'starter', status: 'active', endsAt: null, renewsAt: expect.any(Number) });
+    });
+    it('changing the plan charges it and starts a new month, unless the card is declined', async () => {
+        stripe.declined = true;
+        expect((await call('POST', '/api/checkout/change', ana, { item: 'creator' })).body.code).toBe('card');
+        expect([await balance(ana), await tier(ana)]).toEqual([1700, 'Starter']);
+        stripe.declined = false;
+        expect((await call('POST', '/api/checkout/change', ana, { item: 'creator' })).body).toEqual({ paid: true, name: 'Creator', tokens: 2000 });
+        await from('invoice.paid', { id: Object.keys(stripe.invoices).at(-1) });
+        expect([await balance(ana), await tier(ana)]).toEqual([3700, 'Creator']);
+        expect((await call('POST', '/api/checkout/change', ana, { item: 'creator' })).status).toBe(409);
+        expect((await call('POST', '/api/checkout/change', ben, { item: 'creator' })).status).toBe(409);
+    });
+    it('cancelling keeps the plan until the month is over, and the tokens after it', async () => {
+        expect((await call('POST', '/api/checkout/portal', ana)).body.url).toMatch(/^https/);
+        expect(stripe.last.customer).toBe(planAtStripe().customer);
+        const until = planAtStripe().items.data[0].current_period_end;
+        planAtStripe().cancel_at = until;
+        await from('customer.subscription.updated', { customer: planAtStripe().customer });
+        expect(await plan(ana)).toMatchObject({ plan: 'creator', endsAt: until * 1000, renewsAt: null });
+        expect(await tier(ana)).toBe('Creator');
+        planAtStripe().status = 'canceled';
+        await from('customer.subscription.deleted', { customer: planAtStripe().customer });
+        expect(await plan(ana)).toEqual({ plan: null, hasReceipts: true });
+        expect([await balance(ana), await tier(ana)]).toEqual([3700, 'Free']);
+    });
+    it('a card that keeps failing ends the plan, and deleting an account stops its plan', async () => {
+        const dan = await signIn('dan');
+        const session = await checkout(dan, 'studio');
+        payCheckout(session.id);
+        await from('checkout.session.completed', { id: session.id });
+        const mine = planAtStripe();
+        for (const [status, name] of [['past_due', 'Studio'], ['unpaid', 'Free'], ['active', 'Studio']]) {
+            mine.status = status;
+            await from('customer.subscription.updated', { customer: mine.customer });
+            expect(await tier(dan)).toBe(name);
+        }
+        expect((await call('DELETE', '/api/admin/customers/dan@example.com', boss)).status).toBe(200);
+        expect(mine.status).toBe('canceled');
     });
     it('refuses a message that Stripe did not sign', async () => {
-        stripe.event.mockImplementation(() => { throw new Error('bad signature'); });
-        expect((await call('POST', '/api/webhooks/stripe', {}, { type: 'payment_intent.succeeded' })).status).toBe(400);
+        expect((await call('POST', '/api/webhooks/stripe', { 'stripe-signature': 'no' }, { type: 'invoice.paid' })).status).toBe(400);
+    });
+    it('stays closed until Stripe can also report payments', async () => {
+        vi.stubEnv('STRIPE_WEBHOOK_SECRET', '');
+        expect((await call('GET', '/api/checkout')).body).toEqual({ open: false });
+        expect((await call('POST', '/api/checkout', ana, { item: 'starter' })).status).toBe(503);
+        vi.unstubAllEnvs();
+    });
+    it('gives tokens back', async () => {
+        expect(await refundTokens('ANA@example.com', 5)).toBe(true);
+        expect(await balance(ana)).toBe(3705);
+        expect(await refundTokens('nobody@example.com', 5)).toBe(false);
     });
 });
 

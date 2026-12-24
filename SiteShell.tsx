@@ -6,7 +6,7 @@ import './studio/studio.css';
 import './site.css';
 import React from 'react';
 
-const SECTIONS: [string, string][] = [['how', 'How it works'], ['examples', 'Read a comic'], ['styles', 'Styles'], ['price', 'Price']];
+const SECTIONS: [string, string][] = [['how', 'How it works'], ['examples', 'Read a comic'], ['styles', 'Styles']];
 const LEGAL: [string, string][] = [['privacy', 'Privacy'], ['terms', 'Terms'], ['cookies', 'Cookies'], ['dmca', 'Copyright']];
 
 /** The part of the homepage to show, once it is on the page */
@@ -21,6 +21,7 @@ export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: s
             <button type="button" className="brand display" onClick={() => go('home')}>Story.Menu</button>
             <nav className="sections" aria-label="About Story.Menu">
                 {SECTIONS.map(([id, name]) => <button key={id} type="button" className="link" onClick={() => { go('home'); showSection(id); }}>{name}</button>)}
+                <button type="button" className="link" aria-current={view === 'pricing' ? 'page' : undefined} onClick={() => go('pricing')}>Price</button>
             </nav>
             <nav aria-label="Your account">
                 {signedIn ? <button type="button" className="btn main" onClick={() => go('studio')}>Open the Studio</button> : <>
@@ -33,7 +34,8 @@ export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: s
         <footer className="foot">
             <div>
                 <p>&copy; {new Date().getFullYear()} Story.Menu</p>
-                <nav aria-label="Legal">
+                <nav aria-label="More pages">
+                    <button type="button" className="link" aria-current={view === 'pricing' ? 'page' : undefined} onClick={() => go('pricing')}>Price</button>
                     {LEGAL.map(([id, name]) => <button key={id} type="button" className="link" aria-current={view === id ? 'page' : undefined} onClick={() => go(id)}>{name}</button>)}
                 </nav>
             </div>

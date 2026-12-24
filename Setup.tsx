@@ -1103,13 +1103,18 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                                     setUploadingRefImage(true);
                                                     try {
                                                         const base64 = await fileToBase64(file);
-                                                        const dbRes = await fetch('/api/reference-images', {
-                                                            method: 'POST',
-                                                            headers: { 'Content-Type': 'application/json' },
-                                                            body: JSON.stringify({ fileName: file.name, mimeType: file.type, previewUrl: base64 })
+                                                        // Not uploaded: saving the character stores the photo in this browser (see savePersonaPhoto)
+                                                        setUploadedRefImage({
+                                                            id: crypto.randomUUID(),
+                                                            fileName: file.name,
+                                                            mimeType: file.type || 'image/jpeg',
+                                                            previewUrl: base64,
+                                                            uploadStatus: 'Completed',
+                                                            cropStatus: 'Cropped',
+                                                            moderationStatus: 'Pending',
+                                                            consentVerified: false,
+                                                            approvedForGeneration: false
                                                         });
-                                                        const savedRef = await dbRes.json();
-                                                        setUploadedRefImage(savedRef);
                                                     } catch (err) {
                                                         alert("Could not load image.");
                                                     } finally {
@@ -1132,7 +1137,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
                                             <div className="flex-1 space-y-1 text-xs">
                                                 <p className="font-bold text-slate-300">{uploadedRefImage.fileName}</p>
                                                 <p className="text-[10px] text-emerald-400 flex items-center gap-1">
-                                                    <span>✓ Moderation Cleared (Face Detected)</span>
+                                                    <span>✓ Saved only in this browser</span>
                                                 </p>
                                                 <div className="flex gap-3 pt-1 text-[10px]">
                                                     <button type="button" className="text-slate-400 hover:text-white" onClick={() => setUploadedRefImage(null)}>Remove</button>

@@ -72,6 +72,16 @@ describe('Build Scenes screen', () => {
         expect(calls.onGenerateSinglePage.mock.calls[0][3]).toBeFalsy();
     });
 
+    it('tells a guest to sign in instead of doing nothing', async () => {
+        const told = vi.fn();
+        vi.stubGlobal('alert', told);
+        vi.stubGlobal('fetch', vi.fn(async (_url: string, options?: RequestInit) => new Response('[]', { status: options?.method === 'POST' ? 401 : 200 })));
+        const calls = show([page(1, { imageUrl: 'a', narrative: { scene: 's', choices: [], focus_char: 'hero' } })], 1);
+        fireEvent.click(button(/^Redraw$/));
+        await waitFor(() => expect(told).toHaveBeenCalledWith('Sign in to build your pages.'));
+        expect(calls.onGenerateSinglePage).not.toHaveBeenCalled();
+    });
+
     it('counts the pages left to build, shows the failure and passes on the choice', () => {
         const calls = show([page(3, { error: 'The picture took too long', choices: ['Tell the truth', 'Stay safe'], isDecisionPage: true, narrative: { scene: 's', choices: ['Tell the truth', 'Stay safe'], focus_char: 'hero' } })], 3);
         expect(screen.getAllByText(/The picture took too long/).length).toBeGreaterThan(0);

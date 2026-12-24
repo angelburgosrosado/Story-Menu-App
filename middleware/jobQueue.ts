@@ -192,9 +192,3 @@ jobQueue.on('moderate-content', async (payload: { text: string; contentId: strin
     // Run moderation check
     console.log(`[JobQueue] Moderating content ${payload.contentId}`);
 });
-
-// Cleanup stale presence
-jobQueue.on('cleanup-presence', async (payload: { storyId: string }) => {
-    const { cleanupStalePresence } = require('./collaboration');
-    await cleanupStalePresence(payload.storyId);
-});

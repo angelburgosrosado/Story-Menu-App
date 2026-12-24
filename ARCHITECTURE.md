@@ -34,7 +34,7 @@ System architecture and design decisions for Story Menu App.
 ├─────────────────────────────────────────────────────────┤
 │  DATA                                                   │
 │  ├── PostgreSQL (Multi-tenant, per-user schemas)        │
-│  ├── Firebase Firestore (User data, settings)           │
+│  ├── Neon Auth (Sign-in, in the same database)          │
 │  └── Cloud Storage (Generated images, audio)            │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -84,7 +84,7 @@ server.ts (slim entry point)
 ### 5. Middleware Stack
 
 ```
-Request → Rate Limiter → Input Validator → Auth (Firebase) → RBAC → Route Handler
+Request → Rate Limiter → Input Validator → Auth (Neon Auth session) → RBAC → Route Handler
                                                                    ↓
                                                             Analytics Event
                                                                    ↓
@@ -134,7 +134,7 @@ Story-Menu-App/
 | `PORT` | No (default: 3000) | Server port |
 | `DATABASE_URL` | Yes | PostgreSQL connection string |
 | `GEMINI_API_KEY` | Yes | Google Gemini API key |
-| `FIREBASE_SERVICE_ACCOUNT_KEY` | Yes | Firebase Admin SDK credentials |
+| `NEON_AUTH_BASE_URL` | No | Neon Auth address; worked out from `DATABASE_URL` when empty |
 | `STRIPE_SECRET_KEY` | Yes | Stripe payment processing |
 | `STRIPE_WEBHOOK_SECRET` | Yes | Stripe webhook signature verification |
 | `LLAMAGEN_API_KEY` | No | LlamaGen.ai image engine |
@@ -148,4 +148,4 @@ Story-Menu-App/
 - **Container:** Node.js 20 slim
 - **CI/CD:** GitHub Actions (lint → test → build → deploy)
 - **Secrets:** Google Cloud Secret Manager
-- **Database:** Cloud SQL (PostgreSQL) + Firebase Firestore
+- **Database:** Neon Postgres, with Neon Auth for sign-in

@@ -3,10 +3,9 @@
  * Extracted from server.ts
  */
 import { Router, Request, Response } from 'express';
-import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError } from '../db';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDbPool, isDatabaseConnected } from '../db';
 import crypto from 'crypto';
-import { hashPassword, getSettingValue, isValidUuid, getAIClient, resolveAIRoute } from '../admin-helpers';
+import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
     DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY,
@@ -33,24 +32,18 @@ router.get('/characters/global', async (req, res): Promise<any> => {
 router.post('/characters/global', async (req, res): Promise<any> => {
     const { character_name, role_type, description, image_url, generation_prompt, reference_images } = req.body;
     const pool = getDbPool();
-    if (pool) {
-        try {
-            // Insert as global character. Since user_id is NOT NULL, we link it to the admin's user ID or a system user ID.
-            // We'll find the first admin user ID
-            const adminRes = await pool.query("SELECT id FROM users LIMIT 1");
-            const systemUserId = adminRes.rows[0]?.id;
-
-            if (systemUserId) {
-                await pool.query(`
-                    INSERT INTO character_vault (user_id, character_name, role_type, description, image_url, generation_prompt, reference_images, is_global)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7, true)
-                `, [systemUserId, character_name, role_type, description, image_url]);
-                return res.json({ success: true });
-            }
-        } catch(e: any) {
-            console.error("Global Character Error:", e);
-        }
+    if (!pool) return res.status(503).json({ error: 'No database is connected' });
+    try {
+        // Global characters belong to nobody, so deleting an account never takes one away
+        await pool.query(
+            `INSERT INTO character_vault (character_name, role_type, description, image_url, generation_prompt, reference_images, is_global)
+             VALUES ($1, $2, $3, $4, $5, $6, true)`,
+            [character_name, role_type, description || '', image_url || '', generation_prompt || null, JSON.stringify(reference_images || [])]
+        );
+        return res.json({ success: true });
+    } catch (e: any) {
+        console.error('Global Character Error:', e.message);
+        return res.status(500).json({ error: 'Failed to create global character' });
     }
-    return res.status(500).json({ error: 'Failed to create global character' });
 });
 export default router;

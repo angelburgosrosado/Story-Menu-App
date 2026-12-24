@@ -1,8 +1,10 @@
 /**
  * RBAC Middleware — Task 2.6
- * Role-Based Access Control with Firestore-backed roles.
+ * Role-Based Access Control. Roles are kept in the users table.
  * Roles: viewer, creator, moderator, admin, super_admin
  */
+
+import { getRole, isBootstrapAdmin } from '../db/store';
 
 type Role = 'viewer' | 'creator' | 'moderator' | 'admin' | 'super_admin';
 
@@ -26,8 +28,8 @@ export function hasRole(userRole: string | undefined, requiredRole: Role): boole
 
 /**
  * Express middleware that enforces minimum role requirement.
- * Reads role from Firestore users collection.
- * Must run AFTER requireAdmin, which sets req.adminEmail from a verified token.
+ * Reads the role from the users table.
+ * Must run AFTER requireAdmin, which sets req.adminEmail from a verified session.
  * Usage: app.get("/api/admin/users", requireAdmin, requireRole("moderator"), handler)
  */
 export function requireRole(minimumRole: Role) {
@@ -39,22 +41,8 @@ export function requireRole(minimumRole: Role) {
         }
 
         try {
-            const { getFirestore } = await import('firebase-admin/firestore');
-            const db = getFirestore();
-            const snapshot = await db.collection('users').where('email', '==', email).get();
-            
-            if (snapshot.empty) {
-                // Check bootstrap env
-                const bootstrapEmails = (process.env.ADMIN_EMAIL || '').split(',').map(e => e.trim().toLowerCase());
-                if (bootstrapEmails.includes(email.toLowerCase())) {
-                    req.userRole = 'super_admin';
-                    return next();
-                }
-                return res.status(403).json({ error: 'User not found' });
-            }
-
-            const userData = snapshot.docs[0].data();
-            const userRole = userData.role || 'viewer';
+            const userRole = isBootstrapAdmin(email) ? 'super_admin' : await getRole(email);
+            if (!userRole) return res.status(403).json({ error: 'User not found' });
 
             if (!hasRole(userRole, minimumRole)) {
                 return res.status(403).json({ 
@@ -82,13 +70,8 @@ export function requireExactRole(exactRole: Role) {
         if (!email) return res.status(401).json({ error: 'Authentication required' });
 
         try {
-            const { getFirestore } = await import('firebase-admin/firestore');
-            const db = getFirestore();
-            const snapshot = await db.collection('users').where('email', '==', email).get();
-            
-            if (snapshot.empty) return res.status(403).json({ error: 'User not found' });
-            
-            const userRole = snapshot.docs[0].data().role || 'viewer';
+            const userRole = await getRole(email);
+            if (!userRole) return res.status(403).json({ error: 'User not found' });
             if (userRole !== exactRole) {
                 return res.status(403).json({ error: `Requires exact role: ${exactRole}` });
             }

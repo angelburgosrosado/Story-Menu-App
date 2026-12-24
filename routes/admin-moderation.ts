@@ -3,10 +3,9 @@
  * Extracted from server.ts
  */
 import { Router, Request, Response } from 'express';
-import { getDbPool, isDatabaseConnected, markDatabaseOffline, isConnectionError } from '../db';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getDbPool, isDatabaseConnected } from '../db';
 import crypto from 'crypto';
-import { hashPassword, getSettingValue, isValidUuid, getAIClient, resolveAIRoute } from '../admin-helpers';
+import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
     DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY,
@@ -23,11 +22,9 @@ router.get('/moderation', async (req, res): Promise<any> => {
         try {
             const result = await pool.query(`SELECT * FROM moderation_flags WHERE status = 'pending' ORDER BY created_at DESC`);
             return res.json(result.rows);
-        } catch(e) { }
+        } catch(e) { return res.status(500).json({ error: 'Failed to load flags' }); }
     }
-    return res.json([
-        { id: 'flag-1', severity: 'high', reason: 'Automated NSFW detection triggered on image.', target_id: 'proj-123', target_type: 'published_work' }
-    ]);
+    return res.json([]);
 });
 router.post('/moderation/:id/resolve', async (req, res): Promise<any> => {
     const { action } = req.body; // 'safe' or 'remove'
@@ -36,9 +33,10 @@ router.post('/moderation/:id/resolve', async (req, res): Promise<any> => {
     if (pool) {
         try {
             await pool.query(`UPDATE moderation_flags SET status = $1 WHERE id = $2`, [status, req.params.id]);
+            return res.json({ success: true });
         } catch(e) { }
     }
-    return res.json({ success: true });
+    return res.status(500).json({ error: 'Failed to update flag' });
 });
 router.put('/moderation/:id/safe', async (req, res): Promise<any> => {
     const id = req.params.id;

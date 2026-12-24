@@ -13,7 +13,6 @@ import {
   User, Settings, Globe, Bell, Shield, Link as LinkIcon, AlertTriangle,
   Camera, Save, CreditCard, HardDrive, LogOut, X, ChevronRight, Check
 } from 'lucide-react';
-import { signOutUser } from './firebase';
 
 export interface AccountSettingsProps {
   currentUser: {
@@ -66,16 +65,7 @@ export const AccountSettings: React.FC<AccountSettingsProps> = ({ currentUser, o
     }, 800);
   };
 
-  const handleSignOut = async () => {
-    try {
-      if (!currentUser.isOffline) {
-        await signOutUser();
-      }
-      onLogout();
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  const handleSignOut = () => onLogout();
 
   const tabs: { id: SettingsTab; label: string; icon: any }[] = [
     { id: 'profile', label: 'Creator Profile', icon: User },

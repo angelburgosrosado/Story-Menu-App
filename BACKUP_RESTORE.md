@@ -9,11 +9,6 @@ Cloud SQL (PostgreSQL)
     ├── Point-in-time recovery (WAL archiving)
     └── Weekly export to GCS (90-day retention)
 
-Firestore
-    │
-    ├── Daily export to GCS (native export)
-    └── On-demand export via gcloud
-
 GCS (Backup Bucket)
     │
     ├── Cross-region replication (us + eu)
@@ -50,26 +45,11 @@ gsutil lifecycle set backup-lifecycle.json gs://story-menu-backups/
 # }
 ```
 
-### 3. Automated Firestore Export
-
-```bash
-# Create Cloud Scheduler job for daily Firestore export
-gcloud scheduler jobs create firestore-export \
-    --schedule="0 4 * * *" \
-    --time-zone="America/New_York" \
-    --uri="https://firestore.googleapis.com/v1/projects/PROJECT_ID/databases/(default):exportDocuments" \
-    --message-body='{"outputUriPrefix": "gs://story-menu-backups/firestore/$(date +%Y-%m-%d)"}' \
-    --oidc-service-account-email=backup-sa@PROJECT_ID.iam.gserviceaccount.com
-```
-
-### 4. Verify Backups
+### 3. Verify Backups
 
 ```bash
 # List Cloud SQL backups
 gcloud sql backups list --instance=story-menu-db
-
-# List Firestore exports
-gsutil ls gs://story-menu-backups/firestore/
 
 # Test restore (dry run)
 gcloud sql backups restore BACKUP_ID --instance=story-menu-db
@@ -91,13 +71,6 @@ gcloud sql instances create story-menu-db-restore \
     --region=us-central1
 ```
 
-### Firestore Restore
-```bash
-# Import from GCS
-gcloud firestore import gs://story-menu-backups/firestore/2026-07-25/ \
-    --collection-group=users
-```
-
 ## Monitoring
 
 ```bash
@@ -116,5 +89,4 @@ gcloud alpha monitoring policies create \
 | Test | Frequency | Duration | Notes |
 |------|-----------|----------|-------|
 | Cloud SQL backup restore | Monthly | ~15 min | Restore to test instance |
-| Firestore export/import | Monthly | ~30 min | Full collection restore |
 | Full DR simulation | Quarterly | ~2 hours | Complete environment restore |

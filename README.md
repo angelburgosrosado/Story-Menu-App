@@ -70,7 +70,6 @@ Story-Menu-App/
 GEMINI_API_KEY=your_gemini_key
 STRIPE_SECRET_KEY=sk_test_xxx
 STRIPE_WEBHOOK_SECRET=whsec_xxx
-FIREBASE_SERVICE_ACCOUNT_KEY={"type":"service_account",...}
 DATABASE_URL=postgresql://user:pass@host:5432/db
 
 # Optional
@@ -80,6 +79,7 @@ SMTP_PASSWORD=password
 SMTP_FROM=noreply@storymenu.app
 SENTRY_DSN=https://xxx@sentry.io/xxx
 ADMIN_EMAIL=admin@storymenu.app
+ADMIN_LOGIN_PASSWORD=choose_a_long_password
 ```
 
 ## 🧪 Testing
@@ -136,7 +136,7 @@ See [CDN_SETUP.md](CDN_SETUP.md) for CDN configuration.
 - Input validation on all endpoints
 - Security headers (HSTS, X-Frame-Options, nosniff)
 - Stripe webhook signature verification
-- Firebase token verification
+- Sign-in by Neon Auth, with sessions in cookies that page scripts cannot read
 
 See [COPPA_COMPLIANCE.md](COPPA_COMPLIANCE.md) for compliance details.
 

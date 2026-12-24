@@ -1,12 +1,17 @@
 /**
  * Screen Name: Backend Server Controller
  * Purpose: Central API backend, Gemini LLM integrations, provider-agnostic AI routing, and system orchestrator
- * Version: 2.3.2
+ * Version: 2.3.3
  * Date: 2026-12-23
  * Phase: Phase 6 - Production Launch Stability
  * What changed in this revision:
+ *   - Google pictures use a current model with the character reference pictures, and stand in for Leonardo when it has no key
+ *   - A picture that cannot be drawn now returns an error instead of a stock photo
+ *   - The last page resolves the story, and mentions the reader's choice only when one was made
  *   - Story pages now receive each character's name, personality and look, and the chosen language and style
  *   - The likeness photo and face swap follow the character the page is about, including the villain
+ *   - Admin login no longer accepts a password written in the code; it uses ADMIN_LOGIN_PASSWORD
+ *   - Database reconnect now needs an admin, and the unused public connection check is gone
  *   - Removed the public route that returned the database connection string
  *   - Character vault list and delete now need sign-in and only reach the caller's own characters
  *   - Configured rawBody capture in express.json verify callback for authentic Stripe webhook signature verification
@@ -26,11 +31,18 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type, HarmCategory, HarmBlockThreshold } from '@google/genai';
-import { getDbPool, isDatabaseConnected, initializeDatabaseSchema, markDatabaseOffline, testCustomConnectionString, resetConnectionState } from './db';
-import { getModerationConfig, passesLocalFilter } from './i18nModeration';
+import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, drawPicture, listProviders, parseJson, speakText, takePhotoOutOfText, toDataUrl, toPicture, writeJson, writeText } from './ai';
+import type { Reference, Usage } from './ai';
+import { drawingRequest, isDrawingRequest, photoRequest, storyboardRequest, tidyPhotoReading, tidyStoryboard } from './ai/story';
+import { databaseUrl, getDbPool, isDatabaseConnected, initializeDatabaseSchema, resetConnectionState } from './db';
+import { getRole, getSavedSetting, isBootstrapAdmin, spendTokens } from './db/store';
+import { ALLOWED_ORIGINS, getSessionUser, hasConfirmedEmail } from './auth/session';
+import { createAuthProxy } from './auth/proxy';
+import { createBillingRouter, grantPurchase } from './routes/billing';
+import { createLibraryRouter } from './routes/library';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
+import { createStoriesRouter } from './routes/stories';
 import classroomRouter from './routes/classroom';
 import adminRoutesRouter from './routes/admin';
 import adminAiRouter from './routes/admin-ai';
@@ -41,31 +53,20 @@ import adminModerationRouter from './routes/admin-moderation';
 import adminSystemRouter from './routes/admin-system';
 import adminAnalyticsRouter from './routes/admin-analytics';
 import adminCharactersRouter from './routes/admin-characters';
+import { isRetiredPassword, matchesConfiguredAdmin } from './adminLogin';
 import { setMemoryDb as setAdminHelpersDb } from './admin-helpers';
-import subscriptionRouter from './routes/subscription';
 import { GENRES, STYLE_KEYWORDS, ART_STYLES, StartingFormat, CreatorFlow, StoryGoal } from './types';
 import { CastMemberBrief, describeCastMember, focusCharacter } from './storyCast';
 import Stripe from 'stripe';
+import { DEFAULT_CATEGORIES, DEFAULT_FORMATS, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS, DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY, DEFAULT_WORKFLOWS, DEFAULT_VOICES, DEFAULT_SOUNDTRACKS, DEFAULT_NARRATION_WORKFLOWS } from './admin-constants';
 
-import admin from 'firebase-admin';
-import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { getStorage } from 'firebase-admin/storage';
 import { generalLimiter, aiGenerationLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
-import { securityHeaders, validate, validateImageUpload, checkoutSchema, geminiSuggestSchema } from './middleware/security';
+import { securityHeaders, validate, validateImageUpload, geminiSuggestSchema } from './middleware/security';
 import { logger } from './middleware/logger';
 import { errorTracker } from './middleware/errorTracker';
 import { requireRole } from './middleware/rbac';
-import { featureFlags } from './middleware/featureFlags';
 import { jobQueue } from './middleware/jobQueue';
 import { enqueueGenerationJob, getGenerationJobStatus, startGenerationWorker, closeGenerationQueue, GenerationJobData } from './jobs/queue';
-import { subscriptionService } from './middleware/subscription';
-
-try {
-    admin.initializeApp({});
-} catch (e) {
-    console.warn('Firebase Admin init failed. Default credentials not found. Admin auth will fallback to header email check for local dev.');
-}
 
 let startupError: any = null;
 
@@ -80,37 +81,6 @@ if (!process.env.VERCEL) {
     });
 }
 
-let aiClient: GoogleGenAI | null = null;
-function getAIClient(customKey?: string): GoogleGenAI {
-    // Standard AI Studio secret is GEMINI_API_KEY or we can check alternate API_KEY
-    const key = customKey || process.env.GEMINI_API_KEY || process.env.API_KEY;
-    if (!key) {
-        throw new Error('GEMINI_API_KEY environment variable is required. Please set it in Settings > Secrets.');
-    }
-    
-    if (customKey) {
-        return new GoogleGenAI({
-            apiKey: key,
-            httpOptions: {
-                headers: {
-                    'User-Agent': 'aistudio-build',
-                }
-            }
-        });
-    }
-
-    if (!aiClient) {
-        aiClient = new GoogleGenAI({
-            apiKey: key,
-            httpOptions: {
-                headers: {
-                    'User-Agent': 'aistudio-build',
-                }
-            }
-        });
-    }
-    return aiClient;
-}
 
 const app = express();
 
@@ -134,92 +104,21 @@ if (typeof __dirname !== 'undefined' && __dirname) {
     _dirname = process.cwd();
 }
 
-/**
- * RBAC ADMIN CHECK
- * Checks if a user has admin role in Firestore users collection.
- * Falls back to ADMIN_EMAIL env var only for bootstrap (first admin).
- * TASK 1.1 — Replaces hardcoded email checks.
- */
+/** Whether an account may use the admin screens: by its role, or by being named in ADMIN_EMAIL. */
 async function isAdminUser(email: string): Promise<boolean> {
     if (!email) return false;
-    
-    // 1. Check Firestore user document for role field (production path)
-    try {
-        const db = getFirestore();
-        const snapshot = await db.collection('users').where('email', '==', email).get();
-        if (!snapshot.empty) {
-            const userData = snapshot.docs[0].data();
-            if (userData.role === 'admin' || userData.role === 'super_admin') {
-                return true;
-            }
-        }
-    } catch (err: any) {
-        console.warn('[RBAC] Firestore role check failed:', err.message);
-    }
-    
-    // 2. Env var fallback — bootstrap only for initial admin setup
-    // REMOVE this block after first admin is seeded in Firestore with role='admin'
-    const bootstrapEmails = process.env.ADMIN_EMAIL 
-        ? process.env.ADMIN_EMAIL.split(',').map(e => e.trim().toLowerCase()) 
-        : [];
-    if (bootstrapEmails.includes(email.toLowerCase())) {
-        console.warn(`[RBAC] Bootstrap admin match via env var for ${email}. Seed this user in Firestore with role='admin' and remove ADMIN_EMAIL.`);
-        return true;
-    }
-    
-    return false;
+    if (isBootstrapAdmin(email)) return true;
+    const role = await getRole(email);
+    return role === 'admin' || role === 'super_admin';
 }
 
-/**
- * TOKEN MANAGEMENT ENGINE
- * Deducts tokens from PostgreSQL DB or memory fallback for a user.
- */
+/** Charges an account. Admins can go below zero, everyone else needs the balance. */
 async function consumeTokens(email: string, amount: number): Promise<boolean> {
     if (!email) return false;
-    
-    try {
-        const db = getFirestore();
-        const snapshot = await db.collection('users').where('email', '==', email).get();
-        const isAdmin = await isAdminUser(email);
-
-        if (snapshot.empty) {
-             if (isAdmin) throw new Error("Admin not in Firestore, fallback to memory");
-             return false;
-        }
-        
-        const userRef = snapshot.docs[0].ref;
-        
-        return await db.runTransaction(async (transaction: any) => {
-            const userDoc = await transaction.get(userRef);
-            if (!userDoc.exists) return false;
-            
-            const currentTokens = userDoc.data()?.tokens || 0;
-            const adminNow = await isAdminUser(email);
-
-            if (currentTokens >= amount || adminNow) {
-                transaction.update(userRef, { tokens: currentTokens - amount });
-                return true;
-            }
-            return false;
-        });
-    } catch (err: any) {
-        console.warn("Failed to consume tokens in Firestore:", err.message);
-        
-        // Memory fallback
-        const adminNow = await isAdminUser(email);
-        const matchUser = memoryDb.users.find(u => u.email === email);
-        if (matchUser) {
-            if ((matchUser.tokens || 0) >= amount || adminNow) {
-                matchUser.tokens = (matchUser.tokens || 0) - amount;
-                return true;
-            }
-        } else if (adminNow) {
-             // Let admins generate even if they aren't in memory DB yet
-             memoryDb.users.push({ id: crypto.randomUUID(), email, tokens: -amount, created_at: new Date().toISOString() });
-             return true;
-        }
-        return false;
-    }
+    const isAdmin = await isAdminUser(email);
+    // Someone who came in with the admin password may have no account to charge
+    if (isAdmin && (await getRole(email)) === null) return true;
+    return spendTokens(email, amount, isAdmin && await hasConfirmedEmail(email));
 }
 
 // Safely load local .env credentials if they exist in the root folder
@@ -230,22 +129,12 @@ try {
     }
 } catch (err) {}
 
+/** A setting from the admin screens, or the hosting setting with the same name. */
 async function getSettingValue(key: string): Promise<string> {
-    try {
-        const db = getFirestore();
-        const docSnap = await db.collection('app_settings').doc(key.toLowerCase()).get();
-        if (docSnap.exists) {
-            return docSnap.data().key_value;
-        }
-    } catch (err: any) {
-        console.warn(`Failed to fetch setting ${key} from Firestore:`, err.message);
-    }
-    
-    // Fallback to memory
-    const memorySetting = memoryDb.app_settings?.find((s:any) => s.key_name === key.toLowerCase());
-    if (memorySetting) return memorySetting.key_value;
-    
-    return process.env[key.toUpperCase()] || '';
+    const saved = await getSavedSetting(key);
+    if (saved) return saved;
+    const memorySetting = !isDatabaseConnected() && memoryDb.app_settings?.find((s:any) => s.key_name === key.toLowerCase());
+    return (memorySetting && memorySetting.key_value) || process.env[key.toUpperCase()] || '';
 }
 
 export function setupServer(app: express.Application) {
@@ -270,681 +159,6 @@ export function setupServer(app: express.Application) {
         console.warn("Could not read local .env file:", err);
     }
 }
-
-// Ensure any quotes or whitespace in DATABASE_URL are sanitized on startup
-if (process.env.DATABASE_URL) {
-    const val = process.env.DATABASE_URL.toString().replace(/['"]/g, '').trim();
-    const cleanLower = val.toLowerCase();
-    if (
-        !val ||
-        cleanLower === 'undefined' ||
-        cleanLower === 'null' ||
-        cleanLower === 'none' ||
-        cleanLower.includes('placeholder') ||
-        cleanLower.includes('<username>') ||
-        cleanLower.includes('<password>') ||
-        cleanLower.includes('@base:') ||
-        cleanLower.includes('your_host') ||
-        cleanLower.includes('insert-your') ||
-        cleanLower.includes('your-database')
-    ) {
-        console.warn(`📢 [Self-Healing DB] Detected placeholder, undefined, or empty DATABASE_URL: "${val}". Disabling database pool to instantly fall back to safe sandbox mode.`);
-        process.env.DATABASE_URL = '';
-    } else {
-        process.env.DATABASE_URL = val;
-    }
-}
-
-// Mapped list of all standard Genres & Visual Art Styles
-const DEFAULT_CATEGORIES = [
-    // 1. Genres
-    ...GENRES.map((name) => {
-        const id = `genre-${name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-        const emoji = ({
-            "Classic Horror": "💀",
-            "Superhero Action": "⚡",
-            "Dark Sci-Fi": "🚀",
-            "High Fantasy": "🏰",
-            "Neon Noir Detective": "🕵️",
-            "Wasteland Apocalypse": "☣️",
-            "Lighthearted Comedy": "🎭",
-            "Teen Drama / Slice of Life": "🎒",
-            "Anime Story": "🌸",
-            "Historical Archeology Tales": "🏺",
-            "Custom": "✨"
-        } as Record<string, string>)[name] || "📖";
-        return {
-            id,
-            category_type: 'Genre',
-            name,
-            emoji,
-            prompt_instruction: STYLE_KEYWORDS[name] || 'clean illustration, modern aesthetic',
-            is_featured: ['Superhero Action', 'Classic Horror', 'Dark Sci-Fi', 'Anime Story'].includes(name),
-            is_active: true,
-            created_at: new Date().toISOString()
-        };
-    }),
-    // 2. Art Styles
-    ...ART_STYLES.map((style) => {
-        return {
-            id: `style-${style.id}`,
-            category_type: 'Style',
-            name: style.name,
-            emoji: '🎨',
-            prompt_instruction: style.promptTemplate,
-            is_featured: ['vibrant-comic', 'studio-ghibli'].includes(style.id),
-            is_active: true,
-            created_at: new Date().toISOString()
-        };
-    })
-];
-
-const DEFAULT_FORMATS = [
-    {
-        id: "format-visual-lesson",
-        slug: "visual-lesson",
-        title: "Visual Lesson",
-        short_description: "Teach concepts using clear step-by-step illustrations.",
-        long_description: "A structured educational layout that breaks down historical, scientific, or practical topics into logical visual panels. Great for students and teachers alike.",
-        audience_tags: ["Teachers", "Students", "Homeschoolers"],
-        category_tags: ["Education", "Science", "History"],
-        recommended_for: "Science explainers, history lessons, and skill tutorials.",
-        sample_output_hint: "4 panels demonstrating a cycle or sequence with instructional captions.",
-        age_range: "Grade 3-8",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: true,
-        featured: true,
-        sort_order: 1,
-        icon: "🏫"
-    },
-    {
-        id: "format-bilingual-story",
-        slug: "bilingual-story",
-        title: "Bilingual Story",
-        short_description: "Read stories with parallel translations side-by-side.",
-        long_description: "Dual-language reading format. The layout displays text in both the native and target language side-by-side or alternating by page, strengthening comprehension.",
-        audience_tags: ["Parents", "Language Learners", "Homeschoolers"],
-        category_tags: ["Languages", "Early Reading", "Bilingual"],
-        recommended_for: "Early vocabulary development and native language practice.",
-        sample_output_hint: "Parallel storybooks with aligned vocabulary highlight cards.",
-        age_range: "Grade K-5",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: false,
-        featured: true,
-        sort_order: 2,
-        icon: "🧸"
-    },
-    {
-        id: "format-comic",
-        slug: "comic",
-        title: "Comic Book",
-        short_description: "Classic graphic novel layout with expressive dialog bubbles.",
-        long_description: "Traditional panel layout designed for creators drafting comic strips, manga chapters, or character-driven multiverse series.",
-        audience_tags: ["Creators", "Teens", "General"],
-        category_tags: ["Entertainment", "Creative Writing", "Manga"],
-        recommended_for: "Creative storytelling, fanfiction, and action-adventure series.",
-        sample_output_hint: "A multi-page comic book issue with action-heavy turns.",
-        age_range: "Teens & Adults",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: false,
-        show_in_teacher_flows: false,
-        featured: true,
-        sort_order: 3,
-        icon: "🌸"
-    },
-    {
-        id: "format-kid-story",
-        slug: "kid-story",
-        title: "Kid Story",
-        short_description: "Wholesome bedtime reading with large warm illustrations.",
-        long_description: "A warm, visual-first storytelling format with large full-page illustrations and simple, encouraging sentences. Designed for family reading time.",
-        audience_tags: ["Parents", "Early Readers"],
-        category_tags: ["Bedtime", "Early Reading"],
-        recommended_for: "Bedtime stories, character fables, and read-aloud picture books.",
-        sample_output_hint: "Lush full-width cartoon pages with warm narration prompts.",
-        age_range: "Grade K-2",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: false,
-        featured: false,
-        sort_order: 4,
-        icon: "🦖"
-    },
-    {
-        id: "format-science-explainer",
-        slug: "science-explainer",
-        title: "Science Explainer",
-        short_description: "Break down complex scientific principles visually.",
-        long_description: "A process-first layout focused on scientific concepts. Ideal for showing step-by-step chemical reactions, planetary orbits, or biology systems.",
-        audience_tags: ["Students", "Teachers"],
-        category_tags: ["Science", "STEM"],
-        recommended_for: "STEM curriculum, classroom explainers, and curiosity-driven science topics.",
-        sample_output_hint: "Diagram-like sequential panels with clear text definitions.",
-        age_range: "Grade 6-12",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: true,
-        featured: false,
-        sort_order: 5,
-        icon: "🧬"
-    },
-    {
-        id: "format-history-lesson",
-        slug: "history-lesson",
-        title: "History Lesson",
-        short_description: "Step into historical events via character-driven beats.",
-        long_description: "Explore historical campaigns, figures, and eras through chronological narrative panels. Teaches history standards interactively.",
-        audience_tags: ["Teachers", "Students", "Homeschoolers"],
-        category_tags: ["History", "Social Studies"],
-        recommended_for: "Biographies, tactical campaigns, and ancient civilizations.",
-        sample_output_hint: "Chronological narrative beats with vintage sepia-style illustrations.",
-        age_range: "Grade 5-10",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: true,
-        featured: false,
-        sort_order: 6,
-        icon: "🏺"
-    }
-];
-
-const DEFAULT_FLOWS = [
-    {
-        id: "flow-comic-series",
-        slug: "comic-series",
-        title: "Comic Series Flow",
-        short_description: "Sequential storytelling focusing on character action and script outline.",
-        best_for: "Action, sci-fi, manga, and long-term character arcs.",
-        output_hint: "Standard multi-panel page grids with word balloons.",
-        related_formats: ["comic"],
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        featured: true,
-        sort_order: 1
-    },
-    {
-        id: "flow-visual-lesson",
-        slug: "visual-lesson",
-        title: "Visual Lesson Flow",
-        short_description: "Educational flow featuring clear definitions, labels, and structured chapters.",
-        best_for: "Classrooms, homeschool syllabi, and study guides.",
-        output_hint: "Numbered stages with learning checkpoint prompts.",
-        related_formats: ["visual-lesson", "history-lesson"],
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        featured: true,
-        sort_order: 2
-    },
-    {
-        id: "flow-bilingual-reader",
-        slug: "bilingual-reader",
-        title: "Bilingual Reader Flow",
-        short_description: "Dual-track reading designed to build confidence in a secondary language.",
-        best_for: "Bilingual children, ESL students, and vocabulary builders.",
-        output_hint: "Side-by-side translated bubble pairs or alternating pages.",
-        related_formats: ["bilingual-story"],
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        featured: true,
-        sort_order: 3
-    },
-    {
-        id: "flow-read-aloud",
-        slug: "read-aloud",
-        title: "Read-Aloud Story Flow",
-        short_description: "Optimized for voiceover narration and rich ambient soundscapes.",
-        best_for: "Bedtime stories, preschool reading, and audiobooks.",
-        output_hint: "Audio-synchronized story text overlay.",
-        related_formats: ["kid-story", "bilingual-story"],
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        featured: false,
-        sort_order: 4
-    },
-    {
-        id: "flow-concept-tester",
-        slug: "concept-tester",
-        title: "Quick Concept Test Flow",
-        short_description: "Single-scene storyboard to test prompts, characters, or style ideas.",
-        best_for: "Admin testing, prompt sandboxes, and style prototyping.",
-        output_hint: "A fast, single-panel preview run.",
-        related_formats: ["comic", "visual-lesson"],
-        visibility_state: "Internal",
-        show_in_onboarding: false,
-        featured: false,
-        sort_order: 5
-    }
-];
-
-const DEFAULT_GOALS = [
-    {
-        id: "goal-fluency",
-        slug: "improve-reading-fluency",
-        title: "Improve reading fluency",
-        short_description: "Strengthen word recognition and reading speed through rhythmic beats.",
-        category: "Reading",
-        tags: ["fluency", "speed"],
-        related_formats: ["bilingual-story", "kid-story"],
-        related_creator_flows: ["bilingual-reader", "read-aloud"],
-        importance: "Primary",
-        visibility_state: "Active",
-        show_in_wizard: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: true,
-        featured: true,
-        sort_order: 1
-    },
-    {
-        id: "goal-comprehension",
-        slug: "strengthen-reading-comprehension",
-        title: "Strengthen reading comprehension",
-        short_description: "Track plot details and character motives through visual context.",
-        category: "Reading",
-        tags: ["comprehension", "plot"],
-        related_formats: ["comic", "history-lesson"],
-        related_creator_flows: ["comic-series", "visual-lesson"],
-        importance: "Primary",
-        visibility_state: "Active",
-        show_in_wizard: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: true,
-        featured: true,
-        sort_order: 2
-    },
-    {
-        id: "goal-confidence",
-        slug: "build-reading-confidence",
-        title: "Build reading confidence",
-        short_description: "Simple sentences matched with clear visual cues for early learners.",
-        category: "Reading",
-        tags: ["confidence", "early-reading"],
-        related_formats: ["kid-story"],
-        related_creator_flows: ["read-aloud"],
-        importance: "Primary",
-        visibility_state: "Active",
-        show_in_wizard: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: false,
-        featured: false,
-        sort_order: 3
-    },
-    {
-        id: "goal-science-clear",
-        slug: "explain-science-concept-clearly",
-        title: "Explain a science concept clearly",
-        short_description: "Make complex scientific ideas simple and fun to visualize.",
-        category: "Science",
-        tags: ["science", "concepts"],
-        related_formats: ["science-explainer"],
-        related_creator_flows: ["visual-lesson"],
-        importance: "Primary",
-        visibility_state: "Active",
-        show_in_wizard: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: true,
-        featured: true,
-        sort_order: 4
-    },
-    {
-        id: "goal-science-step",
-        slug: "show-science-process-step-by-step",
-        title: "Show a science process step by step",
-        short_description: "Explain biological or mechanical cycles incrementally.",
-        category: "Science",
-        tags: ["science", "process"],
-        related_formats: ["science-explainer"],
-        related_creator_flows: ["visual-lesson"],
-        importance: "Primary",
-        visibility_state: "Active",
-        show_in_wizard: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: true,
-        featured: false,
-        sort_order: 5
-    },
-    {
-        id: "goal-bilingual-vocab",
-        slug: "practice-vocabulary-in-two-languages",
-        title: "Practice vocabulary in two languages",
-        short_description: "Map words between original and translated tracks side-by-side.",
-        category: "Language / Vocabulary",
-        tags: ["bilingual", "vocabulary"],
-        related_formats: ["bilingual-story"],
-        related_creator_flows: ["bilingual-reader"],
-        importance: "Secondary",
-        visibility_state: "Active",
-        show_in_wizard: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: false,
-        featured: true,
-        sort_order: 6
-    },
-    {
-        id: "goal-proud",
-        slug: "create-story-reader-feels-proud-of",
-        title: "Create a story the reader feels proud of",
-        short_description: "Create an exciting branching narrative that rewards the reader's choices.",
-        category: "Confidence / Sharing",
-        tags: ["pride", "sharing"],
-        related_formats: ["comic", "kid-story"],
-        related_creator_flows: ["comic-series"],
-        importance: "Secondary",
-        visibility_state: "Active",
-        show_in_wizard: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: false,
-        featured: false,
-        sort_order: 7
-    }
-];
-
-const DEFAULT_USAGE_MODES = [
-    {
-        id: "mode-realistic",
-        slug: "realistic",
-        label: "Realistic reference",
-        shortDescription: "A photo-like representation matching the reference image closely.",
-        generationBehaviorHint: "Create highly detailed, lifelike renderings of the subject.",
-        safetyNotes: "Requires explicit consent from the subject or guardian. Intended for personal use.",
-        visibleInWizard: true,
-        sortOrder: 1,
-        status: "Active"
-    },
-    {
-        id: "mode-stylized",
-        slug: "stylized",
-        label: "Stylized avatar",
-        shortDescription: "A cute, stylized, or cartoonish translation of the photo.",
-        generationBehaviorHint: "Translate likeness into 3D Pixar, Anime, or Crayon sketch styles.",
-        safetyNotes: "Default safe setting. Perfect for children and family projects.",
-        visibleInWizard: true,
-        sortOrder: 2,
-        status: "Active"
-    },
-    {
-        id: "mode-inspired",
-        slug: "inspired",
-        label: "Inspired by photo",
-        shortDescription: "Loosely inspired by the reference photo (colors, hair shape, overall vibe).",
-        generationBehaviorHint: "Use key features but adapt heavily to the chosen aesthetic.",
-        safetyNotes: "High creative freedom, low privacy risk.",
-        visibleInWizard: true,
-        sortOrder: 3,
-        status: "Active"
-    },
-    {
-        id: "mode-illustrated",
-        slug: "illustrated",
-        label: "Recurring illustrated character",
-        shortDescription: "Fully hand-drawn look with zero photo likeness (ideal for custom guides).",
-        generationBehaviorHint: "Ignore photo references. Focus entirely on prompt character description.",
-        safetyNotes: "100% safe. No personal likeness used.",
-        visibleInWizard: true,
-        sortOrder: 4,
-        status: "Active"
-    },
-    {
-        id: "mode-none",
-        slug: "none",
-        label: "No photo reference",
-        shortDescription: "Pure text-to-image prompt creation. No upload required.",
-        generationBehaviorHint: "Build strictly from the visual summary text prompts.",
-        safetyNotes: "No privacy/consent requirements.",
-        visibleInWizard: true,
-        sortOrder: 5,
-        status: "Active"
-    }
-];
-
-const DEFAULT_PERSONAS = [
-    {
-        id: "persona-science-guide",
-        slug: "professor-pumpernickel",
-        displayName: "Professor Pumpernickel",
-        shortDescription: "A quirky, warm-hearted science explainer guide who loves gadgets.",
-        longDescription: "A friendly recurring science tutor who helps kids understand complex biology, space, and math topics.",
-        personaType: "Science Helper",
-        roleDefaults: ["Science explainer", "Narrator guide"],
-        ageGroup: "General",
-        audience_tags: ["STEM", "Education"],
-        language_tags: ["en"],
-        stylePreference: "Handdrawn Sketch",
-        visualSummary: "An elderly scientist with wild white hair, round glasses, a green tweed jacket, and a pocket magnifying glass.",
-        generationSafeDescription: "An elderly character with messy white hair, thin round spectacles, wearing a cozy green tweed blazer.",
-        usageMode: "none",
-        referenceImageStatus: "None",
-        recurringCharacter: true,
-        visibilityScope: "Public",
-        consentStatus: "Granted",
-        moderationStatus: "Approved",
-        approvedForGeneration: true,
-        sort_order: 1,
-        status: "Active"
-    },
-    {
-        id: "persona-default-child",
-        slug: "curious-cody",
-        displayName: "Curious Cody",
-        shortDescription: "An eager young explorer who asks endless questions.",
-        longDescription: "Ideal protagonist for early readers and homeschool educational journeys.",
-        personaType: "Child Reader",
-        roleDefaults: ["Main character"],
-        ageGroup: "Grade K-2",
-        audience_tags: ["Early Reader"],
-        language_tags: ["en"],
-        stylePreference: "Pixar 3D",
-        visualSummary: "A 7-year-old child with curly red hair, freckles, wearing a blue t-shirt with a yellow star and canvas sneakers.",
-        generationSafeDescription: "A young child with red curly hair, light freckles, wearing a plain blue t-shirt.",
-        usageMode: "none",
-        referenceImageStatus: "None",
-        recurringCharacter: true,
-        visibilityScope: "Public",
-        consentStatus: "Granted",
-        moderationStatus: "Approved",
-        approvedForGeneration: true,
-        sort_order: 2,
-        status: "Active"
-    }
-];
-
-const DEFAULT_STYLES = [
-    {
-        id: "style-pixar-3d",
-        slug: "pixar-3d",
-        title: "Pixar 3D Adventure",
-        shortDescription: "Warm glossy 3D renders, perfect for children.",
-        longDescription: "A soft, volumetric 3D style resembling modern animation studio outputs. Highlighted by bright spherical lighting, expressive faces, and high-fidelity textures.",
-        visualMood: "Warm, Adventurous, Glossy",
-        audienceTags: ["Children", "Early Readers"],
-        useCaseTags: ["Bilingual Stories", "Bedtime Stories"],
-        styleFamily: "3D Animation",
-        recommendationTags: ["Warm", "Friendly"],
-        visibleInStudio: true,
-        visibleInHomeschool: true,
-        visibleInTeacherFlow: true,
-        visibilityState: "Active",
-        featured: true,
-        sortOrder: 1,
-        internalTestingOnly: false,
-        artworkReference: "/pixar.png"
-    },
-    {
-        id: "style-retro-anime",
-        slug: "retro-anime",
-        title: "Retro Anime Vectors",
-        shortDescription: "Classic cel-shaded anime illustration styles.",
-        longDescription: "A handdrawn aesthetic from 90s visual novels. Defined by sharp linework, rich flat color fills, and dramatic camera perspectives.",
-        visualMood: "Kinetic, Dynamic, Nostalgic",
-        audienceTags: ["Teens", "Students"],
-        useCaseTags: ["History Lesson Comics", "Action Stories"],
-        styleFamily: "Vector Anime",
-        recommendationTags: ["Cool", "Vibrant"],
-        visibleInStudio: true,
-        visibleInHomeschool: true,
-        visibleInTeacherFlow: true,
-        visibilityState: "Active",
-        featured: false,
-        sortOrder: 2,
-        internalTestingOnly: false,
-        artworkReference: "/anime.png"
-    },
-    {
-        id: "style-noir-inks",
-        slug: "noir-inks",
-        title: "Noir Comic Inks",
-        shortDescription: "Heavy ink washes and dramatic contrast.",
-        longDescription: "Stark chiaroscuro ink sketch art. Perfect for high-stakes mysteries, detective layouts, and educational history modules requiring serious focus.",
-        visualMood: "Mysterious, High-contrast, Gritty",
-        audienceTags: ["General", "Mature"],
-        useCaseTags: ["Detective Stories", "History Lessons"],
-        styleFamily: "Comic Inked Sketch",
-        recommendationTags: ["Serious", "Dramatic"],
-        visibleInStudio: true,
-        visibleInHomeschool: false,
-        visibleInTeacherFlow: true,
-        visibilityState: "Active",
-        featured: false,
-        sortOrder: 3,
-        internalTestingOnly: false,
-        artworkReference: "/noir.png"
-    }
-];
-
-const DEFAULT_PROMPT_TEMPLATES = [
-    {
-        id: "template-panel-standard",
-        slug: "panel-standard",
-        title: "Standard Panel Prompt Layer",
-        workflowType: "Panel",
-        formatMappings: "Comic grids and panel layouts mapping to a single story beat",
-        creatorFlowMappings: "Captions and speech bubbles overlaid on illustration",
-        styleModifiers: "Clean digital outlines, volumetric ambient occlusion",
-        educationalMode: "Add labels or visual descriptions if scientific terms are highlighted",
-        bilingualHandlingHint: "Provide side-by-side translated cues in prompt parameters",
-        personaConsistencyHint: "Inject character visual descriptions and clothing identifiers",
-        status: "Active",
-        visibleInAdmin: true,
-        internalTestingOnly: false
-    },
-    {
-        id: "template-cover-standard",
-        slug: "cover-standard",
-        title: "Standard Book Cover Prompt Layer",
-        workflowType: "Cover",
-        formatMappings: "Title text offset, main character facing the camera",
-        creatorFlowMappings: "Central high-fidelity hero pose with atmospheric background",
-        styleModifiers: "Epic layout with rich depth of field",
-        educationalMode: "Insert subtitle focus banners",
-        bilingualHandlingHint: "Dual-language titles rendered in a clean font",
-        personaConsistencyHint: "Emphasize key character features in high detail",
-        status: "Active",
-        visibleInAdmin: true,
-        internalTestingOnly: false
-    }
-];
-
-const DEFAULT_LANGUAGES = [
-    {
-        id: "lang-en", code: "en-US", slug: "english", displayName: "English", nativeName: "English",
-        direction: "ltr", status: "Active", visibleInStudio: true, visibleInKidStory: true,
-        visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: true,
-        supportsBilingual: true, supportsNarration: true, supportsTranslation: true,
-        internalTestingOnly: false, educationalNotes: "Global primary standard language",
-        sortOrder: 1, featured: true
-    },
-    {
-        id: "lang-es", code: "es-MX", slug: "spanish", displayName: "Spanish", nativeName: "Español",
-        direction: "ltr", status: "Active", visibleInStudio: true, visibleInKidStory: true,
-        visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: true,
-        supportsBilingual: true, supportsNarration: true, supportsTranslation: true,
-        internalTestingOnly: false, educationalNotes: "Primary dual-language and translation track for US classrooms",
-        sortOrder: 2, featured: true
-    },
-    {
-        id: "lang-ja", code: "ja-JP", slug: "japanese", displayName: "Japanese", nativeName: "日本語",
-        direction: "ltr", status: "Active", visibleInStudio: true, visibleInKidStory: false,
-        visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: false,
-        supportsBilingual: true, supportsNarration: true, supportsTranslation: true,
-        internalTestingOnly: false, educationalNotes: "Advanced character-based reading path",
-        sortOrder: 3, featured: false
-    }
-];
-
-const DEFAULT_GLOSSARY = [
-    {
-        id: "glossary-1", slug: "pumpernickel", sourceTerm: "Professor Pumpernickel", preferredTranslation: "Profesor Pumpernickel",
-        sourceLanguageCode: "en-US", targetLanguageCode: "es-MX", termType: "Name", preserveTerm: true,
-        scopeType: "Global", internalTestingOnly: false, status: "Active", sortOrder: 1
-    },
-    {
-        id: "glossary-2", slug: "photosynthesis", sourceTerm: "photosynthesis", preferredTranslation: "fotosíntesis",
-        sourceLanguageCode: "en-US", targetLanguageCode: "es-MX", termType: "Science Term", preserveTerm: true,
-        scopeType: "Global", internalTestingOnly: false, status: "Active", sortOrder: 2
-    }
-];
-
-const DEFAULT_WORKFLOWS = [
-    {
-        id: "workflow-translation-standard", slug: "standard-pipeline", title: "Standard Translation Pipeline",
-        workflowType: "Standard", eligibleSourceLanguages: ["en-US", "es-MX"], eligibleTargetLanguages: ["en-US", "es-MX", "ja-JP"],
-        glossarySupport: true, protectedTermSupport: true, bilingualOutputSupport: true, narrationCompatibility: true,
-        status: "Active", internalTestingOnly: false
-    }
-];
-
-const DEFAULT_VOICES = [
-    {
-        id: "voice-narrator-1", slug: "narrator-gentle-1", displayName: "Gentle Educator (US)",
-        providerId: "elevenlabs-voice-sim", modelId: "eleven_monolingual_v1",
-        languageCodes: ["en-US"], primaryLanguageCode: "en-US", accentLabel: "US Friendly",
-        toneLabel: "Warm & Clear", ageDescriptor: "Adult", narratorSuitability: true,
-        childSafe: true, classroomSafe: true, supportsBilingualWorkflows: false,
-        visibleInStudio: true, visibleInKidStory: true, visibleInComicStudio: true,
-        visibleInTeacherFlow: true, visibleInHomeschool: true, internalTestingOnly: false,
-        status: "Active", featured: true, sortOrder: 1
-    },
-    {
-        id: "voice-narrator-2", slug: "narrator-es-1", displayName: "Narrador Amistoso (MX)",
-        providerId: "elevenlabs-voice-sim", modelId: "eleven_multilingual_v2",
-        languageCodes: ["es-MX"], primaryLanguageCode: "es-MX", accentLabel: "Mexican Neutral",
-        toneLabel: "Energetic & Kind", ageDescriptor: "Adult", narratorSuitability: true,
-        childSafe: true, classroomSafe: true, supportsBilingualWorkflows: true,
-        visibleInStudio: true, visibleInKidStory: true, visibleInComicStudio: true,
-        visibleInTeacherFlow: true, visibleInHomeschool: true, internalTestingOnly: false,
-        status: "Active", featured: true, sortOrder: 2
-    }
-];
-
-const DEFAULT_SOUNDTRACKS = [
-    {
-        id: "track-1", slug: "dreamy-classroom", title: "Dreamy Homeschool Classroom",
-        category: "Soundtrack", mood: "Soft & Inspiring", educationalSuitability: true,
-        familySuitability: true, classroomSuitability: true, languageNeutral: true,
-        status: "Active", internalTestingOnly: false, sortOrder: 1
-    },
-    {
-        id: "track-2", slug: "adventure-explorers", title: "Fun Science Explorers",
-        category: "Soundtrack", mood: "Upbeat & Playful", educationalSuitability: true,
-        familySuitability: true, classroomSuitability: true, languageNeutral: true,
-        status: "Active", internalTestingOnly: false, sortOrder: 2
-    }
-];
-
-const DEFAULT_NARRATION_WORKFLOWS = [
-    {
-        id: "workflow-narration-standard", slug: "standard-narration-pipeline", title: "Standard Narration Pipeline",
-        workflowType: "Standard", eligibleLanguages: ["en-US", "es-MX"], eligibleVoices: ["narrator-gentle-1", "narrator-es-1"],
-        soundtrackSupport: true, bilingualCompatibility: true, exportCompatibility: true, status: "Active", internalTestingOnly: false
-    }
-];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AI ENGINE SEED DATA — Providers, Models, Workflows, Routing Rules, Fallbacks
@@ -1218,22 +432,6 @@ memoryDb.users.push({
     created_at: new Date()
 });
 
-// Preseed local memoryDb admins with password 'AdminUser123!'
-function preseedAdmin(username: string) {
-    const defaultPassword = "AdminUser123!";
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = crypto.pbkdf2Sync(defaultPassword, salt, 1000, 64, 'sha512').toString('hex');
-    memoryDb.admin_users.push({
-        id: memoryDb.admin_users.length + 1,
-        username,
-        password_hash: hash,
-        salt,
-        role: 'super_admin'
-    });
-}
-preseedAdmin('abglco@protonmail.com');
-preseedAdmin('angelburgosrosado@gmail.com');
-
 // Seed fallback configs into memoryDb
 memoryDb.ai_fallback_configs.push(...DEFAULT_AI_FALLBACK_CONFIGS);
 
@@ -1322,6 +520,8 @@ interface AIRouteResolution {
     resolvedBy: 'rule' | 'workflow_default' | 'hardcoded_fallback';
 }
 
+class InsufficientTokens extends Error {}
+
 function resolveAIRoute(
     workflowSlug: string,
     userTier: string = 'Free',
@@ -1409,355 +609,6 @@ const isConnectionError = (err: any) => {
            msg.includes('socket');
 };
 
-async function seedDefaultWizardLibraries(): Promise<void> {
-    await seedDefaultCategoriesIfEmpty();
-    if (!isDatabaseConnected()) return;
-    const pool = getDbPool();
-    if (!pool) return;
-
-    // 1. Seed starting_formats
-    try {
-        const checkFormats = await pool.query('SELECT COUNT(*) as count FROM starting_formats');
-        if (parseInt(checkFormats.rows[0].count, 10) === 0) {
-            console.log("🌱 Database starting_formats is empty. Auto-seeding 6 default formats...");
-            for (const item of DEFAULT_FORMATS) {
-                await pool.query(
-                    `INSERT INTO starting_formats (id, slug, title, short_description, long_description, audience_tags, category_tags, recommended_for, sample_output_hint, age_range, visibility_state, show_in_onboarding, show_in_homeschool, show_in_teacher_flows, featured, sort_order, icon)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
-                    [
-                        item.id, item.slug, item.title, item.short_description, item.long_description,
-                        JSON.stringify(item.audience_tags), JSON.stringify(item.category_tags),
-                        item.recommended_for, item.sample_output_hint, item.age_range,
-                        item.visibility_state, item.show_in_onboarding, item.show_in_homeschool,
-                        item.show_in_teacher_flows, item.featured, item.sort_order, item.icon
-                    ]
-                );
-            }
-            console.log("✅ Seeded starting_formats.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed starting_formats:", e.message);
-    }
-
-    // 2. Seed creator_flows
-    try {
-        const checkFlows = await pool.query('SELECT COUNT(*) as count FROM creator_flows');
-        if (parseInt(checkFlows.rows[0].count, 10) === 0) {
-            console.log("🌱 Database creator_flows is empty. Auto-seeding 5 default flows...");
-            for (const item of DEFAULT_FLOWS) {
-                await pool.query(
-                    `INSERT INTO creator_flows (id, slug, title, short_description, best_for, output_hint, related_formats, visibility_state, show_in_onboarding, featured, sort_order)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-                    [
-                        item.id, item.slug, item.title, item.short_description, item.best_for,
-                        item.output_hint, JSON.stringify(item.related_formats), item.visibility_state,
-                        item.show_in_onboarding, item.featured, item.sort_order
-                    ]
-                );
-            }
-            console.log("✅ Seeded creator_flows.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed creator_flows:", e.message);
-    }
-
-    // 3. Seed story_goals
-    try {
-        const checkGoals = await pool.query('SELECT COUNT(*) as count FROM story_goals');
-        if (parseInt(checkGoals.rows[0].count, 10) === 0) {
-            console.log("🌱 Database story_goals is empty. Auto-seeding 7 default goals...");
-            for (const item of DEFAULT_GOALS) {
-                await pool.query(
-                    `INSERT INTO story_goals (id, slug, title, short_description, category, tags, related_formats, related_creator_flows, importance, visibility_state, show_in_wizard, show_in_homeschool, show_in_teacher_flows, featured, sort_order)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-                    [
-                        item.id, item.slug, item.title, item.short_description, item.category,
-                        JSON.stringify(item.tags), JSON.stringify(item.related_formats), JSON.stringify(item.related_creator_flows),
-                        item.importance, item.visibility_state, item.show_in_wizard, item.show_in_homeschool,
-                        item.show_in_teacher_flows, item.featured, item.sort_order
-                    ]
-                );
-            }
-            console.log("✅ Seeded story_goals.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed story_goals:", e.message);
-    }
-
-    // 4. Seed usage_modes
-    try {
-        const checkModes = await pool.query('SELECT COUNT(*) as count FROM usage_modes');
-        if (parseInt(checkModes.rows[0].count, 10) === 0) {
-            console.log("🌱 Database usage_modes is empty. Auto-seeding 5 default modes...");
-            for (const item of DEFAULT_USAGE_MODES) {
-                await pool.query(
-                    `INSERT INTO usage_modes (id, slug, label, shortDescription, generationBehaviorHint, safetyNotes, visibleInWizard, sortOrder, status)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-                    [
-                        item.id, item.slug, item.label, item.shortDescription, item.generationBehaviorHint,
-                        item.safetyNotes, item.visibleInWizard, item.sortOrder, item.status
-                    ]
-                );
-            }
-            console.log("✅ Seeded usage_modes.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed usage_modes:", e.message);
-    }
-
-    // 5. Seed personas
-    try {
-        const checkPersonas = await pool.query('SELECT COUNT(*) as count FROM personas');
-        if (parseInt(checkPersonas.rows[0].count, 10) === 0) {
-            console.log("🌱 Database personas is empty. Auto-seeding default personas...");
-            for (const item of DEFAULT_PERSONAS) {
-                await pool.query(
-                    `INSERT INTO personas (id, slug, displayName, shortDescription, longDescription, personaType, roleDefaults, ageGroup, audience_tags, language_tags, stylePreference, visualSummary, generationSafeDescription, usageMode, referenceImageStatus, recurringCharacter, visibilityScope, consentStatus, moderationStatus, approvedForGeneration, sort_order, status)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
-                    [
-                        item.id, item.slug, item.displayName, item.shortDescription, item.longDescription,
-                        item.personaType, JSON.stringify(item.roleDefaults), item.ageGroup,
-                        JSON.stringify(item.audience_tags), JSON.stringify(item.language_tags),
-                        item.stylePreference, item.visualSummary, item.generationSafeDescription,
-                        item.usageMode, item.referenceImageStatus, item.recurringCharacter,
-                        item.visibilityScope, item.consentStatus, item.moderationStatus,
-                        item.approvedForGeneration, item.sort_order, item.status
-                    ]
-                );
-            }
-            console.log("✅ Seeded personas.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed personas:", e.message);
-    }
-
-    // 6. Seed styles
-    try {
-        const checkStyles = await pool.query('SELECT COUNT(*) as count FROM styles');
-        if (parseInt(checkStyles.rows[0].count, 10) === 0) {
-            console.log("🌱 Database styles is empty. Auto-seeding default styles...");
-            for (const item of DEFAULT_STYLES) {
-                await pool.query(
-                    `INSERT INTO styles (id, slug, title, shortDescription, longDescription, visualMood, audienceTags, useCaseTags, styleFamily, recommendationTags, visibleInStudio, visibleInHomeschool, visibleInTeacherFlow, visibilityState, featured, sortOrder, internalTestingOnly, artworkReference)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-                    [
-                        item.id, item.slug, item.title, item.shortDescription, item.longDescription,
-                        item.visualMood, JSON.stringify(item.audienceTags), JSON.stringify(item.useCaseTags),
-                        item.styleFamily, JSON.stringify(item.recommendationTags), item.visibleInStudio,
-                        item.visibleInHomeschool, item.visibleInTeacherFlow, item.visibilityState,
-                        item.featured, item.sortOrder, item.internalTestingOnly, item.artworkReference
-                    ]
-                );
-            }
-            console.log("✅ Seeded styles.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed styles:", e.message);
-    }
-
-    // 7. Seed prompt_templates
-    try {
-        const checkTemplates = await pool.query('SELECT COUNT(*) as count FROM prompt_templates');
-        if (parseInt(checkTemplates.rows[0].count, 10) === 0) {
-            console.log("🌱 Database prompt_templates is empty. Auto-seeding default templates...");
-            for (const item of DEFAULT_PROMPT_TEMPLATES) {
-                await pool.query(
-                    `INSERT INTO prompt_templates (id, slug, title, workflowType, formatMappings, creatorFlowMappings, styleModifiers, educationalMode, bilingualHandlingHint, personaConsistencyHint, status, visibleInAdmin, internalTestingOnly)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-                    [
-                        item.id, item.slug, item.title, item.workflowType, JSON.stringify(item.formatMappings),
-                        JSON.stringify(item.creatorFlowMappings), JSON.stringify(item.styleModifiers), item.educationalMode,
-                        item.bilingualHandlingHint, item.personaConsistencyHint, item.status,
-                        item.visibleInAdmin, item.internalTestingOnly
-                    ]
-                );
-            }
-            console.log("✅ Seeded prompt_templates.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed prompt_templates:", e.message);
-    }
-
-    // 8. Seed languages
-    try {
-        const checkLangs = await pool.query('SELECT COUNT(*) as count FROM languages');
-        if (parseInt(checkLangs.rows[0].count, 10) === 0) {
-            console.log("🌱 Database languages is empty. Auto-seeding default languages...");
-            for (const item of DEFAULT_LANGUAGES) {
-                await pool.query(
-                    `INSERT INTO languages (id, code, slug, displayName, nativeName, direction, status, visibleInStudio, visibleInKidStory, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, supportsBilingual, supportsNarration, supportsTranslation, internalTestingOnly, educationalNotes, sortOrder, featured)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
-                    [
-                        item.id, item.code, item.slug, item.displayName, item.nativeName,
-                        item.direction, item.status, item.visibleInStudio, item.visibleInKidStory,
-                        item.visibleInComicStudio, item.visibleInTeacherFlow, item.visibleInHomeschool,
-                        item.supportsBilingual, item.supportsNarration, item.supportsTranslation,
-                        item.internalTestingOnly, item.educationalNotes, item.sortOrder, item.featured
-                    ]
-                );
-            }
-            console.log("✅ Seeded languages.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed languages:", e.message);
-    }
-
-    // 9. Seed glossary_entries
-    try {
-        const checkGlossary = await pool.query('SELECT COUNT(*) as count FROM glossary_entries');
-        if (parseInt(checkGlossary.rows[0].count, 10) === 0) {
-            console.log("🌱 Database glossary_entries is empty. Auto-seeding default terms...");
-            for (const item of DEFAULT_GLOSSARY) {
-                await pool.query(
-                    `INSERT INTO glossary_entries (id, slug, sourceTerm, preferredTranslation, sourceLanguageCode, targetLanguageCode, termType, preserveTerm, scopeType, internalTestingOnly, status, sortOrder)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-                    [
-                        item.id, item.slug, item.sourceTerm, item.preferredTranslation, item.sourceLanguageCode,
-                        item.targetLanguageCode, item.termType, item.preserveTerm, item.scopeType,
-                        item.internalTestingOnly, item.status, item.sortOrder
-                    ]
-                );
-            }
-            console.log("✅ Seeded glossary_entries.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed glossary_entries:", e.message);
-    }
-
-    // 10. Seed translation_workflows
-    try {
-        const checkWorkflows = await pool.query('SELECT COUNT(*) as count FROM translation_workflows');
-        if (parseInt(checkWorkflows.rows[0].count, 10) === 0) {
-            console.log("🌱 Database translation_workflows is empty. Auto-seeding default workflows...");
-            for (const item of DEFAULT_WORKFLOWS) {
-                await pool.query(
-                    `INSERT INTO translation_workflows (id, slug, title, workflowType, eligibleSourceLanguages, eligibleTargetLanguages, glossarySupport, protectedTermSupport, bilingualOutputSupport, narrationCompatibility, status, internalTestingOnly)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-                    [
-                        item.id, item.slug, item.title, item.workflowType, JSON.stringify(item.eligibleSourceLanguages),
-                        JSON.stringify(item.eligibleTargetLanguages), item.glossarySupport, item.protectedTermSupport,
-                        item.bilingualOutputSupport, item.narrationCompatibility, item.status, item.internalTestingOnly
-                    ]
-                );
-            }
-            console.log("✅ Seeded translation_workflows.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed translation_workflows:", e.message);
-    }
-
-    // 11. Seed voices
-    try {
-        const checkVoices = await pool.query('SELECT COUNT(*) as count FROM voices');
-        if (parseInt(checkVoices.rows[0].count, 10) === 0) {
-            console.log("🌱 Database voices is empty. Auto-seeding default voices...");
-            for (const item of DEFAULT_VOICES) {
-                await pool.query(
-                    `INSERT INTO voices (id, slug, displayName, providerId, modelId, languageCodes, primaryLanguageCode, accentLabel, toneLabel, ageDescriptor, narratorSuitability, childSafe, classroomSafe, supportsBilingualWorkflows, visibleInStudio, visibleInKidStory, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, internalTestingOnly, status, featured, sortOrder)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
-                    [
-                        item.id, item.slug, item.displayName, item.providerId, item.modelId, JSON.stringify(item.languageCodes),
-                        item.primaryLanguageCode, item.accentLabel, item.toneLabel, item.ageDescriptor, item.narratorSuitability,
-                        item.childSafe, item.classroomSafe, item.supportsBilingualWorkflows, item.visibleInStudio, item.visibleInKidStory,
-                        item.visibleInComicStudio, item.visibleInTeacherFlow, item.visibleInHomeschool, item.internalTestingOnly,
-                        item.status, item.featured, item.sortOrder
-                    ]
-                );
-            }
-            console.log("✅ Seeded voices.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed voices:", e.message);
-    }
-
-    // 12. Seed soundtrack_items
-    try {
-        const checkTracks = await pool.query('SELECT COUNT(*) as count FROM soundtrack_items');
-        if (parseInt(checkTracks.rows[0].count, 10) === 0) {
-            console.log("🌱 Database soundtrack_items is empty. Auto-seeding default tracks...");
-            for (const item of DEFAULT_SOUNDTRACKS) {
-                await pool.query(
-                    `INSERT INTO soundtrack_items (id, slug, title, category, mood, educationalSuitability, familySuitability, classroomSuitability, languageNeutral, status, internalTestingOnly, sortOrder)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-                    [
-                        item.id, item.slug, item.title, item.category, item.mood, item.educationalSuitability,
-                        item.familySuitability, item.classroomSuitability, item.languageNeutral, item.status,
-                        item.internalTestingOnly, item.sortOrder
-                    ]
-                );
-            }
-            console.log("✅ Seeded soundtrack_items.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed soundtrack_items:", e.message);
-    }
-
-    // 13. Seed narration_workflows
-    try {
-        const checkAudioWorkflows = await pool.query('SELECT COUNT(*) as count FROM narration_workflows');
-        if (parseInt(checkAudioWorkflows.rows[0].count, 10) === 0) {
-            console.log("🌱 Database narration_workflows is empty. Auto-seeding default workflows...");
-            for (const item of DEFAULT_NARRATION_WORKFLOWS) {
-                await pool.query(
-                    `INSERT INTO narration_workflows (id, slug, title, workflowType, eligibleLanguages, eligibleVoices, soundtrackSupport, bilingualCompatibility, exportCompatibility, status, internalTestingOnly)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-                    [
-                        item.id, item.slug, item.title, item.workflowType, JSON.stringify(item.eligibleLanguages),
-                        JSON.stringify(item.eligibleVoices), item.soundtrackSupport, item.bilingualCompatibility,
-                        item.exportCompatibility, item.status, item.internalTestingOnly
-                    ]
-                );
-            }
-            console.log("✅ Seeded narration_workflows.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to seed narration_workflows:", e.message);
-    }
-}
-
-async function seedDefaultCategoriesIfEmpty(): Promise<void> {
-    if (!isDatabaseConnected()) return;
-    const pool = getDbPool();
-    if (!pool) return;
-    try {
-        const countRes = await pool.query('SELECT COUNT(*) as count FROM content_categories');
-        const count = parseInt(countRes.rows[0].count, 10);
-        if (count === 0) {
-            console.log("🌱 Database content_categories table is empty. Auto-seeding 23 default categories...");
-            for (const cat of DEFAULT_CATEGORIES) {
-                await pool.query(
-                    `INSERT INTO content_categories (name, category_type, emoji, prompt_instruction, is_featured, is_active)
-                     VALUES ($1, $2, $3, $4, $5, $6)
-                     ON CONFLICT DO NOTHING`,
-                    [cat.name, cat.category_type, cat.emoji, cat.prompt_instruction, cat.is_featured, cat.is_active]
-                );
-            }
-            console.log("✅ Successfully seeded content_categories.");
-        }
-    } catch (e: any) {
-        console.warn("⚠️ Failed to auto-seed content_categories:", e.message);
-    }
-}
-
-async function ensureUserExists(pool: any, userId: string) {
-    if (!userId) return;
-    try {
-        const check = await pool.query('SELECT 1 FROM users WHERE id = $1', [userId]);
-        if (check.rowCount === 0) {
-            const email = userId === '00000000-0000-0000-0000-000000000000' 
-                ? 'local-creator@infinite.multiverse' 
-                : `auto-creator-${userId}@multiverse.com`;
-            await pool.query(
-                'INSERT INTO users (id, email) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING',
-                [userId, email]
-            );
-            console.info(`👤 Seeded user profile into database for UUID: ${userId} (${email})`);
-        }
-    } catch (e: any) {
-        console.warn(`Could not auto-seed user ID ${userId}:`, e.message);
-    }
-}
-
 async function configureApp(app: express.Express): Promise<express.Express> {
     const isCompiledFile = _dirname.includes('dist') || _filename.includes('dist') || _filename.endsWith('.cjs');
     const isCloudRun = !!process.env.K_SERVICE || !!process.env.K_REVISION || process.env.GOOGLE_CLOUD_PROJECT !== undefined;
@@ -1781,25 +632,12 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     }
 
     // CORS Configuration for story.menu and decoupled clients
-    const allowedOrigins = [
-        'https://story.menu',
-        'https://www.story.menu',
-        'http://localhost:5173',
-        'http://localhost:3000',
-        'http://localhost:3001',
-        'http://localhost:3005'
-    ];
+    // Signed-in requests are only answered for these addresses. The app's own pages need no permission.
     app.use(cors({
-        origin: (origin, callback) => {
-            if (!origin) return callback(null, true);
-            if (allowedOrigins.indexOf(origin) !== -1 || origin.endsWith('.vercel.app')) {
-                return callback(null, true);
-            }
-            return callback(null, true);
-        },
+        origin: ALLOWED_ORIGINS,
         credentials: true,
         methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization', 'x-user-id']
+        allowedHeaders: ['Content-Type', 'Authorization']
     }));
 
     app.use(express.json({
@@ -1822,43 +660,18 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     app.use(logger.requestMiddleware);
 
     
-    /**
-     * Resolve a Bearer token to a verified identity.
-     * Accepts either a custom admin session token or a Firebase ID token.
-     * Returns null when the token is missing or invalid.
-     */
-    const resolveBearerIdentity = async (authHeader: unknown): Promise<{ email: string; isCustomAdmin: boolean } | null> => {
+    /** The admin behind an admin-password session, or null. */
+    const adminSession = async (authHeader: unknown): Promise<string | null> => {
         if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) return null;
         const token = authHeader.slice('Bearer '.length).trim();
         if (!token) return null;
-
-        // 1. Custom admin session
-        try {
-            if (isDatabaseConnected()) {
-                const pool = getDbPool();
-                if (pool) {
-                    const sessionCheck = await pool.query('SELECT username FROM admin_sessions WHERE token = $1 AND expires_at > NOW()', [token]);
-                    if (sessionCheck.rows.length > 0) {
-                        return { email: sessionCheck.rows[0].username, isCustomAdmin: true };
-                    }
-                }
-            } else {
-                const session = memoryDb.admin_sessions?.find((s: any) => s.token === token);
-                if (session && new Date(session.expires_at) > new Date()) {
-                    return { email: session.username, isCustomAdmin: true };
-                }
-            }
-        } catch (e: any) {
-            console.warn('[auth] admin session lookup failed:', e.message);
+        const pool = getDbPool();
+        if (pool) {
+            const { rows } = await pool.query('SELECT username FROM admin_sessions WHERE token = $1 AND expires_at > NOW()', [token]);
+            return rows[0]?.username || null;
         }
-
-        // 2. Firebase ID token
-        try {
-            const decoded = await getAuth().verifyIdToken(token);
-            return decoded.email ? { email: decoded.email, isCustomAdmin: false } : null;
-        } catch {
-            return null;
-        }
+        const session = memoryDb.admin_sessions?.find((s: any) => s.token === token);
+        return session && new Date(session.expires_at) > new Date() ? session.username : null;
     };
 
     /**
@@ -1869,10 +682,13 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     const attachVerifiedIdentity = async (req: any, _res: any, next: any) => {
         req.verifiedEmail = '';
         try {
-            const identity = await resolveBearerIdentity(req.headers.authorization);
-            if (identity) req.verifiedEmail = identity.email;
+            const admin = await adminSession(req.headers.authorization);
+            req.user = admin ? null : await getSessionUser(req);
+            req.isPasswordAdmin = !!admin;
+            req.verifiedEmail = admin || req.user?.email || '';
         } catch (e: any) {
             console.warn('[auth] identity resolution failed:', e.message);
+            req.identityUnavailable = true;
         }
         if (req.body && typeof req.body === 'object' && 'userEmail' in req.body) {
             req.body.userEmail = req.verifiedEmail || undefined;
@@ -1880,52 +696,95 @@ async function configureApp(app: express.Express): Promise<express.Express> {
         next();
     };
 
+    app.use('/api/auth', (req, res, next) => (req.method === 'POST' ? authLimiter(req, res, next) : next()), createAuthProxy());
+
     // /api/v1 uses its own API-key Bearer scheme; webhooks are signature-verified.
     app.use('/api/', (req: any, res: any, next: any) => {
         if (req.path.startsWith('/v1/') || req.path.startsWith('/webhooks/')) return next();
         return attachVerifiedIdentity(req, res, next);
     });
 
-    const requireUser = (req: any, res: any, next: any) => {
-        if (!req.verifiedEmail) return res.status(401).json({ error: 'Authentication required' });
-        next();
-    };
+    const refuse = (req: any, res: any) => req.identityUnavailable
+        ? res.status(503).json({ error: 'Accounts are not answering right now. Try again in a minute.' })
+        : res.status(401).json({ error: 'Authentication required' });
+
+    const requireUser = (req: any, res: any, next: any) => (req.verifiedEmail ? next() : refuse(req, res));
+
+    /** Like requireUser, for anything stored under an account: an admin-password session has none. */
+    const requireAccount = (req: any, res: any, next: any) => (req.user ? next() : refuse(req, res));
 
     const requireAdmin = async (req: any, res: any, next: any) => {
-    try {
-        if (!req.headers.authorization || !String(req.headers.authorization).startsWith('Bearer ')) {
-            return res.status(401).json({ error: 'Unauthorized: No token provided' });
+        if (!req.verifiedEmail) return refuse(req, res);
+        try {
+            // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
+            if (req.isPasswordAdmin || (req.user.emailVerified && await isAdminUser(req.verifiedEmail))) {
+                req.adminEmail = req.verifiedEmail;
+                return next();
+            }
+            return res.status(403).json({ error: 'Forbidden: Admin access required' });
+        } catch (err: any) {
+            console.error(`[requireAdmin] Error: ${err.message}`);
+            return res.status(500).json({ error: 'Internal Server Error during auth' });
         }
-        const identity = await resolveBearerIdentity(req.headers.authorization);
-        if (!identity) {
-            return res.status(401).json({ error: 'Unauthorized: Invalid token' });
-        }
-        const { email, isCustomAdmin } = identity;
+    };
 
-        // 3. Custom admin session — trusted, grant access
-        if (isCustomAdmin) {
-             (req as any).adminEmail = email;
-             return next();
-        }
-
-        // 4. RBAC check via Firestore role field (TASK 1.1)
-        const hasAdminRole = await isAdminUser(email);
-        if (hasAdminRole) {
-            (req as any).adminEmail = email;
-            return next();
-        }
-
-        return res.status(403).json({ error: 'Forbidden: Admin access required' });
-    } catch (err: any) {
-        console.error(`[requireAdmin] Error: ${err.message}`);
-        return res.status(500).json({ error: 'Internal Server Error during auth' });
+    // --- CUSTOM ADMIN AUTH ---
+    // Must stay above the /api/admin routers: they need a signed-in admin, which would block signing in.
+    function hashPassword(password: string, salt: string) {
+        return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
     }
-};
+
+    app.post('/api/admin/login', authLimiter, async (req, res) => {
+        const { username, password } = req.body;
+        if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) return res.status(400).json({ error: 'Missing username or password' });
+        if (isRetiredPassword(password)) return res.status(401).json({ error: 'Invalid credentials' });
+
+        try {
+            const configuredAdmin = matchesConfiguredAdmin(username, password);
+            let userResult;
+            if (configuredAdmin) {
+                // Already verified against the hosting settings, so no stored account is needed
+            } else if (isDatabaseConnected()) {
+                const pool = getDbPool();
+                if (pool) {
+                    
+                    const { rows } = await pool.query('SELECT * FROM admin_users WHERE username = $1', [username]);
+                    userResult = rows[0];
+                }
+            } else {
+                userResult = memoryDb.admin_users?.find((u:any) => u.username === username);
+            }
+
+            if (!configuredAdmin && (!userResult || hashPassword(password, userResult.salt) !== userResult.password_hash)) {
+                return res.status(401).json({ error: 'Invalid credentials' });
+            }
+
+            const token = crypto.randomBytes(32).toString('hex');
+            const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+            if (isDatabaseConnected()) {
+                const pool = getDbPool();
+                if (pool) {
+                    await pool.query('INSERT INTO admin_sessions (token, username, expires_at) VALUES ($1, $2, $3)', [token, username, expiresAt]);
+                }
+            } else {
+                memoryDb.admin_sessions = memoryDb.admin_sessions || [];
+                memoryDb.admin_sessions.push({ token, username, expires_at: expiresAt.toISOString() });
+            }
+
+            res.json({ token, username });
+        } catch (e) {
+            console.error(e);
+            res.status(500).json({ error: 'Server error' });
+        }
+    });
+
     // ─── Route modules (extracted from monolith) ─────────────────────────
     // Admin routers are protected by requireAdmin. All admin route groups have
     // been migrated to extracted routers and removed from this file.
     app.use('/api/v1', apiV1Router);
-    app.use('/api/classroom', classroomRouter);
+    app.use('/api/classroom', requireAccount, classroomRouter);
+    app.use('/api/stories', createStoriesRouter({ getPool: () => getDbPool(), requireUser }));
     app.use('/api/admin', requireAdmin, adminRoutesRouter);
     app.use('/api/admin', requireAdmin, adminAiRouter);
     app.use('/api/admin', requireAdmin, adminUsersRouter);
@@ -2085,13 +944,9 @@ Sitemap: https://storymenu.app/sitemap.xml`
     });
     // ─────────────────────────────────────────────────────────────────────────
 
-    // Try starting & initializing PostgreSQL structure asynchronously so it does not block server startup
-    console.info(`📡 Current server-side process.env.DATABASE_URL (masked): ${process.env.DATABASE_URL ? maskConnectionUri(process.env.DATABASE_URL) : 'None'}`);
-    initializeDatabaseSchema().then(() => {
-        return seedDefaultWizardLibraries();
-    }).catch((e) => {
-        console.warn("Could not auto-initialize DB tables on reboot:", e);
-    });
+    // Prepare the tables in the background so the server can start answering straight away
+    console.info(`[db] ${databaseUrl() ? `Using ${maskConnectionUri(databaseUrl())}` : 'No database is configured; nothing will be saved.'}`);
+    initializeDatabaseSchema().catch((e) => console.warn("Could not prepare the database tables:", e.message));
 
     /**
      * SECURELY MASK DATABASE URI PASSWORDS FOR DIAGNOSIS
@@ -2129,131 +984,29 @@ Sitemap: https://storymenu.app/sitemap.xml`
         }
     }
 
-    /**
-     * E2E TEST AUTHENTICATION BYPASS
-     * Safely generates custom Firebase tokens for automated E2E tests without real OAuth prompts.
-     */
-    app.post('/api/e2e/login', async (req, res): Promise<any> => {
+    /** Whether the database answers and its tables are ready. */
+    app.get('/api/db-status', async (_req, res) => {
+        const pool = getDbPool();
+        if (!pool) return res.json({ connected: false, status: 'not_configured' });
         try {
-            const { email, secret, provider } = req.body;
-            
-            // 1. Feature Flag Validation
-            if (process.env.E2E_AUTH_ENABLED !== 'true') {
-                console.warn("⚠️ [Auth] E2E login attempted but E2E_AUTH_ENABLED is not true.");
-                return res.status(403).json({ error: "E2E Auth is disabled." });
-            }
-
-            // 2. Secret Validation
-            if (!secret || secret !== process.env.E2E_AUTH_SECRET) {
-                console.warn(`⚠️ [Auth] E2E login attempted for ${email} with invalid secret.`);
-                return res.status(401).json({ error: "Invalid E2E secret." });
-            }
-
-            // 3. Strict Allowlist Validation
-            const allowlistRaw = process.env.E2E_EMAIL_ALLOWLIST || '';
-            const allowlist = allowlistRaw.split(',').map(e => e.trim().toLowerCase()).filter(e => e);
-            
-            if (!allowlist.includes(email.toLowerCase())) {
-                console.warn(`⚠️ [Auth] E2E login attempted for non-allowlisted email: ${email}`);
-                return res.status(403).json({ error: "Email not in E2E allowlist." });
-            }
-
-            // 4. Firebase User Reconciliation (Look up existing user)
-            const authAdmin = getAuth();
-            let uid = '';
-            try {
-                const userRecord = await authAdmin.getUserByEmail(email);
-                uid = userRecord.uid;
-            } catch (err: any) {
-                // If user doesn't exist (e.g. auth db wiped), gracefully fail or create if explicitly allowed
-                // The requirements state: "do not create or reassign credits unless the user record is missing and the system absolutely requires lookup repair."
-                if (err.code === 'auth/user-not-found') {
-                    console.info(`ℹ️ [Auth] E2E user ${email} not found. Creating test identity...`);
-                    const newUser = await authAdmin.createUser({
-                        email,
-                        emailVerified: true,
-                        displayName: 'E2E Test User'
-                    });
-                    uid = newUser.uid;
-                } else {
-                    throw err;
-                }
-            }
-
-            // 5. Generate Custom Token
-            // Custom tokens allow the client-side Firebase Auth SDK to sign in programmatically.
-            const customToken = await authAdmin.createCustomToken(uid);
-            console.info(`✅ [Auth] E2E login generated custom token for: ${email}`);
-
-            return res.json({ success: true, customToken });
-        } catch (error: any) {
-            console.error("❌ [Auth] E2E login failed:", error);
-            return res.status(500).json({ error: error.message });
-        }
-    });
-
-    /**
-     * DATABASE HEALTH & CONFIG STATUS
-     */
-    app.get('/api/db-status', (req, res) => {
-        const connected = isDatabaseConnected();
-        res.json({
-            connected,
-            status: connected ? 'ok' : 'offline',
-            mode: connected ? 'production-postgres' : 'offline-memory',
-            hasUrlEnv: !!process.env.DATABASE_URL,
-            dbUrlMasked: process.env.DATABASE_URL ? maskConnectionUri(process.env.DATABASE_URL) : ''
-        });
-    });
-
-    /**
-     * MANUAL RESET AND FORCE RECONNECT ENDPOINT FOR CLOUD RUN HANDSHAKES
-     */
-    app.post('/api/db-reconnect', async (req, res): Promise<any> => {
-        try {
-            console.log("⚡ Received client request to resolve database status and force reconnect...");
-            resetConnectionState();
-            
-            // Re-attempt initial schema checks or pool verification
             await initializeDatabaseSchema();
-            await seedDefaultWizardLibraries();
-            
-            const connected = isDatabaseConnected();
-            return res.json({
-                success: connected,
-                status: connected ? 'ok' : 'offline',
-                message: connected ? 'Successfully re-established database connection pool and validated schema tables!' : 'Re-connection failed. Check that your database host, username, and password are correct, and your database allows incoming traffic.'
-            });
-        } catch (err: any) {
-            return res.status(500).json({
-                success: false,
-                error: err.message || 'Error occurred during forced database re-connection.'
-            });
+            await pool.query('SELECT 1');
+            return res.json({ connected: true, status: 'ok' });
+        } catch (error: any) {
+            console.error('[db] Status check failed:', error.message);
+            return res.json({ connected: false, status: 'offline' });
         }
     });
 
-    /**
-     * ON-DEMAND DATABASE CONNECTION VERIFIER & DIAGNOSTIC UTILITY
-     */
-    app.post('/api/verify-database-connection', async (req, res): Promise<any> => {
-        const { connectionString } = req.body;
-        const targetUrl = connectionString || process.env.DATABASE_URL;
-
-        if (!targetUrl) {
-            return res.json({
-                success: false,
-                error: 'No database URL connection string provided, and default environment process.env.DATABASE_URL is empty.'
-            });
-        }
-
+    /** Opens fresh database connections and checks the tables again. */
+    app.post('/api/db-reconnect', requireAdmin, async (_req, res): Promise<any> => {
         try {
-            const result = await testCustomConnectionString(targetUrl);
-            return res.json(result);
+            await resetConnectionState();
+            await initializeDatabaseSchema();
+            const connected = isDatabaseConnected();
+            return res.json({ success: connected, status: connected ? 'ok' : 'offline', message: connected ? 'The database is connected and its tables are ready.' : 'No database address is set for this server.' });
         } catch (err: any) {
-            return res.json({
-                success: false,
-                error: err.message || 'Verification attempt resulted in an unexpected error context.'
-            });
+            return res.status(500).json({ success: false, error: err.message || 'The database did not answer.' });
         }
     });
 
@@ -2282,46 +1035,15 @@ Sitemap: https://storymenu.app/sitemap.xml`
     });
 
     /**
-     * GEMINI SERVER-SIDE API SECURE IMPLEMENTATIONS
+     * AI ROUTES
+     * Every feature goes through the ./ai connection layer. The /api/gemini addresses are older names for the same routes.
      */
 
-    // Regional Content Configuration Helper
-    const applyModeration = (req: any, prompt: string) => {
-        // Retrieve regional preference header, defaulting to GLOBAL
-        const region = req.headers['x-region'] || 'GLOBAL';
-        const modConfig = getModerationConfig(region as any);
-
-        if (!passesLocalFilter(prompt)) {
-            throw new Error('MODERATION_BLOCKED:Local keyword filter tripped.');
-        }
-
-        return [
-            {
-                category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-                threshold: modConfig.strictness
-            },
-            {
-                category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-                threshold: modConfig.strictness
-            },
-            {
-                category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-                threshold: modConfig.strictness
-            },
-            {
-                category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-                threshold: modConfig.strictness
-            }
-        ];
-    };
-
-    /**
-     * Helper to log AI token consumption and cost.
-     */
-    const logAiUsage = async (email: string, operation: string, modelId: string, tokensIn: number, tokensOut: number) => {
+    // Costs are stored per 1,000 tokens for writing, and per piece for pictures and speech
+    const logAiUsage = async (email: string, operation: string, modelId: string, { tokensIn, tokensOut }: Usage) => {
         try {
-            const costUsd = ((tokensIn / 1000) * (AI_MODELS[modelId as keyof typeof AI_MODELS]?.costUsd || 0.00015)) + 
-                            ((tokensOut / 1000) * (AI_MODELS[modelId as keyof typeof AI_MODELS]?.costUsd || 0.00015));
+            const model = AI_MODELS[modelId as keyof typeof AI_MODELS];
+            const costUsd = model && model.type !== 'text' ? model.costUsd : ((tokensIn + tokensOut) / 1000) * (model?.costUsd || 0.00015);
             const pool = getDbPool();
             if (pool) {
                 await pool.query(
@@ -2334,76 +1056,89 @@ Sitemap: https://storymenu.app/sitemap.xml`
         }
     };
 
-    /**
-     * Helper to wrap Gemini calls and format safety blocks.
-     */
-    const callGeminiSafely = async (ai: GoogleGenAI, aiParams: any, reqEmail?: string, operationName?: string) => {
-        try {
-            aiParams.config = aiParams.config || {};
-            if (aiParams.safetySettings) {
-                aiParams.config.safetySettings = aiParams.safetySettings;
-                delete aiParams.safetySettings;
-            }
+    /** The routing rules only hold Google model names that still work, so other services keep their own defaults. */
+    const aiContext = (req: any, workflow?: string, tier?: string): CallContext => {
+        const route = workflow ? resolveAIRoute(workflow, tier, process.env.NODE_ENV) : null;
+        return {
+            googleKey: (req.headers['x-gemini-key'] as string) || undefined,
+            region: req.headers['x-region'] as string,
+            googleModel: route?.providerSlug === 'google-ai' ? route.modelSlug : undefined,
+        };
+    };
 
-            // INJECT GLOBAL AI SETTINGS
-            if (process.env.AI_MODEL_TEMPERATURE) {
-                aiParams.config.temperature = parseFloat(process.env.AI_MODEL_TEMPERATURE);
-            }
-            if (process.env.AI_MODEL_TOP_P) {
-                aiParams.config.topP = parseFloat(process.env.AI_MODEL_TOP_P);
-            }
-            if (process.env.AI_MODEL_TOP_K) {
-                aiParams.config.topK = parseInt(process.env.AI_MODEL_TOP_K);
-            }
-            
-            // Override default text model if defined (avoiding image/tts models)
-            if (aiParams.model && !aiParams.model.includes('image') && !aiParams.model.includes('tts') && !aiParams.model.includes('vision')) {
-                if (process.env.AI_MODEL_DEFAULT_TEXT) {
-                    aiParams.model = process.env.AI_MODEL_DEFAULT_TEXT;
-                }
-            }
-            const response = await ai.models.generateContent(aiParams);
-            if (reqEmail && operationName && aiParams.model) {
-                const tokensIn = response.usageMetadata?.promptTokenCount || 0;
-                const tokensOut = response.usageMetadata?.candidatesTokenCount || 0;
-                logAiUsage(reqEmail, operationName, aiParams.model, tokensIn, tokensOut).catch(e => console.error("Log usage err:", e));
-            }
-            return response;
+    /** Picks the service first, so nobody is charged tokens for something that is not set up. */
+    const chargeFor = async (req: any, capability: Capability, choice: Choice, ctx: CallContext, size: number, email = req.verifiedEmail): Promise<AiProvider> => {
+        const service = chooseProvider(capability, choice, ctx);
+        if (!(await consumeTokens(email, calculateTokenCost(service.model(capability, ctx) as any, size)))) throw new InsufficientTokens();
+        return service;
+    };
+
+    const logged = <T extends { model: string; usage: Usage }>(req: any, result: T): T => {
+        logAiUsage(req.verifiedEmail || 'unknown', req.path, result.model, result.usage);
+        return result;
+    };
+
+    const aiHandler = (name: string, run: (req: any, res: any) => Promise<any>) => async (req: any, res: any): Promise<any> => {
+        try {
+            return await run(req, res);
         } catch (e: any) {
-            throw e;
+            if (e instanceof InsufficientTokens) return res.status(402).json({ error: 'Insufficient tokens' });
+            if (e instanceof AiError) {
+                console.warn(`[ai] ${name}: ${e.code}: ${e.message}`);
+                return res.status(e.status).json({ error: e.message, code: e.code });
+            }
+            console.error(`[ai] ${name} failed:`, e);
+            return res.status(500).json({ error: `${name} failed. Please try again.`, code: 'failed' });
         }
     };
 
-    app.post('/api/gemini/speech', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { text, voiceName, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('narration', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 1)))) return res.status(402).json({ error: 'Insufficient tokens' });
-        if (!text) return res.status(400).json({ error: 'Text prompt is required.' });
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: [{ parts: [{ text }] }],
-                config: {
-                    responseModalities: ["AUDIO"],
-                    speechConfig: {
-                        voiceConfig: {
-                            prebuiltVoiceConfig: { voiceName: voiceName || 'Zephyr' },
-                        },
-                    },
-                },
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data || '';
-            return res.json({ base64Audio });
-        } catch (e: any) {
-            console.error("Speech api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Speech generation failed" });
+    /** Both the current address and the older one */
+    const aiPaths = (name: string) => [`/api/ai/${name}`, `/api/gemini/${name}`];
+
+    // Kids mode pastes the child's photo into the hero's written description. It must never travel as text.
+    app.use(['/api/ai', '/api/gemini'], (req: any, _res: any, next: any) => {
+        const body = req.body;
+        if (body && typeof body === 'object') {
+            for (const field of ['heroVisuals', 'friendVisuals', 'villainVisuals']) {
+                const { text, photo } = takePhotoOutOfText(body[field]);
+                if (!photo) continue;
+                body[field] = text;
+                if (field === 'heroVisuals') req.kidPhoto = photo;
+            }
+            for (const member of Object.values(body.cast && !Array.isArray(body.cast) ? body.cast : {}) as any[]) {
+                if (member?.look) member.look = takePhotoOutOfText(member.look).text;
+            }
         }
+        next();
     });
 
-    
+    app.get('/api/ai/providers', (req: any, res: any) => res.json(listProviders(aiContext(req))));
+
+    app.post('/api/ai/read-photos', requireUser, aiGenerationLimiter, aiHandler('Reading the photos', async (req, res) => {
+        const { request, containsMinors, count } = photoRequest(req.body);
+        const [choice, ctx] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
+        await chargeFor(req, 'text', choice, ctx, 1000 * count);
+        const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
+        return res.json({ ...tidyPhotoReading(value, count), provider, model });
+    }));
+
+    app.post('/api/ai/storyboard', requireUser, aiGenerationLimiter, aiHandler('Planning the storyboard', async (req, res) => {
+        const plan = storyboardRequest(req.body);
+        const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
+        await chargeFor(req, 'text', choice, ctx, 5000);
+        const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
+        return res.json({ ...tidyStoryboard(value, plan), provider, model });
+    }));
+
+    app.post(aiPaths('speech'), aiGenerationLimiter, aiHandler('Speech generation', async (req, res) => {
+        const { text, voiceName, provider } = req.body;
+        if (!text) return res.status(400).json({ error: 'Text prompt is required.' });
+        const ctx = aiContext(req, 'narration', await getUserTier(req.verifiedEmail));
+        await chargeFor(req, 'speech', { provider }, ctx, 1);
+        const { pcm } = logged(req, await speakText({ text, voice: voiceName }, { provider }, ctx));
+        return res.json({ base64Audio: pcm });
+    }));
+
 // Helper function for Leonardo Image Upload
 const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
     const initRes = await fetch("https://cloud.leonardo.ai/api/rest/v1/init-image", {
@@ -2591,48 +1326,26 @@ const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
         }
     });
 
-    app.post('/api/gemini/persona', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { desc, selectedGenre,
-            artStyle, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('character-sheet', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 1000)))) return res.status(402).json({ error: 'Insufficient tokens' });
+    app.post(aiPaths('persona'), aiGenerationLimiter, aiHandler('Persona generation', async (req, res) => {
+        const { desc, selectedGenre, artStyle, provider } = req.body;
         if (!desc) return res.status(400).json({ error: 'Description is required' });
-        let style = selectedGenre === 'Custom' ? "Modern American comic book art" : `${selectedGenre} comic`;
-        if (artStyle) {
-            style = artStyle;
-        }
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: `STYLE: Masterpiece ${style} character sheet, detailed ink, neutral background. FULL BODY. Character: ${desc}`,
-                config: { imageConfig: { aspectRatio: '1:1' } }
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const part = response.candidates?.[0]?.content?.parts?.find((p: any) => p.inlineData);
-            if (part?.inlineData?.data) {
-                return res.json({ base64: part.inlineData.data, desc });
-            }
-            return res.status(500).json({ error: "Failed to generate character design" });
-        } catch (e: any) {
-            console.error("Persona api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Persona generation failed" });
-        }
-    });
+        const style = artStyle || (selectedGenre === 'Custom' ? "Modern American comic book art" : `${selectedGenre} comic`);
+        const ctx = aiContext(req, 'character-sheet', await getUserTier(req.verifiedEmail));
+        await chargeFor(req, 'image', { provider }, ctx, 1);
+        const { picture } = logged(req, await drawPicture({
+            prompt: `STYLE: Masterpiece ${style} character sheet, detailed ink, neutral background. FULL BODY. Character: ${desc}`,
+            aspectRatio: '1:1',
+        }, { provider }, ctx));
+        return res.json({ base64: picture.data, desc });
+    }));
 
-    app.post('/api/gemini/suggest', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { fieldName, currentValue, genre, roleType, characterName, concept, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const routeBeat = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(routeBeat.modelSlug as any, 500)))) return res.status(402).json({ error: 'Insufficient tokens' });
-
-        if (!fieldName) {
-            return res.status(400).json({ error: 'fieldName is required' });
-        }
-
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
+    app.post(aiPaths('suggest'), aiGenerationLimiter, aiHandler('Suggestion generation', async (req, res) => {
+        const { fieldName, currentValue, genre, roleType, characterName, concept, provider } = req.body;
+        if (!fieldName) return res.status(400).json({ error: 'fieldName is required' });
+        const userTier = await getUserTier(req.verifiedEmail);
+        const ctx = aiContext(req, fieldName === 'storyBlueprint' ? 'outline' : 'beat', userTier);
+        await chargeFor(req, 'text', { provider }, ctx, 500);
+        const suggest = async (prompt: string) => logged(req, await writeText({ prompt }, { provider }, ctx)).text;
 
             if (fieldName === 'storyBlueprint') {
                 const { storyTone, customPremise } = req.body;
@@ -2666,16 +1379,9 @@ Provide a JSON array containing the 10 finalized chapter-level goals, adhering E
 
 Ensure the output is valid, solid JSON, and contains ONLY the JSON block, no markdown formatting blocks like \`\`\`json or trailing characters.`;
 
-                const routeOutline = resolveAIRoute('outline', userTier, process.env.NODE_ENV);
-                const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                    model: routeOutline.modelSlug,
-                    contents: prompt
-                }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-                const responseText = response.text?.trim() || "[]";
-                const cleanJson = responseText.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+                const responseText = await suggest(prompt);
                 try {
-                    const parsed = JSON.parse(cleanJson);
+                    const parsed = parseJson(responseText);
                     return res.json({ blueprint: parsed });
                 } catch (jsonErr) {
                     console.warn("JSON parse failed for storyBlueprint suggest, returning manual fallback:", responseText);
@@ -2719,16 +1425,9 @@ Provide a JSON object containing the finalized suggestions for this character's 
 
 Ensure the output is valid, solid JSON, and contains ONLY the JSON block, no markdown formatting blocks like \`\`\`json or trailing characters.`;
 
-                const routePersona = resolveAIRoute('character-sheet', userTier, process.env.NODE_ENV);
-                const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                    model: routePersona.modelSlug,
-                    contents: prompt
-                }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-                const responseText = response.text?.trim() || "{}";
-                const cleanJson = responseText.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+                const responseText = await suggest(prompt);
                 try {
-                    const parsed = JSON.parse(cleanJson);
+                    const parsed = parseJson(responseText);
                     return res.json(parsed);
                 } catch (jsonErr) {
                     console.warn("JSON parse failed, returning raw backup text:", responseText);
@@ -2754,28 +1453,15 @@ Rules:
 4. For plot/story directives, offer a compelling narrative direction.
 5. Max 35 words. Keep it concise, focused, and punchy.`;
 
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: routeBeat.modelSlug,
-                contents: promptField
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const text = response.text?.trim() || "";
-            return res.json({ suggestion: text });
-        } catch (e: any) {
-            console.error("Suggest API failed:", e.message);
-            return res.status(500).json({ error: e.message || "Suggestion generation failed" });
-        }
-    });
+            return res.json({ suggestion: await suggest(promptField) });
+    }));
 
-    app.post('/api/gemini/enhance-kid-story', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { rawText, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 500)))) return res.status(402).json({ error: 'Insufficient tokens' });
+    app.post(aiPaths('enhance-kid-story'), aiGenerationLimiter, aiHandler('Story enhancement', async (req, res) => {
+        const { rawText, provider } = req.body;
         if (!rawText) return res.status(400).json({ error: "Missing rawText" });
+        const ctx = aiContext(req, 'beat', await getUserTier(req.verifiedEmail));
+        await chargeFor(req, 'text', { provider }, ctx, 500);
 
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
             const promptField = `
 You are a creative writing coach for children. The user has dictated a story idea using speech-to-text, which might contain grammatical errors, run-on sentences, or disjointed thoughts.
 
@@ -2788,18 +1474,9 @@ Your task:
 4. Return ONLY the final enhanced story paragraph, no introductory text, no quotes. Make it a few sentences long (max 50 words).
 `;
 
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: promptField
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            const text = response.text?.trim() || "";
+            const { text } = logged(req, await writeText({ prompt: promptField }, { provider }, ctx));
             return res.json({ enhancedStory: text });
-        } catch (e: any) {
-            console.error("Enhance Kid Story API failed:", e.message);
-            return res.status(500).json({ error: e.message || "Enhancement failed" });
-        }
-    });
+    }));
  
     interface CharacterIdentitySchema {
       actor_id: string;
@@ -2846,10 +1523,10 @@ Your task:
       `.trim();
     }
 
-    app.post('/api/gemini/beat', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const userTier = await getUserTier(req.body.userEmail);
-        const route = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(req.body.userEmail, calculateTokenCost(route.modelSlug as any, 2000)))) return res.status(402).json({ error: 'Insufficient tokens' });
+    app.post(aiPaths('beat'), aiGenerationLimiter, aiHandler('Beat generation', async (req, res) => {
+        const ctx = aiContext(req, 'beat', await getUserTier(req.verifiedEmail));
+        const choice: Choice = { provider: req.body.provider };
+        await chargeFor(req, 'text', choice, ctx, 2000);
         const {
             history = [],
             pageNum,
@@ -2924,7 +1601,11 @@ Your task:
         }
 
         if (isFinalPage) {
-            instruction += " FINAL PAGE. KARMIC CLIFFHANGER REQUIRED. You MUST explicitly reference the User's choice from PAGE 3 in the narrative and show how that specific philosophy led to this conclusion. Text must end with 'TO BE CONTINUED...' (or localized equivalent).";
+            instruction += " FINAL PAGE. RESOLVE THE STORY: settle the main problem, show how the characters have changed, and give a clear ending. Do not end on a cliffhanger unless the goal for this page asks for one.";
+            const readerChoice = history.find((p: any) => p.resolvedChoice);
+            if (readerChoice) {
+                instruction += ` Show how the reader's choice on page ${readerChoice.pageIndex}, "${readerChoice.resolvedChoice}", led to this ending.`;
+            }
         } else if (isDecisionPage) {
             instruction += " End with a PSYCHOLOGICAL choice about VALUES, RELATIONSHIPS, or RISK. (e.g., Truth vs. Safety, Forgive vs. Avenge). The options must NOT be simple physical actions like 'Go Left'.";
         } else {
@@ -2989,71 +1670,41 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 }
 `;
 
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            const resObj = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: prompt,
-                config: {
-                    responseMimeType: 'application/json',
-                    responseSchema: {
-                        type: Type.OBJECT,
-                        properties: {
-                            caption: { type: Type.STRING },
-                            dialogue: { type: Type.STRING },
-                            scene: { type: Type.STRING },
-                            focus_char: { type: Type.STRING },
-                            choices: {
-                                type: Type.ARRAY,
-                                items: { type: Type.STRING }
-                            }
-                        },
-                        required: ["caption", "scene", "focus_char"]
-                    }
-                }
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            let rawText = resObj.text || "{}";
-            rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-            const parsed = JSON.parse(rawText);
-            return res.json(parsed);
-        } catch (e: any) {
-            console.error("Beat generation api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Beat generation failed" });
-        }
-    });
+        const string = { type: 'string' };
+        const { value } = logged(req, await writeJson<any>({
+            prompt,
+            schema: {
+                type: 'object',
+                properties: { caption: string, dialogue: string, scene: string, focus_char: string, choices: { type: 'array', items: string } },
+                required: ['caption', 'dialogue', 'scene', 'focus_char', 'choices'],
+                additionalProperties: false,
+            },
+        }, choice, ctx));
+        return res.json(value);
+    }));
 
-    app.post('/api/gemini/analyze-image', aiGenerationLimiter, async (req, res): Promise<any> => {
-        const { imageBase64, prompt, userEmail } = req.body;
-        const userTier = await getUserTier(userEmail);
-        const route = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(userEmail, calculateTokenCost(route.modelSlug as any, 200)))) return res.status(402).json({ error: 'Insufficient tokens' });
-        
+    app.post(aiPaths('analyze-image'), aiGenerationLimiter, aiHandler('Image analysis', async (req, res) => {
+        const { imageBase64, prompt, provider, containsMinors } = req.body;
         if (!imageBase64) return res.status(400).json({ error: 'imageBase64 is required' });
-        
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            
-            const defaultPrompt = "Describe this image in detail. Focus on the art style, characters, mood, and narrative elements visible.";
-            
-            const response = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, req.body ? JSON.stringify(req.body) : ""),
-                model: route.modelSlug,
-                contents: [
-                    { inlineData: { mimeType: 'image/jpeg', data: imageBase64 } },
-                    { text: prompt || defaultPrompt }
-                ]
-            }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-            
-            const text = response.text?.trim() || "";
-            return res.json({ analysis: text });
-        } catch (e: any) {
-            console.error("Analyze image API failed:", e.message);
-            return res.status(500).json({ error: e.message || "Image analysis failed" });
-        }
-    });
+        const pictures = [toPicture(imageBase64)];
+        const [choice, ctx] = [{ provider, containsMinors: containsMinors === true }, aiContext(req, 'beat', await getUserTier(req.verifiedEmail))];
+        await chargeFor(req, 'text', choice, ctx, 1000);
+        const { text } = logged(req, await writeText({
+            prompt: prompt || "Describe this image in detail. Focus on the art style, characters, mood, and narrative elements visible.",
+            pictures,
+        }, choice, ctx));
+        return res.json({ analysis: text });
+    }));
 
-    app.post('/api/gemini/image', aiGenerationLimiter, async (req, res): Promise<any> => {
+    app.post(aiPaths('image'), aiGenerationLimiter, aiHandler('Drawing the picture', async (req, res) => {
+        if (isDrawingRequest(req.body)) {
+            const { request, containsMinors } = drawingRequest(req.body);
+            const [choice, ctx] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
+            await chargeFor(req, 'image', choice, ctx, 1);
+            const { picture, provider, model } = logged(req, await drawPicture(request, choice, ctx));
+            return res.json({ imageUrl: toDataUrl(picture), provider, model });
+        }
+
         const {
             beat,
             type,
@@ -3070,61 +1721,50 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             villainRef,
             provider
         } = req.body;
-        const userTier = await getUserTier(req.body.userEmail);
-        const imageWorkflow = type === 'cover' || type === 'back_cover' ? 'cover-art' : 'scene-panel';
-        const routeImage = resolveAIRoute(imageWorkflow, userTier, process.env.NODE_ENV);
-        if (!(await consumeTokens(req.body.userEmail, calculateTokenCost(routeImage.modelSlug as any, 1)))) return res.status(402).json({ error: 'Insufficient tokens' });
+        const userTier = await getUserTier(req.verifiedEmail);
+        const ctx = aiContext(req, type === 'cover' || type === 'back_cover' ? 'cover-art' : 'scene-panel', userTier);
+        const choice: Choice = { provider, containsMinors: req.body.containsMinors === true };
+        const references: Reference[] = [];
 
-        const contents = [];
-        if (heroRef?.base64) {
-            contents.push({ text: "REFERENCE 1 [HERO PRIMARY AVATAR]:" });
-            contents.push({ inlineData: { mimeType: 'image/jpeg', data: heroRef.base64 } });
-            if (heroRef.headBase64) {
-                contents.push({ text: "HERO HAIR STYLE & HEAD REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: heroRef.headBase64 } });
-            }
-            if (heroRef.clothesBase64) {
-                contents.push({ text: "HERO CLOTHING & APPAREL DESIGN REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: heroRef.clothesBase64 } });
+        // Kids mode sends the child's own photo. It goes to an approved service or it goes nowhere.
+        if (req.kidPhoto) {
+            try {
+                chooseProvider('image', { containsMinors: true }, ctx);
+                Object.assign(choice, { provider: undefined, containsMinors: true });
+                references.push({ label: 'REFERENCE [HERO, a child, photo to redraw in the art style]', ...toPicture(req.kidPhoto) });
+            } catch {
+                console.warn("[ai] No service is approved for children's photos, so this page is drawn from the description only.");
             }
         }
-        if (friendRef?.base64) {
-            contents.push({ text: "REFERENCE 2 [CO-STAR PRIMARY AVATAR]:" });
-            contents.push({ inlineData: { mimeType: 'image/jpeg', data: friendRef.base64 } });
-            if (friendRef.headBase64) {
-                contents.push({ text: "CO-STAR HAIR STYLE & HEAD REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: friendRef.headBase64 } });
-            }
-            if (friendRef.clothesBase64) {
-                contents.push({ text: "CO-STAR CLOTHING & APPAREL DESIGN REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: friendRef.clothesBase64 } });
-            }
+
+        // Leonardo, LlamaGen and ComfyUI have their own code below, and none is approved for children's photos
+        const ownCode = choice.provider === 'llamagen' || choice.provider === 'comfyui' || (choice.provider === 'leonardo' && !!process.env.LEONARDO_API_KEY);
+        if (ownCode) {
+            if (choice.containsMinors) throw new AiError('not_allowed_for_minors', 'This service is not approved for photos of people under 18. Choose another one.');
+            if (!(await consumeTokens(req.verifiedEmail, calculateTokenCost('gemini-2.5-flash-image', 1)))) throw new InsufficientTokens();
+        } else {
+            await chargeFor(req, 'image', choice, ctx, 1);
         }
-        if (villainRef?.base64) {
-            contents.push({ text: "REFERENCE 3 [ARC-RIVAL PRIMARY AVATAR]:" });
-            contents.push({ inlineData: { mimeType: 'image/jpeg', data: villainRef.base64 } });
-            if (villainRef.headBase64) {
-                contents.push({ text: "ARC-RIVAL HAIR STYLE & HEAD REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: villainRef.headBase64 } });
-            }
-            if (villainRef.clothesBase64) {
-                contents.push({ text: "ARC-RIVAL CLOTHING & APPAREL DESIGN REFERENCE:" });
-                contents.push({ inlineData: { mimeType: 'image/jpeg', data: villainRef.clothesBase64 } });
-            }
-        }
+
+        [
+            { ref: heroRef, role: 'HERO' },
+            { ref: friendRef, role: 'CO-STAR' },
+            { ref: villainRef, role: 'ARC-RIVAL' },
+        ].forEach(({ ref, role }, i) => {
+            if (!ref?.base64) return;
+            references.push({ label: `REFERENCE ${i + 1} [${role} PRIMARY AVATAR]`, ...toPicture(ref.base64) });
+            if (ref.headBase64) references.push({ label: `${role} HAIR STYLE & HEAD REFERENCE`, ...toPicture(ref.headBase64) });
+            if (ref.clothesBase64) references.push({ label: `${role} CLOTHING & APPAREL DESIGN REFERENCE`, ...toPicture(ref.clothesBase64) });
+        });
+
         const getPhysicalTraits = async (base64Img: string | undefined, characterRole: string): Promise<string> => {
             if (!base64Img) return "";
             try {
-                const ai = getAIClient(req.headers['x-gemini-key'] as string);
-                const routeText = resolveAIRoute('beat', userTier, process.env.NODE_ENV);
-                const response = await callGeminiSafely(ai, {
-                    model: routeText.modelSlug,
-                    contents: [
-                        { inlineData: { mimeType: 'image/jpeg', data: base64Img } },
-                        { text: `Analyze this face and provide a highly concise physical description (age, gender, hair style, eye color, jawline, facial hair, skin tone) formatted as a single sentence. Focus only on permanent facial/head features. Do not describe the background or image quality.` }
-                    ]
-                }, req.body?.userEmail || req.body?.email || 'unknown', req.path);
-                return response && response.text ? `[Physical traits for ${characterRole}: ${response.text.trim()}]` : "";
+                const { text } = logged(req, await writeText({
+                    prompt: `Analyze this face and provide a highly concise physical description (age, gender, hair style, eye color, jawline, facial hair, skin tone) formatted as a single sentence. Focus only on permanent facial/head features. Do not describe the background or image quality.`,
+                    pictures: [toPicture(base64Img)],
+                }, { containsMinors: choice.containsMinors }, aiContext(req, 'beat', userTier)));
+                return text ? `[Physical traits for ${characterRole}: ${text}]` : "";
             } catch (e: any) {
                 console.error(`Failed to extract traits for ${characterRole}:`, e.message);
                 return "";
@@ -3162,18 +1802,13 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             if (beat?.dialogue) promptText += ` INCLUDE SPEECH BUBBLE: "${beat.dialogue}"`;
         }
 
-        contents.push({ text: promptText });
-
         // 1. LLAMAGEN.AI INTEGRATION (Dedicated Comic API)
         if (provider === 'llamagen') {
             console.log("Image generation request routed to LlamaGen.ai Comic API");
             const apiKey = process.env.LLAMAGEN_API_KEY;
             if (!apiKey) {
-                console.warn("LLAMAGEN_API_KEY is not defined. Falling back to mock generator.");
-                return res.json({ 
-                    imageUrl: "https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=500&q=80",
-                    info: "Mocked: LLAMAGEN_API_KEY is required to trigger actual LlamaGen generations." 
-                });
+                console.warn("LLAMAGEN_API_KEY is not defined.");
+                return res.status(503).json({ error: "Image generation with LlamaGen is not set up yet. Ask an admin to add its key, or choose another image provider." });
             }
             try {
                 let llamagenResult: string | null = null;
@@ -3298,10 +1933,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                 }
 
                 const comfyData: any = await comfyResponse.json();
-                return res.json({ 
-                    imageUrl: "https://images.unsplash.com/photo-1509281373149-e957c6296406?auto=format&fit=crop&w=500&q=80",
-                    info: `ComfyUI Queue Accepted. Prompt ID: ${comfyData.prompt_id}`
-                });
+                console.log(`ComfyUI queue accepted. Prompt ID: ${comfyData.prompt_id}`);
+                // The finished picture is never collected from ComfyUI, so there is nothing real to show yet
+                return res.status(501).json({ error: "ComfyUI accepted the picture, but this app cannot collect it yet. Choose another image provider." });
             } catch (err: any) {
                 console.warn("ComfyUI server offline. Error:", err.message);
                 return res.status(500).json({ error: `ComfyUI offline: ${err.message}` });
@@ -3335,16 +1969,10 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         };
 
         // 3. LEONARDO.AI INTEGRATION (Character Reference API)
-        if (provider === 'leonardo') {
+        // Leonardo is the app's default choice, so without its key the page is drawn by the default service instead of failing
+        if (provider === 'leonardo' && process.env.LEONARDO_API_KEY) {
             console.log("Image generation request routed to Leonardo.ai Platform API");
             const apiKey = process.env.LEONARDO_API_KEY;
-            if (!apiKey) {
-                console.warn("LEONARDO_API_KEY is not defined. Falling back to mock generator.");
-                return res.json({ 
-                    imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=500&q=80",
-                    info: "Mocked: LEONARDO_API_KEY is required to trigger actual Leonardo generations." 
-                });
-            }
             try {
                 const controlnets: any[] = [];
                 const processCharacterRef = async (charRef: any) => {
@@ -3393,10 +2021,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                     const generationId = data.sdGenerationJob?.generationId;
                     
                     if (!generationId) {
-                        return res.json({ 
-                            imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=500&q=80",
-                            info: "Leonardo API did not return a generationId."
-                        });
+                        return res.status(502).json({ error: "Leonardo did not start the picture. Please try again." });
                     }
 
                     console.log(`Leonardo generation started. Job ID: ${generationId}. Waiting for completion...`);
@@ -3430,11 +2055,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                     }
 
                     if (!finalUrl) {
-                        return res.json({ 
-                            imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=500&q=80",
-                            jobId: generationId,
-                            info: "Generation timed out."
-                        });
+                        return res.status(504).json({ error: "The picture took too long to draw. Please try again.", jobId: generationId });
                     }
 
                     // --- PASS 2: FACE SWAP VIA REPLICATE ---
@@ -3502,181 +2123,12 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             }
         }
 
-        try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            const resObj = await ai.models.generateImages({
-                model: routeImage.modelSlug,
-                prompt: promptText.substring(0, 480), // Imagen prompts usually have a length limit
-                config: { numberOfImages: 1, aspectRatio: '3:4', outputMimeType: 'image/jpeg' }
-            });
-            const base64Data = resObj?.generatedImages?.[0]?.image?.imageBytes;
-            if (base64Data) {
-                return res.json({ imageUrl: `data:image/jpeg;base64,${base64Data}` });
-            }
-            return res.status(500).json({ error: "Failed to generate comic image" });
-        } catch (e: any) {
-            console.error("Image generation api failed:", e.message);
-            return res.status(500).json({ error: e.message || "Image generation failed" });
-        }
-    });
+        const { picture } = logged(req, await drawPicture({ prompt: promptText, references, aspectRatio: '3:4' }, choice, ctx));
+        return res.json({ imageUrl: toDataUrl(picture) });
+    }));
 
-    /**
-     * 1. CREATE USER / CREATOR PROFILE
-     */
-    app.post('/api/users', requireUser, async (req: any, res): Promise<any> => {
-        const email = req.verifiedEmail;
-
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                // Upsert user based on email
-                const result = await pool.query(
-                    'INSERT INTO users (email) VALUES ($1) ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING *',
-                    [email]
-                );
-                return res.json(result.rows[0]);
-            } catch (err: any) {
-                console.warn("Database user query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        
-        // Memory Fallback
-        let existing = memoryDb.users.find(u => u.email === email);
-        if (!existing) {
-            existing = {
-                id: '00000000-0000-0000-0000-000000000000',
-                email,
-                created_at: new Date()
-            };
-            memoryDb.users.push(existing);
-        }
-        return res.json(existing);
-    });
-
-    /**
-     * FETCH REGISTERED CREATORS list (for administrative dropdowns)
-     */
-    app.get('/api/users', requireAdmin, async (req, res) => {
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                const result = await pool.query('SELECT * FROM users ORDER BY created_at DESC');
-                return res.json(result.rows);
-            } catch (err: any) {
-                console.warn("Database list users query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        return res.json(memoryDb.users);
-    });
-
-    /**
-     * FETCH SECURE TOKEN BALANCE
-     */
-    app.get('/api/user/tokens', requireUser, async (req: any, res) => {
-        // Always the authenticated caller; any ?email= is ignored.
-        const email = req.verifiedEmail;
-
-        try {
-            const db = getFirestore();
-            const snapshot = await db.collection('users').where('email', '==', email).get();
-            if (!snapshot.empty) {
-                return res.json({ tokens: snapshot.docs[0].data()?.tokens || 0 });
-            }
-        } catch (err: any) {
-            console.warn("Database get tokens soft-fallback:", err.message);
-        }
-        
-        // Fallback to memory
-        const matchUser = memoryDb.users.find(u => u.email === email);
-        return res.json({ tokens: matchUser?.tokens || 0 });
-    });
-
-    // ─── GDPR / CCPA: Data Export & Deletion (Task 2.5) ─────────────────
-
-    /**
-     * GET /api/user/export — Export all user data as JSON (GDPR Art. 20)
-     */
-    app.get('/api/user/export', requireUser, async (req: any, res): Promise<any> => {
-        // Users may only export their own data; any ?email= is ignored.
-        const email: string = req.verifiedEmail;
-        const userData: any = { email, exportedAt: new Date().toISOString(), collections: {} };
-        try {
-            const db = getFirestore();
-            const userSnap = await db.collection('users').where('email', '==', email).get();
-            if (!userSnap.empty) {
-                userData.collections.user = userSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-                const userId = userSnap.docs[0].id;
-                const subcollections = ['characters', 'projects', 'saved_stories', 'ai_usage_logs'];
-                for (const sub of subcollections) {
-                    const subSnap = await db.collection('users').doc(userId).collection(sub).get();
-                    userData.collections[sub] = subSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-                }
-            }
-        } catch (err: any) {
-            console.warn('[GDPR] Firestore export failed:', err.message);
-        }
-        const matchUser = memoryDb.users.find(u => u.email === email);
-        if (matchUser) userData.collections.memoryUser = [matchUser];
-        res.setHeader('Content-Disposition', `attachment; filename="story-menu-export-${Date.now()}.json"`);
-        return res.json(userData);
-    });
-
-    /**
-     * POST /api/user/delete-request — Request account deletion (GDPR Art. 17)
-     */
-    app.post('/api/user/delete-request', requireUser, async (req: any, res): Promise<any> => {
-        const email: string = req.verifiedEmail;
-        const { reason } = req.body || {};
-        try {
-            const db = getFirestore();
-            await db.collection('deletion_requests').add({
-                email, reason: reason || 'User requested deletion',
-                status: 'pending', requestedAt: new Date().toISOString(),
-            });
-        } catch (err: any) {
-            console.warn('[GDPR] Failed to log deletion request:', err.message);
-        }
-        return res.json({ success: true, message: 'Deletion request received. An admin will review within 30 days.' });
-    });
-
-    // ─── Task 3.1: PDF/Story Export ─────────────────────────────────────
-
-    app.get('/api/export/story/:id', async (req, res): Promise<any> => {
-        const { id } = req.params;
-        const { format = 'json' } = req.query;
-        try {
-            const db = getFirestore();
-            let storyData: any = null;
-            const usersSnap = await db.collection('users').get();
-            for (const userDoc of usersSnap.docs) {
-                const storySnap = await userDoc.ref.collection('projects').doc(id).get();
-                if (storySnap.exists) { storyData = { id: storySnap.id, ...storySnap.data() }; break; }
-                const savedSnap = await userDoc.ref.collection('saved_stories').doc(id).get();
-                if (savedSnap.exists) { storyData = { id: savedSnap.id, ...savedSnap.data() }; break; }
-            }
-            if (!storyData) return res.status(404).json({ error: 'Story not found' });
-            const exportData = {
-                title: storyData.title || 'Untitled Story', author: storyData.author || 'Anonymous',
-                genre: storyData.genre || '', format: storyData.format || 'comic',
-                exportedAt: new Date().toISOString(), pages: storyData.pages || storyData.panels || [],
-                characters: storyData.characters || [], narration: storyData.narration || storyData.script || '',
-                metadata: { wordCount: (storyData.narration || '').split(/\s+/).length, pageCount: (storyData.pages || []).length }
-            };
-            if (format === 'json') {
-                res.setHeader('Content-Disposition', `attachment; filename="${exportData.title.replace(/[^a-z0-9]/gi, '_')}.json"`);
-                return res.json(exportData);
-            }
-            return res.json({ story: exportData, renderInstructions: 'Use @react-pdf/renderer on client' });
-        } catch (err: any) {
-            return res.status(500).json({ error: 'Export failed' });
-        }
-    });
+    app.use('/api', createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS }));
+    app.use('/api/checkout', createBillingRouter({ requireAccount, getSetting: getSettingValue }));
 
     // ─── Task 3.8: Content Auto-Moderation ──────────────────────────────
 
@@ -3691,193 +2143,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             recommendation: flags.length === 0 ? 'approve' : flags.length >= 3 ? 'reject' : 'review',
             checkedAt: new Date().toISOString(),
         });
-    });
-
-    /**
-     * 1.1 SUBSCRIPTION CHECKOUT GATEWAY (Stripe & PayPal)
-     */
-    app.get('/api/checkout/config', async (req, res) => {
-        const pubKey = await getSettingValue('stripe_publishable_key');
-        res.json({ publishableKey: pubKey });
-    });
-
-    app.post('/api/checkout/intent', checkoutLimiter, async (req, res): Promise<any> => {
-        const { amountCents } = req.body;
-        if (!amountCents) return res.status(400).json({ error: 'Amount is required' });
-
-        const stripeKey = await getSettingValue('stripe_secret_key');
-
-        if (!stripeKey) {
-            return res.status(500).json({ error: 'Stripe Gateway is not configured.' });
-        }
-
-        try {
-            const stripeClient = new Stripe(stripeKey, { apiVersion: '2025-02-24.acacia' as any });
-            const paymentIntent = await stripeClient.paymentIntents.create({
-                amount: amountCents,
-                currency: 'usd',
-                automatic_payment_methods: {
-                    enabled: true,
-                },
-            });
-
-            res.json({ clientSecret: paymentIntent.client_secret });
-        } catch (e: any) {
-            console.error("Stripe Intent error", e);
-            res.status(400).json({ error: e.message });
-        }
-    });
-
-    app.post('/api/checkout', checkoutLimiter, validate(checkoutSchema), async (req, res): Promise<any> => {
-        const { email, tier, paymentMethod, paypalEmail, type, tokensAwarded } = req.body;
-
-        if (!email) {
-            return res.status(400).json({ error: 'Email coordinate is required for checkout verification' });
-        }
-        if (!tier) {
-            return res.status(400).json({ error: 'Subscription tier choice is required' });
-        }
-        if (!paymentMethod || !['Stripe', 'PayPal'].includes(paymentMethod)) {
-            return res.status(400).json({ error: 'Valid payment method (Stripe or PayPal) is required' });
-        }
-
-        console.info(`💳 [Gateway Initiated] New subscription request for "${email}" choosing "${tier}" via ${paymentMethod}`);
-
-        const stripeKey = await getSettingValue('stripe_secret_key');
-        const paypalClientId = await getSettingValue('paypal_client_id');
-        const paypalSecret = await getSettingValue('paypal_secret');
-
-        const amountCents = type === 'subscription' ? (tier.includes('Publisher') ? 2900 : 1200) : (tokensAwarded * 1);
-        let subscriptionId = '';
-
-        if (paymentMethod === 'Stripe') {
-            if (stripeKey) {
-                try {
-                    // For Stripe, the frontend now uses Stripe Elements and confirms the payment intent directly.
-                    // The frontend passes the paymentIntentId (which starts with pi_) to the backend after successful confirmation.
-                    const paymentIntentId = req.body.paymentIntentId;
-                    if (!paymentIntentId) {
-                         return res.status(400).json({ error: 'Stripe paymentIntentId is required.' });
-                    }
-                    
-                    const stripeClient = new Stripe(stripeKey, { apiVersion: '2025-02-24.acacia' as any });
-                    const intent = await stripeClient.paymentIntents.retrieve(paymentIntentId);
-                    
-                    if (intent.status !== 'succeeded') {
-                         return res.status(400).json({ error: `Stripe transaction is not successful. Current status: ${intent.status}` });
-                    }
-                    
-                    subscriptionId = intent.id;
-                } catch (stripeErr: any) {
-                    console.warn(`[Stripe] Error using API: ${stripeErr.message}`);
-                    return res.status(400).json({ error: `Stripe transaction validation failed: ${stripeErr.message}` });
-                }
-            } else {
-                return res.status(500).json({ error: 'Stripe transaction failed: Gateway is not configured.' });
-            }
-        } else if (paymentMethod === 'PayPal') {
-            if (paypalClientId && paypalSecret) {
-                try {
-                    const paypalBaseUrl = process.env.NODE_ENV === 'production' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
-                    const auth = Buffer.from(`${paypalClientId}:${paypalSecret}`).toString('base64');
-                    const tokenRes = await fetch(`${paypalBaseUrl}/v1/oauth2/token`, {
-                        method: 'POST',
-                        body: 'grant_type=client_credentials',
-                        headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' }
-                    });
-                    const tokenData = await tokenRes.json();
-                    if (!tokenRes.ok) throw new Error(tokenData.error_description || 'Auth failed');
-                    
-                    const orderRes = await fetch(`${paypalBaseUrl}/v2/checkout/orders`, {
-                        method: 'POST',
-                        headers: { Authorization: `Bearer ${tokenData.access_token}`, 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ amount: { currency_code: 'USD', value: (amountCents / 100).toFixed(2) } }] })
-                    });
-                    const orderData = await orderRes.json();
-                    if (!orderRes.ok) throw new Error(orderData.message || 'Order failed');
-                    subscriptionId = orderData.id;
-                } catch (paypalErr: any) {
-                    console.warn(`[PayPal] Error using API: ${paypalErr.message}`);
-                    return res.status(400).json({ error: `PayPal transaction failed: ${paypalErr.message}` });
-                }
-            } else {
-                return res.status(500).json({ error: 'PayPal transaction failed: Gateway is not configured.' });
-            }
-        } else {
-            return res.status(400).json({ error: 'Unsupported payment method.' });
-        }
-
-        const pMethodName = paymentMethod;
-
-        // Persist subscription status in pool if connected
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                // Check if users has columns: tier, subscription_id, etc.
-                // Let's dynamically add those column definitions to PG to keep SQL DB completely synchronized
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS tier VARCHAR(100);');
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_id VARCHAR(100);');
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50);');
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS tokens INTEGER DEFAULT 0;');
-
-                // Update the user's tier details
-                await pool.query(
-                    'UPDATE users SET tier = $1, subscription_id = $2, payment_method = $3 WHERE email = $4',
-                    [tier, subscriptionId, pMethodName, email]
-                );
-                
-                // Add tokens if awarded
-                if (tokensAwarded > 0) {
-                    await pool.query(
-                        'UPDATE users SET tokens = COALESCE(tokens, 0) + $1 WHERE email = $2',
-                        [tokensAwarded, email]
-                    );
-                }
-                
-                console.info(`🔥 [Postgres] Synced subscription details for ${email} directly in SQL DB.`);
-            } catch (pgErr: any) {
-                console.warn("⚠️ Soft-fail on PostgreSQL subscription persist:", pgErr.message);
-                if (isConnectionError(pgErr)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-
-        // Parallelize saving in-memory profile representation
-        const matchUser = memoryDb.users.find(u => u.email === email);
-        if (matchUser) {
-            matchUser.tier = tier;
-            matchUser.subscriptionId = subscriptionId;
-            matchUser.paymentMethod = pMethodName;
-            if (tokensAwarded > 0) {
-                matchUser.tokens = (matchUser.tokens || 0) + tokensAwarded;
-            }
-        } else {
-            memoryDb.users.push({
-                id: '00000000-0000-0000-0000-000000000000',
-                email,
-                tier,
-                subscriptionId,
-                paymentMethod: pMethodName,
-                created_at: new Date()
-            });
-        }
-
-        return res.json({
-            success: true,
-            email,
-            tier,
-            subscriptionId,
-            paymentMethod: pMethodName,
-            type: type || 'subscription',
-            tokensAwarded: tokensAwarded || 0,
-            timestamp: new Date().toISOString(),
-            message: `Checkout Successful! Welcome to story.menu's "${tier}" subscription tier.`
-        });
-
-        // Analytics: track successful payment
-        // analytics.paymentCompleted(email, tier, amountCents || 0);
-        // if (type === 'subscription') analytics.subscriptionActivated(email, tier);
     });
 
     /**
@@ -3915,10 +2180,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             switch (event.type) {
                 case 'payment_intent.succeeded': {
                     const intent = event.data.object as Stripe.PaymentIntent;
-                    const email = intent.receipt_email || intent.metadata?.email;
-                    if (email) {
-                        await activateSubscription(email, intent);
-                    }
+                    await grantPurchase(intent);
                     break;
                 }
                 case 'invoice.payment_succeeded': {
@@ -3964,38 +2226,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     });
 
     /**
-     * Activate subscription for a user after successful payment.
-     */
-    async function activateSubscription(email: string, intent: Stripe.PaymentIntent): Promise<void> {
-        const tier = intent.metadata?.tier || 'Pro';
-        const tokensAwarded = parseInt(intent.metadata?.tokens || '0', 10);
-
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS tier VARCHAR(100);');
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_id VARCHAR(100);');
-                await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS payment_method VARCHAR(50);');
-                await pool.query(
-                    'UPDATE users SET tier = $1, subscription_id = $2, payment_method = $3, tokens = COALESCE(tokens, 0) + $4 WHERE email = $5',
-                    [tier, intent.id, 'Stripe', tokensAwarded, email]
-                );
-                console.info(`[Stripe Webhook] Activated ${tier} for ${email}`);
-            } catch (err: any) {
-                console.error(`[Stripe Webhook] DB error activating subscription: ${err.message}`);
-            }
-        }
-        // Memory fallback
-        const matchUser = memoryDb.users.find(u => u.email === email);
-        if (matchUser) {
-            matchUser.tier = tier;
-            matchUser.subscriptionId = intent.id;
-            matchUser.paymentMethod = 'Stripe';
-            matchUser.tokens = (matchUser.tokens || 0) + tokensAwarded;
-        }
-    }
-
-    /**
      * Renew subscription on successful invoice payment.
      */
     async function renewSubscription(subscriptionId: string, invoice: Stripe.Invoice): Promise<void> {
@@ -4021,17 +2251,13 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         if (pool) {
             try {
                 await pool.query(
-                    'UPDATE users SET tier = $1, subscription_status = $2 WHERE email = $3',
-                    ['free', `deactivated_${reason}`, email]
+                    'UPDATE users SET tier = $1, subscription_status = $2 WHERE LOWER(email) = LOWER($3)',
+                    ['Free', `deactivated_${reason}`, email]
                 );
                 console.info(`[Stripe Webhook] Deactivated subscription for ${email}: ${reason}`);
             } catch (err: any) {
                 console.error(`[Stripe Webhook] DB error deactivating subscription: ${err.message}`);
             }
-        }
-        const matchUser = memoryDb.users.find(u => u.email === email);
-        if (matchUser) {
-            matchUser.tier = 'free';
         }
     }
 
@@ -4043,73 +2269,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
      * subsequent PRs. Do NOT add new admin routes here — extend the appropriate
      * router under routes/.
      */
-
-
-    // --- CUSTOM ADMIN AUTH ---
-    function hashPassword(password: string, salt: string) {
-        return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-    }
-
-    app.post('/api/admin/login', async (req, res) => {
-        const { username, password } = req.body;
-        if (!username || !password) return res.status(400).json({ error: 'Missing username or password' });
-
-        try {
-            let userResult;
-            if (isDatabaseConnected()) {
-                const pool = getDbPool();
-                if (pool) {
-                    
-                    await pool.query(`
-                        CREATE TABLE IF NOT EXISTS admin_users (
-                            username VARCHAR(255) PRIMARY KEY,
-                            password_hash TEXT NOT NULL,
-                            salt TEXT NOT NULL,
-                            role VARCHAR(50) DEFAULT 'admin',
-                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                        )
-                    `);
-                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS password_hash TEXT');
-                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS salt TEXT');
-                    await pool.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role VARCHAR(50) DEFAULT \'admin\'');
-
-
-                    const { rows } = await pool.query('SELECT * FROM admin_users WHERE username = $1', [username]);
-                    userResult = rows[0];
-                }
-            } else {
-                userResult = memoryDb.admin_users?.find((u:any) => u.username === username);
-            }
-
-            if (!userResult) return res.status(401).json({ error: 'Invalid credentials' });
-
-            const hashedAttempt = hashPassword(password, userResult.salt);
-            if (hashedAttempt !== userResult.password_hash) {
-                return res.status(401).json({ error: 'Invalid credentials' });
-            }
-
-            const token = crypto.randomBytes(32).toString('hex');
-            const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-            if (isDatabaseConnected()) {
-                const pool = getDbPool();
-                if (pool) {
-                    await pool.query('INSERT INTO admin_sessions (token, username, expires_at) VALUES ($1, $2, $3)', [token, username, expiresAt]);
-                }
-            } else {
-                memoryDb.admin_sessions = memoryDb.admin_sessions || [];
-                memoryDb.admin_sessions.push({ token, username, expires_at: expiresAt.toISOString() });
-            }
-
-            res.json({ token, username });
-        } catch (e) {
-            console.error(e);
-            res.status(500).json({ error: 'Server error' });
-        }
-    });
-
-
-
 
 
     // View SaaS Customers and checkout tracking
@@ -4135,13 +2294,10 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     // --- DYNAMIC LANDING PAGE ---
     app.get('/api/public/landing', async (req, res): Promise<any> => {
         try {
-            const db = getFirestore();
-            const docSnap = await db.collection('app_settings').doc('landing_page_config').get();
-            if (docSnap.exists) {
-                return res.json(docSnap.data());
-            }
+            const saved = await getSavedSetting('landing_page_config');
+            if (saved) return res.json(JSON.parse(saved));
         } catch (e: any) {
-            console.warn("Failed to fetch landing_page_config from Firestore:", e.message);
+            console.warn("Failed to read the landing page settings:", e.message);
         }
         return res.json({});
     });
@@ -4156,7 +2312,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         }
         const pool = getDbPool();
         try {
-            await pool.query(`CREATE TABLE IF NOT EXISTS subscription_plans (id SERIAL PRIMARY KEY, name VARCHAR(255), description TEXT, price_subscription DECIMAL(10,2), price_one_time DECIMAL(10,2), features JSONB, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);
             const result = await pool.query('SELECT * FROM subscription_plans ORDER BY created_at ASC');
             const plans = result.rows.map(r => ({
                 id: r.id.toString(),
@@ -4226,125 +2381,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     // PERSONAS, USAGE MODES, REFERENCE IMAGES, ROLE ASSIGNMENTS API
     // ─────────────────────────────────────────────────────────────────────────
 
-    // Public / User Personas APIs
-    app.get('/api/personas', async (req, res): Promise<any> => {
-        if (!isDatabaseConnected()) return res.json(memoryDb.personas || DEFAULT_PERSONAS);
-        const pool = getDbPool();
-        try {
-            const result = await pool.query("SELECT * FROM personas WHERE status = 'Active' ORDER BY sort_order ASC");
-            return res.json(result.rows);
-        } catch (e: any) {
-            return res.json(DEFAULT_PERSONAS);
-        }
-    });
-
-    app.post('/api/personas', async (req, res): Promise<any> => {
-        const { displayName, shortDescription, longDescription, personaType, roleDefaults, ageGroup, audience_tags, language_tags, stylePreference, visualSummary, generationSafeDescription, usageMode, referenceImageId, referenceImageStatus, recurringCharacter, visibilityScope, consentStatus, moderationStatus, approvedForGeneration } = req.body;
-        const id = crypto.randomUUID();
-        const safeName = displayName || 'Unnamed Character';
-        const slug = safeName.toLowerCase().replace(/[^a-z0-9]/g, '-');
-        const data = {
-            id,
-            slug,
-            displayName: safeName,
-            shortDescription: shortDescription || '',
-            longDescription: longDescription || '',
-            personaType: personaType || 'Custom Character',
-            roleDefaults: Array.isArray(roleDefaults) ? roleDefaults : [],
-            ageGroup: ageGroup || 'General',
-            audience_tags: Array.isArray(audience_tags) ? audience_tags : [],
-            language_tags: Array.isArray(language_tags) ? language_tags : ['en'],
-            stylePreference: stylePreference || 'General',
-            visualSummary: visualSummary || '',
-            generationSafeDescription: generationSafeDescription || '',
-            usageMode: usageMode || 'none',
-            referenceImageId: referenceImageId || '',
-            referenceImageStatus: referenceImageStatus || 'None',
-            recurringCharacter: recurringCharacter ?? true,
-            visibilityScope: visibilityScope || 'Private',
-            consentStatus: consentStatus || 'Not Granted',
-            moderationStatus: moderationStatus || 'Unmoderated',
-            approvedForGeneration: approvedForGeneration ?? false,
-            sort_order: 99,
-            status: 'Active',
-            created_at: new Date().toISOString()
-        };
-
-        if (!isDatabaseConnected()) {
-            memoryDb.personas = memoryDb.personas || [];
-            memoryDb.personas.push(data);
-            return res.json(data);
-        }
-        const pool = getDbPool();
-        try {
-            await pool.query(
-                `INSERT INTO personas (id, slug, displayname, shortdescription, longdescription, personatype, roledefaults, agegroup, audience_tags, language_tags, stylepreference, visualsummary, generationsafedescription, usagemode, referenceimageid, referenceimagestatus, recurringcharacter, visibilityscope, consentstatus, moderationstatus, approvedforgeneration, sort_order, status)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
-                [
-                    data.id, data.slug, data.displayName, data.shortDescription, data.longDescription,
-                    data.personaType, JSON.stringify(data.roleDefaults), data.ageGroup,
-                    JSON.stringify(data.audience_tags), JSON.stringify(data.language_tags),
-                    data.stylePreference, data.visualSummary, data.generationSafeDescription,
-                    data.usageMode, data.referenceImageId, data.referenceImageStatus, data.recurringCharacter,
-                    data.visibilityScope, data.consentStatus, data.moderationStatus,
-                    data.approvedForGeneration, data.sort_order, data.status
-                ]
-            );
-            return res.json(data);
-        } catch (e: any) {
-            return res.status(500).json({ error: e.message });
-        }
-    });
-
-    app.put('/api/personas/:id', async (req, res): Promise<any> => {
-        const id = req.params.id;
-        const updateFields = req.body;
-        if (!isDatabaseConnected()) {
-            memoryDb.personas = memoryDb.personas || [];
-            const index = memoryDb.personas.findIndex((p: any) => p.id === id);
-            if (index !== -1) {
-                memoryDb.personas[index] = { ...memoryDb.personas[index], ...updateFields };
-                return res.json(memoryDb.personas[index]);
-            }
-            return res.status(404).json({ error: 'Not found' });
-        }
-        const pool = getDbPool();
-        try {
-            const fields: string[] = [];
-            const values: any[] = [];
-            let i = 1;
-            Object.keys(updateFields).forEach(key => {
-                if (key === 'id') return;
-                let val = updateFields[key];
-                if (Array.isArray(val)) {
-                    val = JSON.stringify(val);
-                }
-                fields.push(`${key} = $${i++}`);
-                values.push(val);
-            });
-            values.push(id);
-            await pool.query(`UPDATE personas SET ${fields.join(', ')} WHERE id = $${i}`, values);
-            return res.json({ success: true });
-        } catch (e: any) {
-            return res.status(500).json({ error: e.message });
-        }
-    });
-
-    app.delete('/api/personas/:id', async (req, res): Promise<any> => {
-        const id = req.params.id;
-        if (!isDatabaseConnected()) {
-            memoryDb.personas = (memoryDb.personas || []).filter((p: any) => p.id !== id);
-            return res.json({ success: true });
-        }
-        const pool = getDbPool();
-        try {
-            await pool.query('DELETE FROM personas WHERE id = $1', [id]);
-            return res.json({ success: true });
-        } catch (e: any) {
-            return res.status(500).json({ error: e.message });
-        }
-    });
-
     // Public / User Usage Modes APIs
     app.get('/api/usage-modes', async (req, res): Promise<any> => {
         if (!isDatabaseConnected()) return res.json(memoryDb.usage_modes || DEFAULT_USAGE_MODES);
@@ -4365,36 +2401,10 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                 return res.status(400).json({ error: "fileName and mimeType are required" });
             }
 
-            const ext = fileName.split('.').pop() || 'img';
             const assetId = `img-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-            const storagePath = `reference-images/${assetId}.${ext}`;
 
-            try {
-                // Try to use a configured firebase-admin with storage bucket
-                const bucket = getStorage().bucket(); 
-                
-                const [uploadUrl] = await bucket.file(storagePath).getSignedUrl({
-                    version: 'v4',
-                    action: 'write',
-                    expires: Date.now() + 15 * 60 * 1000, // 15 minutes
-                    contentType: mimeType
-                });
-
-                const publicUrl = `https://storage.googleapis.com/${bucket.name}/${storagePath}`;
-
-                return res.json({
-                    uploadUrl,
-                    assetId,
-                    publicUrl
-                });
-            } catch (storageErr) {
-                console.warn("Storage bucket not configured, falling back to mock upload url:", storageErr);
-                return res.json({
-                    uploadUrl: '',
-                    assetId,
-                    publicUrl: ''
-                });
-            }
+            // There is no separate picture store: an empty address tells the page to send the picture with the request
+            return res.json({ uploadUrl: '', assetId, publicUrl: '' });
         } catch (e: any) {
             console.error("Error generating signed URL:", e);
             return res.status(500).json({ error: "Failed to generate upload URL", details: e.message });
@@ -4515,8 +2525,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
         let translated = "";
         try {
-            const ai = getAIClient(req.headers['x-gemini-key'] as string);
-            
             let prompt = `You are a professional multilingual translator. Translate the following text from source language code "${sourceLang}" to target language code "${targetLang}".\n\n`;
             
             if (matchingGlossary.length > 0) {
@@ -4533,14 +2541,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             prompt += `2. Keep any styling, layout characters, or newlines intact.\n`;
             prompt += `3. Output ONLY the final translated text. Do not add comments, quotes around the outside of the translation, or explanations.\n`;
 
-            const aiResponse = await callGeminiSafely(ai, {
-                safetySettings: applyModeration(req, JSON.stringify(req.body)),
-                model: route.modelSlug,
-                contents: [{ parts: [{ text: prompt }] }],
-            }, email, '/api/translation/execute');
-
-            translated = aiResponse.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-            // Clean up wrapping quotes if Gemini erroneously added them
+            translated = logged(req, await writeText({ prompt }, {}, aiContext(req, 'translation_generation', userTier))).text;
+            // Clean up wrapping quotes if the writer erroneously added them
             if (translated.startsWith('"') && translated.endsWith('"')) {
                 translated = translated.substring(1, translated.length - 1);
             }
@@ -5069,353 +3071,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
 
     // SaaS Analytics stats
-
-
-    /**
-     * Resolve the vault owner id for the verified caller. Null when the caller
-     * has no user row yet; client-supplied ids are never trusted.
-     */
-    const findVaultOwnerId = async (pool: any, email: string): Promise<string | null> => {
-        if (pool) {
-            const result = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
-            return result.rows[0]?.id || null;
-        }
-        return memoryDb.users.find(u => u.email === email)?.id || null;
-    };
-
-    /**
-     * 2. LIST CHARACTER VAULT (the caller's own characters plus global ones)
-     */
-    app.get('/api/characters', requireUser, async (req: any, res): Promise<any> => {
-        const pool = getDbPool();
-
-        if (pool) {
-            try {
-                const ownerId = await findVaultOwnerId(pool, req.verifiedEmail);
-                const result = await pool.query(
-                    'SELECT * FROM character_vault WHERE user_id = $1 OR is_global = true ORDER BY created_at DESC',
-                    [ownerId]
-                );
-                return res.json(result.rows);
-            } catch (err: any) {
-                console.warn("Database list characters query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        
-        const ownerId = await findVaultOwnerId(null, req.verifiedEmail);
-        return res.json(memoryDb.character_vault.filter(c => c.is_global === true || (ownerId && c.user_id === ownerId)));
-    });
-
-    /**
-     * ADD CHARACTER TO COHERENT VAULT
-     */
-    app.post('/api/characters', async (req, res): Promise<any> => {
-        const { userId, name, roleType, description, imageUrl, spatialVectors } = req.body;
-        if (!userId || !name || !roleType) {
-            return res.status(400).json({ error: 'userId, name, and roleType are required fields' });
-        }
-
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                if (isValidUuid(userId)) {
-                    await ensureUserExists(pool, userId);
-                }
-                const result = await pool.query(
-                    `INSERT INTO character_vault (user_id, character_name, role_type, description, image_url, spatial_vectors)
-                     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-                    [userId, name, roleType, description, imageUrl, spatialVectors ? JSON.stringify(spatialVectors) : null]
-                );
-                return res.json(result.rows[0]);
-            } catch (err: any) {
-                console.warn("Database add character query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        
-        const newItem = {
-            id: crypto.randomUUID(),
-            user_id: userId,
-            character_name: name,
-            role_type: roleType,
-            description,
-            image_url: imageUrl,
-            spatial_vectors: spatialVectors || null,
-            created_at: new Date()
-        };
-        memoryDb.character_vault.push(newItem);
-        return res.json(newItem);
-    });
-
-    /**
-     * DELETE Vault character
-     */
-    app.delete('/api/characters/:id', requireUser, async (req: any, res): Promise<any> => {
-        const { id } = req.params;
-        const pool = getDbPool();
-
-        if (pool) {
-            try {
-                const ownerId = await findVaultOwnerId(pool, req.verifiedEmail);
-                const result = await pool.query('DELETE FROM character_vault WHERE id = $1 AND user_id = $2', [id, ownerId]);
-                if (!result.rowCount) return res.status(404).json({ error: 'Character not found' });
-                return res.json({ success: true });
-            } catch (err: any) {
-                console.warn("Database delete character query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        
-        const ownerId = await findVaultOwnerId(null, req.verifiedEmail);
-        const index = memoryDb.character_vault.findIndex(c => c.id === id && ownerId && c.user_id === ownerId);
-        if (index === -1) return res.status(404).json({ error: 'Character not found' });
-        memoryDb.character_vault.splice(index, 1);
-        return res.json({ success: true });
-    });
-
-    /**
-     * 3. PROJECTS STORES / HISTORY
-     */
-    app.post('/api/projects', async (req, res): Promise<any> => {
-        const { userId, title, genre, language, comicFaces } = req.body;
-        if (!userId || !title || !genre || !language) {
-            return res.status(400).json({ error: 'userId, title, genre, and language are required fields' });
-        }
-
-        const facesStr = comicFaces ? (typeof comicFaces === 'string' ? comicFaces : JSON.stringify(comicFaces)) : null;
-
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                if (isValidUuid(userId)) {
-                    await ensureUserExists(pool, userId);
-                }
-                const result = await pool.query(
-                    'INSERT INTO projects (user_id, title, genre, language, current_page, comic_faces) VALUES ($1, $2, $3, $4, 1, $5) RETURNING *',
-                    [userId, title, genre, language, facesStr]
-                );
-                return res.json(result.rows[0]);
-            } catch (err: any) {
-                console.warn("Database add project query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        
-        const newProject = {
-            id: crypto.randomUUID(),
-            user_id: userId,
-            title,
-            genre,
-            language,
-            current_page: 1,
-            comic_faces: facesStr,
-            created_at: new Date()
-        };
-        memoryDb.projects.push(newProject);
-        return res.json(newProject);
-    });
-
-    app.put('/api/projects/:id', async (req, res): Promise<any> => {
-        const { id } = req.params;
-        const { title, comicFaces, currentPage } = req.body;
-        
-        const facesStr = comicFaces ? (typeof comicFaces === 'string' ? comicFaces : JSON.stringify(comicFaces)) : null;
-
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                let query = 'UPDATE projects SET ';
-                const params: any[] = [];
-                let paramIndex = 1;
-                const setClauses: string[] = [];
-
-                if (title !== undefined) {
-                    setClauses.push(`title = $${paramIndex++}`);
-                    params.push(title);
-                }
-                if (facesStr !== undefined) {
-                    setClauses.push(`comic_faces = $${paramIndex++}`);
-                    params.push(facesStr);
-                }
-                if (currentPage !== undefined) {
-                    setClauses.push(`current_page = $${paramIndex++}`);
-                    params.push(currentPage);
-                }
-
-                if (setClauses.length > 0) {
-                    query += setClauses.join(', ') + ` WHERE id = $${paramIndex} RETURNING *`;
-                    params.push(id);
-                    const result = await pool.query(query, params);
-                    if (result.rowCount > 0) {
-                        return res.json(result.rows[0]);
-                    }
-                }
-            } catch (err: any) {
-                console.warn("Database update project query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-
-        const project = memoryDb.projects.find(p => p.id === id);
-        if (project) {
-            if (title !== undefined) project.title = title;
-            if (facesStr !== undefined) project.comic_faces = facesStr;
-            if (currentPage !== undefined) project.current_page = currentPage;
-            return res.json(project);
-        }
-        return res.status(404).json({ error: 'Project not found' });
-    });
-
-    app.delete('/api/projects/:id', async (req, res): Promise<any> => {
-        const { id } = req.params;
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                await pool.query('DELETE FROM projects WHERE id = $1', [id]);
-                return res.json({ success: true });
-            } catch (err: any) {
-                console.warn("Database delete project query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-
-        const index = memoryDb.projects.findIndex(p => p.id === id);
-        if (index !== -1) {
-            memoryDb.projects.splice(index, 1);
-        }
-        return res.json({ success: true });
-    });
-
-    app.get('/api/projects', async (req, res) => {
-        const { userId } = req.query;
-        const pool = getDbPool();
-
-        if (pool) {
-            try {
-                let query = 'SELECT * FROM projects';
-                const params: any[] = [];
-                if (userId && isValidUuid(String(userId))) {
-                    query += " WHERE user_id = $1 OR is_global = true";
-                    params.push(userId);
-                }
-                query += ' ORDER BY created_at DESC';
-                const result = await pool.query(query, params);
-                return res.json(result.rows);
-            } catch (err: any) {
-                console.warn("Database list projects query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        
-        let filtered = memoryDb.projects;
-        if (userId) {
-            filtered = memoryDb.projects.filter(p => p.user_id === userId);
-        }
-        return res.json(filtered);
-    });
-
-    /**
-     * 4. PROJECT CASTING RELATIONS
-     */
-    app.post('/api/project-casting', async (req, res): Promise<any> => {
-        const { projectId, characterId } = req.body;
-        if (!projectId || !characterId) {
-            return res.status(400).json({ error: 'projectId and characterId are required' });
-        }
-
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                await pool.query(
-                    'INSERT INTO project_casting (project_id, character_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-                    [projectId, characterId]
-                );
-                return res.json({ success: true });
-            } catch (err: any) {
-                console.warn("Database add project casting query soft-fallback:", err.message);
-                if (isConnectionError(err)) {
-                    markDatabaseOffline();
-                }
-            }
-        }
-        
-        memoryDb.project_casting.push({ project_id: projectId, character_id: characterId });
-        return res.json({ success: true });
-    });
-
-    // PAYMENT GATEWAY INTEGRATIONS
-
-    app.post('/api/payments/stripe/create-checkout', async (req, res) => {
-        try {
-            const secretKey = await getSettingValue('stripe_secret_key');
-            if (!secretKey) return res.status(400).json({ error: 'Stripe is not configured' });
-            
-            const stripe = new Stripe(secretKey, { apiVersion: '2025-02-24.acacia' as any });
-            const { tier, price } = req.body;
-            
-            const session = await stripe.checkout.sessions.create({
-                payment_method_types: ['card'],
-                line_items: [{
-                    price_data: { currency: 'usd', product_data: { name: `${tier} Subscription` }, unit_amount: Math.round(price * 100) },
-                    quantity: 1,
-                }],
-                mode: 'payment',
-                success_url: `${req.headers.origin}?payment=success`,
-                cancel_url: `${req.headers.origin}?payment=cancelled`,
-            });
-            res.json({ url: session.url });
-        } catch (e: any) {
-            res.status(500).json({ error: e.message });
-        }
-    });
-
-    app.post('/api/payments/paypal/create-order', async (req, res) => {
-        try {
-            const clientId = await getSettingValue('paypal_client_id');
-            const secret = await getSettingValue('paypal_secret');
-            if (!clientId || !secret) return res.status(400).json({ error: 'PayPal is not configured' });
-            
-            const auth = Buffer.from(`${clientId}:${secret}`).toString('base64');
-            const authRes = await fetch('https://api-m.sandbox.paypal.com/v1/oauth2/token', {
-                method: 'POST',
-                body: 'grant_type=client_credentials',
-                headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/x-www-form-urlencoded' }
-            });
-            const authData = await authRes.json();
-            if (!authData.access_token) throw new Error('Failed to authenticate with PayPal');
-
-            const { price } = req.body;
-            const orderRes = await fetch('https://api-m.sandbox.paypal.com/v2/checkout/orders', {
-                method: 'POST',
-                headers: { Authorization: `Bearer ${authData.access_token}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    intent: 'CAPTURE',
-                    purchase_units: [{ amount: { currency_code: 'USD', value: price.toString() } }]
-                })
-            });
-            const orderData = await orderRes.json();
-            res.json(orderData);
-        } catch (e: any) {
-            res.status(500).json({ error: e.message });
-        }
-    });
-
-
 
 
     // Setup Vite middleware / client delivery

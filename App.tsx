@@ -1,10 +1,10 @@
 /**
  * Screen Name: App Main Shell
  * Purpose: Global state manager and router for Story.Menu features
- * Version: 1.4
+ * Version: 1.5
  * Phase: Phase 12 Refinement
  * Date: 2026-12-23
- * What changed in this revision: The character, language and illustration style chosen in setup now reach the cover and every page.
+ * What changed in this revision: Building, redrawing and launching no longer overwrite finished pages, edited words or the story plan. The character, language and illustration style chosen in setup now reach the cover and every page.
  * @license
  * SPDX-License-Identifier: Apache-2.0
 */
@@ -13,6 +13,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import { MAX_STORY_PAGES, BACK_COVER_PAGE, TOTAL_PAGES, INITIAL_PAGES, BATCH_SIZE, DECISION_PAGES, GENRES, TONES, LANGUAGES, ComicFace, Beat, GeneratedCharacterModel as CharacterPersona, CharacterIdentitySchema, ChapterGoal } from './types';
 import { Setup } from './Setup';
+import { applyTextEdit, firstFreePage, hasWrittenScene, pagesToBuild, renumberScenes, restoreSavedFaces } from './storyPages';
 import { buildCast, cleanStoryText, languageNameFor, normalizeFocus, styleKeywordsFor, toCastBrief } from './storyCast';
 import { KidStoryDashboard } from './KidStoryDashboard';
 import { PersonalizedDashboard } from './PersonalizedDashboard';
@@ -36,14 +37,12 @@ import { Book } from './Book';
 import { useApiKey } from './useApiKey';
 import { ApiKeyDialog } from './ApiKeyDialog';
 import { playPageTurnSFX, startProceduralSoundtrack, stopProceduralSoundtrack } from './audio';
-import { auth, signOutUser, db } from './firebase';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { onAccountChange, refreshAccount, signOut } from './signIn';
 import { AuthScreen, AccountPanel } from './Account';
 import { CheckoutModal } from './CheckoutModal';
 import { ModeSelectionScreen } from './ModeSelectionScreen';
 import { recordPageGenerated } from './storage';
-import { saveCharacterToFirestore, saveProjectToFirestore } from './storageFirestore';
+import { createProject, getProject, saveCharacter, updateProject } from './accountStorage';
 import { fileToBase64 } from './imageUtils';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import { Sparkles, BookOpen, User, CheckCircle, Zap, Shield, Play, Layers, Cpu, Database, Volume2, ArrowRight, Eye, Palette, Flame, Radio, Clock, CloudLightning, Download, RotateCcw } from 'lucide-react';
@@ -70,7 +69,7 @@ const App: React.FC = () => {
   const [nemesisDNA, setNemesisDNA] = useState<CharacterIdentitySchema | null>(null);
   const [soundPrompt, setSoundPrompt] = useState("");
 
-  // --- Firebase User Account States ---
+  // --- Account States ---
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<{ id: string; email: string; displayName?: string; isOffline?: boolean; tier?: string; subscriptionId?: string; paymentMethod?: string; tokenBalance?: number; role?: 'Creator' | 'Teacher' | 'Parent' | 'Student' | 'Admin' } | null>(null);
   const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(() => {
@@ -262,7 +261,17 @@ const App: React.FC = () => {
     } catch (e) { console.error('Failed to load offline characters', e); }
   }, []);
 
-  const [storyBlueprint, setStoryBlueprint] = useState<ChapterGoal[]>([]);
+  const [storyBlueprint, setStoryBlueprintState] = useState<ChapterGoal[]>([]);
+  // Page writing reads the ref, because launch starts building before React re-renders with the new plan
+  const storyBlueprintRef = useRef<ChapterGoal[]>([]);
+  const setStoryBlueprint = (plan: ChapterGoal[]) => { storyBlueprintRef.current = plan; setStoryBlueprintState(plan); };
+  const savePlan = (projectId: string | null, plan: ChapterGoal[]) =>
+    localStorage.setItem(projectId ? `blueprint_${projectId}` : 'offline_blueprint', JSON.stringify(plan));
+  const handlePlanEdit = (scenes: ChapterGoal[]) => {
+    const plan = renumberScenes(scenes);
+    setStoryBlueprint(plan);
+    savePlan(activeProjectId, plan);
+  };
 
   // Load blueprint from localStorage when activeProjectId changes
   useEffect(() => {
@@ -291,25 +300,27 @@ const App: React.FC = () => {
     }
   }, [activeProjectId]);
 
-  // Save blueprint to localStorage when it changes
-  useEffect(() => {
-    const key = activeProjectId ? `blueprint_${activeProjectId}` : 'offline_blueprint';
-    if (storyBlueprint && storyBlueprint.length > 0) {
-      localStorage.setItem(key, JSON.stringify(storyBlueprint));
+  const handleLoadProject = async (project: any) => {
+    // The library lists stories without their pages, so those are fetched when one is opened
+    if (project.comicFaces === undefined && project.comic_faces === undefined) {
+      try {
+        project = await getProject(project.id);
+      } catch (err: any) {
+        alert(`This story could not be opened: ${err.message}`);
+        return;
+      }
     }
-  }, [storyBlueprint, activeProjectId]);
-
-  const handleLoadProject = (project: any) => {
     setActiveProjectId(project.id);
     setSelectedGenre(project.genre);
     setSelectedLanguage(project.language);
 
     // Parse faces if they exist
-    if (project.comic_faces) {
+    const savedFaces = project.comic_faces || project.comicFaces;
+    if (savedFaces) {
       try {
-        const parsed = typeof project.comic_faces === 'string' ? JSON.parse(project.comic_faces) : project.comic_faces;
+        const parsed = typeof savedFaces === 'string' ? JSON.parse(savedFaces) : savedFaces;
         if (Array.isArray(parsed)) {
-          setComicFaces(parsed);
+          replaceAllFaces(parsed);
           // Auto-open book to the saved state
           setCurrentSheetIndex(1);
           setIsStarted(true);
@@ -323,7 +334,7 @@ const App: React.FC = () => {
     }
 
     // Fallback: start blank
-    setComicFaces([]);
+    replaceAllFaces([]);
     setCurrentSheetIndex(0);
     setIsStarted(true);
     setShowSetup(false);
@@ -331,7 +342,7 @@ const App: React.FC = () => {
   };
 
   const handleReset = () => {
-    setComicFaces([]);
+    replaceAllFaces([]);
     setIsStarted(false);
     setShowSetup(true);
   };
@@ -343,17 +354,13 @@ const App: React.FC = () => {
     if (draft.comicFaces) {
       try {
         const parsed = typeof draft.comicFaces === 'string' ? JSON.parse(draft.comicFaces) : draft.comicFaces;
-        if (Array.isArray(parsed)) {
-          setComicFaces(parsed);
-        } else {
-          setComicFaces([]);
-        }
+        replaceAllFaces(Array.isArray(parsed) ? parsed : []);
       } catch (err) {
         console.error("Failed to parse comic faces from draft:", err);
-        setComicFaces([]);
+        replaceAllFaces([]);
       }
     } else {
-      setComicFaces([]);
+      replaceAllFaces([]);
     }
 
     // Parse blueprints if they exist
@@ -373,6 +380,7 @@ const App: React.FC = () => {
       setStoryBlueprint([]);
     }
 
+    savePlan(null, storyBlueprintRef.current); // leaving a project reloads the unsaved plan, which must be this draft's
     setActiveProjectId(""); // Drafts don't overwrite active published documents
     setIsStarted(false);
     setShowSetup(true);
@@ -387,34 +395,8 @@ const App: React.FC = () => {
 
     // Debounce save so we do not spam database requests
     const timer = setTimeout(() => {
-      const isFirebaseUser = activeCreator.id && activeCreator.id !== '00000000-0000-0000-0000-000000000000' && !activeCreator.id.includes('local-creator') && !activeCreator.id.includes('offline');
-      if (isFirebaseUser) {
-        saveProjectToFirestore(activeCreator.id, {
-          id: activeProjectId,
-          userId: activeCreator.id,
-          title: `Multiverse Reborn: ${selectedGenre}`,
-          genre: selectedGenre,
-          language: selectedLanguage,
-          comicFaces: JSON.stringify(comicFaces)
-        })
-          .then(() => {
-            console.log("💾 [Firestore] Auto-saved comic pages successfully:", activeProjectId);
-          })
-          .catch(err => console.error("Error auto-saving comic pages to Firestore:", err));
-        return;
-      }
-
-      fetch(`/api/projects/${activeProjectId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          comicFaces: JSON.stringify(comicFaces)
-        })
-      })
-        .then(r => r.json())
-        .then(data => {
-          console.log("💾 Auto-saved comic pages successfully to active project:", activeProjectId);
-        })
+      updateProject(activeProjectId, { comicFaces: JSON.stringify(comicFaces) })
+        .then(() => console.log("💾 Auto-saved comic pages successfully to active project:", activeProjectId))
         .catch(err => console.error("Error auto-saving comic pages", err));
     }, 2500);
 
@@ -429,127 +411,75 @@ const App: React.FC = () => {
   const generatingPages = useRef(new Set<number>());
   const historyRef = useRef<ComicFace[]>([]);
 
-  // Sync / load active creator & Firebase Auth handshake
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        const u: any = {
-          id: user.uid,
-          email: user.email || 'creator@multiverse.com',
-          displayName: user.displayName || 'Multiverse Creator'
-        };
+  // Page building reads historyRef, so opening or clearing a story must update both copies
+  const replaceAllFaces = (faces: ComicFace[]) => {
+    const restored = restoreSavedFaces(faces);
+    historyRef.current = [...restored];
+    setComicFaces(restored);
+  };
 
-        // Preload Firestore subscription tier record if present
-        const docRef = doc(db, 'users', user.uid);
-        getDoc(docRef).then((snap) => {
-          let userData: any = {};
-          if (snap.exists()) {
-            userData = snap.data();
-          }
-
-          // Securely fetch tokens from PostgreSQL/Memory backend
-          fetch(`/api/user/tokens?email=${encodeURIComponent(u.email)}`)
-            .then(res => res.json())
-            .then(tokenData => {
-              const fullUser: any = {
-                ...u,
-                tier: userData?.tier || 'Free',
-                subscriptionId: userData?.subscriptionId,
-                paymentMethod: userData?.paymentMethod,
-                tokenBalance: typeof tokenData.tokens === 'number' ? tokenData.tokens : (typeof userData?.tokenBalance === 'number' ? userData.tokenBalance : 0),
-                role: userData?.role || 'Creator'
-              };
-              setCurrentUser(fullUser);
-              setActiveCreator({ id: fullUser.id, email: fullUser.email, tier: fullUser.tier });
-              localStorage.setItem('infinite_heroes_creator', JSON.stringify(fullUser));
-              setIsAuthLoading(false);
-
-              // Perform Guest Studio Migration
-              const offlineBlueprintStr = localStorage.getItem('offline_blueprint');
-              const offlineHeroStr = localStorage.getItem('offline_hero');
-              const offlineFriendStr = localStorage.getItem('offline_friend');
-              const offlineVillainStr = localStorage.getItem('offline_villain');
-
-              if (offlineBlueprintStr || offlineHeroStr) {
-                (async () => {
-                  try {
-                    const blueprint = offlineBlueprintStr ? JSON.parse(offlineBlueprintStr) : {};
-                    const guestHero = offlineHeroStr ? JSON.parse(offlineHeroStr) : null;
-                    const guestFriend = offlineFriendStr ? JSON.parse(offlineFriendStr) : null;
-                    const guestVillain = offlineVillainStr ? JSON.parse(offlineVillainStr) : null;
-
-                    if (guestHero) await saveCharacterToFirestore(fullUser.id, guestHero);
-                    if (guestFriend) await saveCharacterToFirestore(fullUser.id, guestFriend);
-                    if (guestVillain) await saveCharacterToFirestore(fullUser.id, guestVillain);
-
-                    if (offlineBlueprintStr) {
-                      await saveProjectToFirestore(fullUser.id, {
-                        title: blueprint.title || 'Migrated Guest Project',
-                        genre: blueprint.genre || 'Action',
-                        language: blueprint.language || 'en-US',
-                        artStyle: blueprint.artStyle || 'comic',
-                        storyHtml: blueprint.storyHtml || '',
-                        heroId: guestHero?.id || '',
-                        friendId: guestFriend?.id || '',
-                        villainId: guestVillain?.id || '',
-                        comicFaces: blueprint.comicFaces || '[]'
-                      });
-                    }
-
-                    ['offline_blueprint', 'offline_hero', 'offline_friend', 'offline_villain', 'offline_story', 'offline_drafts'].forEach(k => localStorage.removeItem(k));
-                    
-                    setShowMigrationToast(true);
-                    setTimeout(() => setShowMigrationToast(false), 5000);
-                  } catch (e) {
-                    console.error("Failed to migrate guest data:", e);
-                  }
-                })();
-              }
-
-              if (tokenData.tokens !== undefined) {
-                window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: tokenData.tokens }));
-              }
-            })
-            .catch(err => {
-              console.warn("Failed to fetch secure token balance:", err);
-              const fallbackUser: any = {
-                ...u,
-                tier: userData?.tier || 'Free',
-                role: userData?.role || 'Creator'
-              };
-              setCurrentUser(fallbackUser);
-              setActiveCreator({ id: fallbackUser.id, email: fallbackUser.email, tier: fallbackUser.tier });
-              localStorage.setItem('infinite_heroes_creator', JSON.stringify(fallbackUser));
-              setIsAuthLoading(false);
-            });
-        }).catch((err) => {
-          console.warn("Could not query user doc details:", err);
-          u.role = 'Creator';
-          setCurrentUser(u);
-          setActiveCreator({ id: u.id, email: u.email, tier: u.tier });
-          localStorage.setItem('infinite_heroes_creator', JSON.stringify(u));
-          setIsAuthLoading(false);
+  // Brings stories started before signing in into the account
+  const moveGuestWork = async () => {
+    const read = (key: string) => JSON.parse(localStorage.getItem(key) || 'null');
+    if (!localStorage.getItem('offline_blueprint') && !localStorage.getItem('offline_hero')) return;
+    try {
+      const blueprint = read('offline_blueprint');
+      const cast: any = {};
+      for (const role of ['hero', 'friend', 'villain']) {
+        const guest = read(`offline_${role}`);
+        if (guest) cast[`${role}Id`] = (await saveCharacter(guest)).id;
+      }
+      if (blueprint) {
+        await createProject({
+          title: blueprint.title || 'Migrated Guest Project',
+          genre: blueprint.genre || 'Action',
+          language: blueprint.language || 'en-US',
+          artStyle: blueprint.artStyle || 'comic',
+          storyHtml: blueprint.storyHtml || '',
+          comicFaces: blueprint.comicFaces || '[]',
+          ...cast
         });
-      } else {
-        // Enforce commercial authentication, do not allow plain offline local storage bypass.
-        // Clear legacy non-firebase sessions to force the commercial login portal.
+      }
+      ['offline_blueprint', 'offline_hero', 'offline_friend', 'offline_villain', 'offline_story', 'offline_drafts'].forEach(k => localStorage.removeItem(k));
+      setShowMigrationToast(true);
+      setTimeout(() => setShowMigrationToast(false), 5000);
+    } catch (e) {
+      console.error("Failed to migrate guest data:", e);
+    }
+  };
+
+  // Keep the page in step with who is signed in
+  useEffect(() => {
+    let last: string | null = null;
+    return onAccountChange(account => {
+      setIsAuthLoading(false);
+      if (!account) {
+        last = null;
         localStorage.removeItem('infinite_heroes_creator');
         setCurrentUser(null);
         setActiveCreator({ id: '', email: '', tier: 'Free' });
-        setIsAuthLoading(false);
+        return;
+      }
+      setCurrentUser(account);
+      setActiveCreator({ id: account.id, email: account.email, tier: account.tier });
+      localStorage.setItem('infinite_heroes_creator', JSON.stringify(account));
+      window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: account.tokenBalance }));
+      if (last !== account.id) {
+        last = account.id;
+        setShowAuthModal(false);
+        moveGuestWork();
       }
     });
-
-    return () => unsubscribe();
   }, []);
 
   const handleLogOut = async () => {
-    try {
-      if (currentUser && !currentUser.isOffline) {
-        await signOutUser();
+    if (currentUser && !currentUser.isOffline) {
+      try {
+        await signOut();
+      } catch (err: any) {
+        alert(`You are still signed in: ${err.message}`);
+        return;
       }
-    } catch (err) {
-      console.warn("Bypassed standard signOutUser step:", err);
     }
     setCurrentUser(null);
     setActiveCreator({ id: '', email: '', tier: 'Free' });
@@ -562,15 +492,7 @@ const App: React.FC = () => {
       const updated = { ...currentUser, tier, paymentMethod, subscriptionId };
       setCurrentUser(updated);
       localStorage.setItem('infinite_heroes_creator', JSON.stringify(updated));
-      // Re-fetch token balance to update UI
-      const docRef = doc(db, 'users', currentUser.id);
-      getDoc(docRef).then(snap => {
-        if (snap.exists() && snap.data().tokenBalance !== undefined) {
-          const newBalance = snap.data().tokenBalance;
-          setCurrentUser(prev => prev ? { ...prev, tokenBalance: newBalance } : prev);
-          window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: newBalance }));
-        }
-      });
+      refreshAccount();
     } else {
       // Create a temporary profile for offline sandbox flow
       const u = {
@@ -664,15 +586,7 @@ const App: React.FC = () => {
       setCheckoutTier('Pro');
       setIsCheckoutOpen(true);
       if (currentUser && currentUser.email) {
-        fetch(`/api/user/tokens?email=${encodeURIComponent(currentUser.email)}`)
-          .then(res => res.json())
-          .then(data => {
-            if (data.tokens !== undefined) {
-              setCurrentUser(prev => prev ? { ...prev, tokenBalance: data.tokens } : prev);
-              window.dispatchEvent(new CustomEvent('token-balance-updated', { detail: data.tokens }));
-            }
-          })
-          .catch(console.error);
+        refreshAccount();
       }
       return;
     }
@@ -764,7 +678,7 @@ const App: React.FC = () => {
           richMode,
           villainDna, // Villain DNA Power Profile
           nemesisDNA, // Structured nemesis DNA Coordinates, when the creator has set them
-          storyBlueprint
+          storyBlueprint: storyBlueprintRef.current
         })
       });
 
@@ -786,12 +700,7 @@ const App: React.FC = () => {
     } catch (e) {
       console.error("Beat generation failed", e);
       handleAPIError(e);
-      return {
-        caption: pageNum === 1 ? "It began..." : "...",
-        scene: `Generic scene for page ${pageNum}.`,
-        focus_char: 'hero',
-        choices: []
-      } as Beat;
+      throw e; // a page with no real scene must not be drawn
     }
   };
 
@@ -850,7 +759,8 @@ const App: React.FC = () => {
         throw new Error(errData.error || `Server image failure: ${response.status}`);
       }
       const data = await response.json();
-      return data.imageUrl || '';
+      if (!data.imageUrl) throw new Error('The image service returned no picture.');
+      return data.imageUrl;
     } catch (e: any) {
       handleAPIError(e);
       throw e;
@@ -863,8 +773,10 @@ const App: React.FC = () => {
     if (idx !== -1) historyRef.current[idx] = { ...historyRef.current[idx], ...updates };
   };
 
-  const generateSinglePage = async (faceId: string, pageNum: number, type: ComicFace['type']) => {
+  const generateSinglePage = async (faceId: string, pageNum: number, type: ComicFace['type'], rewrite = false) => {
     try {
+      const existing = historyRef.current.find(f => f.id === faceId);
+      updateFaceState(faceId, { isLoading: true, error: undefined });
       const isDecision = DECISION_PAGES.includes(pageNum);
       let beat: Beat = { scene: "", choices: [], focus_char: 'other' };
 
@@ -872,6 +784,8 @@ const App: React.FC = () => {
         // Cover beat is handled in generateImage
       } else if (type === 'back_cover') {
         beat = { scene: "Thematic teaser image", choices: [], focus_char: 'other' };
+      } else if (!rewrite && hasWrittenScene(existing)) {
+        beat = { ...existing!.narrative! }; // drawing again keeps the words, including the creator's edits
       } else {
         beat = await generateBeat(historyRef.current, pageNum % 2 === 0, pageNum, isDecision);
       }
@@ -890,88 +804,79 @@ const App: React.FC = () => {
         } catch (e) { beat.focus_char = 'other'; }
       }
 
-      updateFaceState(faceId, { narrative: beat, choices: beat.choices, isDecisionPage: isDecision });
+      updateFaceState(faceId, { narrative: beat, choices: beat.choices, isDecisionPage: isDecision, ...(rewrite ? { resolvedChoice: undefined } : {}) });
       const url = await generateImage(beat, type);
       updateFaceState(faceId, { imageUrl: url, isLoading: false });
     } catch (e: any) {
       console.error("Failed to generate page", faceId, e);
-      updateFaceState(faceId, { isLoading: false, narrative: { scene: "Generation failed due to insufficient tokens or API error.", choices: [], focus_char: 'other' } });
+      updateFaceState(faceId, { isLoading: false, error: e?.message || 'This page could not be built.' });
       throw e; // rethrow to abort batch
     }
   };
 
-  const generateBatch = async (startPage: number, count: number) => {
-    const pagesToGen: number[] = [];
-    for (let i = 0; i < count; i++) {
-      const p = startPage + i;
-      if (p <= TOTAL_PAGES && !generatingPages.current.has(p)) {
-        pagesToGen.push(p);
-      }
+  const rebuildPage = async (pageNum: number, rewrite = false) => {
+    let face = historyRef.current.find(f => f.pageIndex === pageNum);
+    if (face?.isApproved || generatingPages.current.has(pageNum)) return;
+    if (!face) {
+      if (pageNum < 1 || pageNum > TOTAL_PAGES) return;
+      const newFace: ComicFace = { id: `page-${pageNum}`, type: pageNum === BACK_COVER_PAGE ? 'back_cover' : 'story', choices: [], isLoading: true, pageIndex: pageNum };
+      face = newFace;
+      historyRef.current.push(newFace);
+      setComicFaces(prev => [...prev, newFace]);
     }
+    generatingPages.current.add(pageNum);
+    try {
+      await generateSinglePage(face.id, pageNum, face.type, rewrite);
+    } catch {
+      // generateSinglePage has already recorded the reason on the page
+    } finally {
+      generatingPages.current.delete(pageNum);
+    }
+  };
+
+  /** Builds up to `count` pages that have no artwork yet, starting the search at `startPage`. */
+  const generateBatch = async (startPage: number, count: number) => {
+    const pagesToGen = pagesToBuild(historyRef.current, startPage, count, generatingPages.current);
 
     if (pagesToGen.length === 0) return;
     pagesToGen.forEach(p => generatingPages.current.add(p));
 
-    const newFaces: ComicFace[] = [];
-    pagesToGen.forEach(pageNum => {
-      const type = pageNum === BACK_COVER_PAGE ? 'back_cover' : 'story';
-      newFaces.push({ id: `page-${pageNum}`, type, choices: [], isLoading: true, pageIndex: pageNum });
-    });
+    const batchFaces: ComicFace[] = pagesToGen.map(pageNum =>
+      historyRef.current.find(f => f.pageIndex === pageNum) ||
+      { id: `page-${pageNum}`, type: pageNum === BACK_COVER_PAGE ? 'back_cover' : 'story', choices: [], isLoading: true, pageIndex: pageNum });
 
     setComicFaces(prev => {
       const existing = new Set(prev.map(f => f.id));
-      return [...prev, ...newFaces.filter(f => !existing.has(f.id))];
+      return [...prev, ...batchFaces.filter(f => !existing.has(f.id))];
     });
-    newFaces.forEach(f => { if (!historyRef.current.find(h => h.id === f.id)) historyRef.current.push(f); });
+    batchFaces.forEach(f => {
+      if (!historyRef.current.find(h => h.id === f.id)) historyRef.current.push(f);
+      updateFaceState(f.id, { isLoading: true, error: undefined });
+    });
 
     try {
-      for (const pageNum of pagesToGen) {
-        await generateSinglePage(`page-${pageNum}`, pageNum, pageNum === BACK_COVER_PAGE ? 'back_cover' : 'story');
-        generatingPages.current.delete(pageNum);
+      for (const face of batchFaces) {
+        await generateSinglePage(face.id, face.pageIndex!, face.type);
+        generatingPages.current.delete(face.pageIndex!);
       }
     } catch (e) {
       console.error("Batch generation error", e);
     } finally {
       pagesToGen.forEach(p => generatingPages.current.delete(p));
+      // After a failure the batch stops, so pages it never reached must not keep showing as loading
+      batchFaces.forEach(f => {
+        if (historyRef.current.find(h => h.id === f.id)?.isLoading) updateFaceState(f.id, { isLoading: false });
+      });
     }
   }
 
   const syncCharacterToDb = async (name: string, roleType: string, desc: string, base64: string) => {
-    const isFirebaseUser = activeCreator.id && activeCreator.id !== '00000000-0000-0000-0000-000000000000' && !activeCreator.id.includes('local-creator') && !activeCreator.id.includes('offline');
-    if (isFirebaseUser) {
-      try {
-        await saveCharacterToFirestore(activeCreator.id, {
-          userId: activeCreator.id,
-          name,
-          roleType: roleType as any,
-          description: desc,
-          imageUrl: base64
-        });
-        window.dispatchEvent(new Event('refresh-character-vault'));
-        return;
-      } catch (fsErr) {
-        console.warn("Firestore saveCharacter fallback to db api:", fsErr);
-      }
+    try {
+      await saveCharacter({ name, roleType, description: desc, imageUrl: base64 });
+      window.dispatchEvent(new Event('refresh-character-vault'));
+    } catch (err) {
+      console.error("Error saving character:", err);
     }
-
-    // Fallback for non-firebase users or if Firestore save fails
-    fetch('/api/characters', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name,
-        roleType: roleType as any,
-        description: desc,
-        imageUrl: base64,
-        userId: activeCreator.id // Use activeCreator's ID for non-Firebase too
-      })
-    })
-      .then(res => res.json())
-      .then(data => {
-        console.log("Character saved via API:", data);
-        window.dispatchEvent(new Event('refresh-character-vault'));
-      })
-      .catch(err => console.error("Error saving character:", err));
   };
 
   // --- Setup Visibility Logic ---
@@ -1061,49 +966,23 @@ const App: React.FC = () => {
 
     storySettingsRef.current = { genre: finalGenre, tone: finalTone, language: finalLanguage, premise: finalDesc, style: finalStyle, ...looks };
 
+    // Keep the plan made in setup when the new project gets its own id
+    const launchPlan = storyBlueprintRef.current;
+    savePlan(null, launchPlan);
+    setActiveProjectId(null);
+    const attachProjectId = (id: string) => { savePlan(id, storyBlueprintRef.current); setActiveProjectId(id); };
+
     setIsTransitioning(true);
     
-    // Sync book project with correct database settings (PostgreSQL / Firestore)
-    const isFirebaseUser = activeCreator.id && activeCreator.id !== '00000000-0000-0000-0000-000000000000' && !activeCreator.id.includes('local-creator') && !activeCreator.id.includes('offline');
-    if (isFirebaseUser) {
-        try {
-            const initialFacesCoverKey: ComicFace[] = [{ id: 'cover', type: 'cover', choices: [], isLoading: true, pageIndex: 0 }];
-            const fireProjectId = await saveProjectToFirestore(activeCreator.id, {
-                userId: activeCreator.id,
-                title: finalTitle,
-                genre: finalGenre,
-                language: finalLanguage,
-                comicFaces: JSON.stringify(initialFacesCoverKey)
-            });
-            if (fireProjectId) {
-                console.log("🔥 [Firestore] Synced project entry created:", fireProjectId);
-                setActiveProjectId(fireProjectId);
-                window.dispatchEvent(new Event('refresh-character-vault'));
-            }
-        } catch (fsErr) {
-            console.warn("Firestore saveProject failed, trying pg sync fallback:", fsErr);
+    // Give the story its place in the account; without one it stays in this browser
+    try {
+        const project = await createProject({ title: finalTitle, genre: finalGenre, language: finalLanguage });
+        if (project?.id) {
+            attachProjectId(project.id);
+            window.dispatchEvent(new Event('refresh-character-vault'));
         }
-    } else {
-        // Sync book project to PostgreSQL!
-        try {
-            const projRes = await fetch('/api/projects', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    userId: activeCreator.id,
-                    title: finalTitle,
-                    genre: finalGenre,
-                    language: finalLanguage
-                })
-            });
-            const projData = await projRes.json();
-            if (projData && projData.id) {
-                 console.log("📂 Synced project entry created:", projData.id);
-                 setActiveProjectId(projData.id); // Save active project ID!
-            }
-        } catch (e) {
-            console.warn("Project sync tracker offline:", e);
-        }
+    } catch (e) {
+        console.warn("Story not added to an account:", e);
     }
 
     const coverFace: ComicFace = { id: 'cover', type: 'cover', choices: [], isLoading: true, pageIndex: 0 };
@@ -1111,7 +990,7 @@ const App: React.FC = () => {
     historyRef.current = [coverFace];
     generatingPages.current.add(0);
 
-    generateSinglePage('cover', 0, 'cover').finally(() => generatingPages.current.delete(0));
+    generateSinglePage('cover', 0, 'cover').catch(() => {}).finally(() => generatingPages.current.delete(0));
     
     setTimeout(async () => {
         setIsStarted(true);
@@ -1336,7 +1215,7 @@ const handleVillainUpload = async (file: File) => {
             {/* Actions */}
             <div className="mt-8">
               <button onClick={() => generateBatch(1, 5)} className={`w-full py-3 rounded-xl font-bold transition-all shadow-lg shadow-orange-500/30 ${isLightMode ? 'bg-orange-500 hover:bg-orange-400 text-white' : 'bg-orange-600 hover:bg-orange-500 text-white'}`}>
-                Generate Next 5 Pages <Zap size={16} />
+                Build Next 5 Pages <Zap size={16} />
               </button>
               <button onClick={() => downloadPDF()} className={`mt-3 w-full py-3 rounded-xl font-bold transition-all shadow-lg ${isLightMode ? 'bg-white border border-amber-200 hover:bg-amber-100 text-amber-600' : 'bg-black/40 border border-orange-500/20 hover:bg-black/60 text-orange-300'}`}>
                 Download Book <Download size={16} />
@@ -1457,7 +1336,7 @@ const handleVillainUpload = async (file: File) => {
               soundtrackEnabled={soundtrackEnabled}
               storyBlueprint={storyBlueprint}
               generalNotes=""
-              onStoryBlueprintChange={setStoryBlueprint}
+              onStoryBlueprintChange={handlePlanEdit}
               onStoryGoalChange={() => {}}
               onGeneralNotesChange={() => {}}
               comicFaces={comicFaces as any}
@@ -1466,30 +1345,27 @@ const handleVillainUpload = async (file: File) => {
               onSelectPage={setCurrentSheetIndex}
               onSelectPanel={() => {}}
               onGenerateBatch={generateBatch}
-              onGenerateSinglePage={async (type, pageIndex, pageType) => {
-                const face = comicFaces.find(f => f.pageIndex === pageIndex);
-                if (face) {
-                  updateFaceState(face.id, { isLoading: true });
-                  await generateSinglePage(face.id, pageIndex, face.type);
-                }
-              }}
+              onGenerateSinglePage={(type, pageIndex, pageType, rewrite) => rebuildPage(pageIndex, rewrite)}
               onApprovePage={(pageIndex) => {
-                setComicFaces(prev => prev.map(f => f.pageIndex === pageIndex ? { ...f, isApproved: !f.isApproved } : f));
+                const face = historyRef.current.find(f => f.pageIndex === pageIndex);
+                if (face) updateFaceState(face.id, { isApproved: !face.isApproved });
+              }}
+              onChoosePath={(pageIndex, choice) => {
+                const face = historyRef.current.find(f => f.pageIndex === pageIndex);
+                if (face) updateFaceState(face.id, { resolvedChoice: choice });
               }}
               onDuplicatePanel={(pageIndex) => {
-                const face = comicFaces.find(f => f.pageIndex === pageIndex);
-                if (face) {
-                  const newFace = {
-                    ...face,
-                    id: Math.random().toString(36).substr(2, 9),
-                    pageIndex: comicFaces.length,
-                    isApproved: false
-                  };
-                  setComicFaces(prev => [...prev, newFace]);
-                }
+                const face = historyRef.current.find(f => f.pageIndex === pageIndex);
+                if (!face) return;
+                const freePage = firstFreePage(historyRef.current);
+                if (freePage === null) { alert(`This book already has all ${MAX_STORY_PAGES} story pages, so there is no room for a copy.`); return; }
+                const newFace: ComicFace = { ...face, id: Math.random().toString(36).substr(2, 9), type: 'story', pageIndex: freePage, isApproved: false, isLoading: false };
+                historyRef.current.push(newFace);
+                setComicFaces(prev => [...prev, newFace]);
               }}
               onUpdateText={(pageIndex, field, text) => {
-                setComicFaces(prev => prev.map(f => f.pageIndex === pageIndex ? { ...f, [field]: text } : f));
+                const face = historyRef.current.find(f => f.pageIndex === pageIndex);
+                if (face && !face.isApproved) updateFaceState(face.id, { narrative: applyTextEdit(face, field, text).narrative });
               }}
               onUpdateTranslation={(pageIndex, field, text) => {
                 setComicFaces(prev => prev.map(f => f.pageIndex === pageIndex ? { ...f, [field]: text } : f));
@@ -1715,7 +1591,7 @@ const handleVillainUpload = async (file: File) => {
         />
       )}
       
-      {showAuthModal && <AuthScreen onClose={() => setShowAuthModal(false)} isLightMode={isLightMode} />}
+      {showAuthModal && <AuthScreen returnTo="classic" onClose={() => setShowAuthModal(false)} isLightMode={isLightMode} />}
 
       {/* Guest Studio Trigger */}
       {!currentUser && (

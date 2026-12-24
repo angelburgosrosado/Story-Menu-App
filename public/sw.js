@@ -1,99 +1,54 @@
 /**
- * Service Worker — Task 7.12 (PWA)
- * Cache-first strategy for static assets, network-first for API calls.
+ * Service worker: lets the app open without a connection.
+ * Pages come from the network first, so a new version shows up at once. Built files have a new name in
+ * every version, so those come from the cache. Nothing from /api/ is ever stored, because it is private.
  */
+const CACHE = 'story-menu-v2';
+const SHELL = '/index.html';
 
-const CACHE_NAME = 'story-menu-v1';
-const STATIC_CACHE = 'story-menu-static-v1';
-const API_CACHE = 'story-menu-api-v1';
-
-const STATIC_ASSETS = [
-    '/',
-    '/index.html',
-    '/manifest.json',
-    '/icons/icon-192x192.png',
-    '/icons/icon-512x512.png',
-];
-
-const API_ROUTES = ['/api/v1/', '/api/public/'];
-
-// Install: cache static assets
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(STATIC_CACHE).then((cache) => {
-            return cache.addAll(STATIC_ASSETS);
-        })
-    );
+    event.waitUntil(caches.open(CACHE).then((cache) => cache.add(SHELL)).catch(() => {}));
     self.skipWaiting();
 });
 
-// Activate: clean old caches
+// Also clears what earlier versions stored, which could include private answers
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then((keys) => {
-            return Promise.all(
-                keys.filter((key) => key !== STATIC_CACHE && key !== API_CACHE)
-                    .map((key) => caches.delete(key))
-            );
-        })
+        caches.keys()
+            .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+            .then(() => self.clients.claim())
     );
-    self.clients.claim();
 });
 
-// Fetch: cache strategy based on request type
+const store = (key, response) => {
+    if (response.ok && response.type === 'basic') {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(key, copy)).catch(() => {});
+    }
+    return response;
+};
+
 self.addEventListener('fetch', (event) => {
     const { request } = event;
     const url = new URL(request.url);
+    if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-    // Skip non-GET requests
-    if (request.method !== 'GET') return;
-
-    // Skip Chrome extension requests
-    if (!url.protocol.startsWith('http')) return;
-
-    // API requests: network-first with cache fallback
-    if (API_ROUTES.some(route => url.pathname.startsWith(route))) {
-        event.respondWith(
-            fetch(request)
-                .then((response) => {
-                    const clone = response.clone();
-                    caches.open(API_CACHE).then((cache) => {
-                        cache.put(request, clone);
-                    });
-                    return response;
-                })
-                .catch(() => {
-                    return caches.match(request);
-                })
-        );
+    if (request.mode === 'navigate') {
+        // Every address opens the same page, so one copy is enough. /admin stays online only.
+        if (url.pathname.startsWith('/admin')) return;
+        event.respondWith(fetch(request).then((r) => store(SHELL, r)).catch(async () => (await caches.match(SHELL)) || Response.error()));
         return;
     }
-
-    // Static assets: cache-first
-    event.respondWith(
-        caches.match(request).then((cached) => {
-            if (cached) return cached;
-
-            return fetch(request).then((response) => {
-                // Don't cache non-success responses
-                if (!response || response.status !== 200 || response.type !== 'basic') {
-                    return response;
-                }
-
-                const clone = response.clone();
-                caches.open(STATIC_CACHE).then((cache) => {
-                    cache.put(request, clone);
-                });
-
-                return response;
-            });
-        })
-    );
+    if (url.pathname.startsWith('/assets/')) {
+        event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((r) => {
+            // A missing file answers with the page itself, which must not be kept as a script
+            return (r.headers.get('content-type') || '').includes('text/html') ? r : store(request, r);
+        })));
+        return;
+    }
+    event.respondWith(fetch(request).then((r) => store(request, r)).catch(async () => (await caches.match(request)) || Response.error()));
 });
 
-// Listen for messages from main thread
 self.addEventListener('message', (event) => {
-    if (event.data === 'skipWaiting') {
-        self.skipWaiting();
-    }
+    if (event.data === 'skipWaiting') self.skipWaiting();
 });

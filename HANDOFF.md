@@ -12,7 +12,7 @@
 |---|---|
 | **Name** | Story Menu App (Infinite Heroes REMIX) |
 | **Repo** | `github.com/angelburgosrosado/Story-Menu-App` |
-| **Stack** | React 19 + TypeScript + Express 5 + PostgreSQL + Firebase + Stripe + Gemini AI |
+| **Stack** | React 19 + TypeScript + Express 5 + Neon Postgres + Neon Auth + Stripe + Gemini AI |
 | **Deploy** | Google Cloud Run (Docker) |
 | **Owner** | Angel Burgos, PE (@ABGLOBALCEO) |
 | **Lead** | Mira · Project Lead (Web Delivery Studio) |
@@ -28,14 +28,16 @@ CLIENT (React 19, Vite, Tailwind, Motion, Spline 3D)
 SERVER (Express 5, Node.js 20)
     ↓
 MIDDLEWARE STACK:
-  Rate Limiter → Input Validator → Auth (Firebase) → RBAC → Logger → Route Handler
+  Rate Limiter → Input Validator → Auth (Neon Auth session) → RBAC → Logger → Route Handler
     ↓
 ROUTE MODULES:
   routes/admin.ts          — Settings / plans / formats admin routes
   routes/admin-ai.ts       — AI providers / models / workflows / routing rules (legacy paths)
   routes/admin-users.ts    — User/customer management
   routes/admin-content.ts  — Content management
-  routes/subscription.ts   — Stripe billing portal + subscription endpoints
+  routes/library.ts        — A person's own account, projects, characters and drafts
+  routes/billing.ts        — Stripe checkout and webhook
+  auth/                    — Passes sign-in on to Neon Auth and reads the session
   api/v1/index.ts          — Developer API v1
   api/classroom.ts         — Classroom/LMS integration
     ↓
@@ -48,7 +50,7 @@ SERVICES:
     ↓
 DATA:
   PostgreSQL (multi-tenant, per-user schemas)
-  Firebase Firestore (users, settings)
+  Neon Postgres (everything: accounts, projects, settings; tables in db/schema.ts)
   Cloud Storage (images, audio)
 ```
 
@@ -137,14 +139,13 @@ Story-Menu-App/
 
 ### Phase 1 — Security ✅
 - [x] Environment variable audit (no client-side key leakage)
-- [x] Admin RBAC (Firestore role-based, no hardcoded emails)
+- [x] Admin RBAC (role in the users table, no hardcoded emails)
 - [x] Stripe webhook handler with signature verification
 - [x] Rate limiting on all `/api/*` routes
 - [x] Input validation (Zod/Joi schemas)
-- [x] Firebase ID token verification
+- [x] Neon Auth session verification
 - [x] Security headers (HSTS, CSP, X-Frame-Options)
 - [x] Upload validation (MIME type + size)
-- [x] Firebase Admin startup assertion
 - [x] `requireAdmin` middleware mounted consistently on all admin routers
 
 ### Phase 2 — Observability ✅
@@ -214,8 +215,8 @@ Story-Menu-App/
 ## 5. Current Work In Progress
 
 ### This session (2026-07-28)
-1. **Interactive AI Cost Analytics Dashboard** — Recharts-supported financial tracking, operation charts, and searchable Firestore telemetry logs.
-2. **Firestore-backed Feature Flags Admin UI** — Implemented granular targeting, percentage rollouts, allowed/excluded user lists, and environment gates.
+1. **Interactive AI Cost Analytics Dashboard** — Recharts-supported financial tracking, operation charts, and searchable telemetry logs.
+2. **Feature Flags Admin UI** — Implemented granular targeting, percentage rollouts, allowed/excluded user lists, and environment gates.
 3. **API Rate Limit Dashboard** — Implemented sliding window IP session trackers on client and server.
 4. **PWA Service Worker Registration** — Active in Vite entrypoint `index.tsx`.
 5. **Native PostHog Integration** — Live direct capture dispatched inside analytics middleware.
@@ -237,7 +238,7 @@ npm run build           # vite + esbuild success
 |---|---|---|
 | ~~Migrate remaining inline admin routes~~ | ✔ Done | All admin routes extracted to `routes/admin-*.ts`. |
 | ~~E2E tests (Playwright)~~ | ✔ Done | Browser-based Playwright framework successfully integrated. |
-| ~~FirebaseMockPool replacement~~ | ✔ Done | Completely replaced with a decoupled Repository pattern (`db/repositories.ts`). |
+| ~~FirebaseMockPool replacement~~ | ✔ Done | Removed. Everything talks to Neon Postgres through `db.ts`. |
 | ~~Real analytics dashboard~~ | ✔ Done | Comprehensive Recharts-powered interactive analytics views live. |
 
 ### Medium Priority
@@ -266,7 +267,6 @@ npm run build           # vite + esbuild success
 PORT=3000
 DATABASE_URL=postgresql://user:***@host:5432/dbname
 GEMINI_API_KEY=your_gemini_key
-FIREBASE_SERVICE_ACCOUNT_KEY={"type":"service_account",...}
 STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 
@@ -334,7 +334,7 @@ POSTHOG_API_KEY=your_posthog_key
 ## 9. Known Issues & Technical Debt
 
 1. **~~Remaining inline admin routes~~** — Resolved.
-2. **~~FirebaseMockPool~~** — Resolved: replaced with formal Repository Pattern (`db/repositories.ts`).
+2. **~~FirebaseMockPool~~** — Resolved: removed, everything talks to Neon Postgres through `db.ts`.
 3. **~~Test coverage gaps~~** — Resolved: added 11 unit and resilience tests to verify system routes and database auto-reconnection mechanics. Total test cases increased to 83.
 4. **~~No staging environment~~** — Resolved: staging setup configured and documented.
 5. **~~Database IP in docs~~** — Resolved: redacted.

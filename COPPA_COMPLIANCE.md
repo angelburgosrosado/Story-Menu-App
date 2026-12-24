@@ -92,15 +92,9 @@ const cutoff = new Date(Date.now() - RETENTION_DAYS * 86400000);
 
 // Monthly cleanup job
 cron.schedule('0 0 1 * *', async () => {
-    const db = getFirestore();
-    const oldStories = await db.collectionGroup('projects')
-        .where('created_at', '<', cutoff.toISOString())
-        .where('isChildAccount', '==', true)
-        .get();
-    
-    for (const doc of oldStories.docs) {
-        await doc.ref.delete();
-    }
+    // Needs a column that marks child accounts, which does not exist yet
+    await getDbPool()?.query(
+        'DELETE FROM projects p USING users u WHERE u.id = p.user_id AND u.is_child_account AND p.created_at < $1', [cutoff]);
 });
 ```
 

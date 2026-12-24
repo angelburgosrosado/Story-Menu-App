@@ -8,21 +8,20 @@
  *   - Injected global fetch routing for VITE_API_URL to automatically target external Render backend when deployed on Vercel
  */
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App';
 import { AdminApp } from './AdminApp';
 import { MainLayout } from './MainLayout';
 import './index.css';
 import './i18n';
 
 import { HelmetProvider } from 'react-helmet-async';
-import { auth } from './firebase';
+import { getAdminKey } from './signIn';
 
 // Global API interceptor:
 //  1. Routes /api/* to VITE_API_URL when the backend is deployed separately.
-//  2. Attaches the signed-in user's Firebase ID token so the server can verify
-//     identity (the server ignores any client-supplied email).
+//  2. Sends the sign-in cookie along, also when the backend has its own address.
+//  3. Adds the admin key for someone who signed in with the admin password.
 const apiBase = (((import.meta as any).env?.VITE_API_URL as string) || '').replace(/\/+$/, '');
 if (typeof window !== 'undefined' && window.fetch) {
     const originalFetch = window.fetch.bind(window);
@@ -36,15 +35,12 @@ if (typeof window !== 'undefined' && window.fetch) {
         return null;
     };
 
-    const getAuthHeader = async (): Promise<string | null> => {
-        const user = auth.currentUser;
-        if (!user) return null;
-        try {
-            return `Bearer ${await user.getIdToken()}`;
-        } catch {
-            return null;
-        }
+    const withAdminKey = (headers: Headers) => {
+        const key = getAdminKey();
+        if (key && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${key}`);
+        return headers;
     };
+    const credentials = apiBase ? 'include' : 'same-origin';
 
     window.fetch = async function (input: RequestInfo | URL, init?: RequestInit) {
         const apiPath = getApiPath(input);
@@ -52,20 +48,11 @@ if (typeof window !== 'undefined' && window.fetch) {
         const target = `${apiBase}${apiPath}`;
 
         if (input instanceof Request) {
-            const req = new Request(target, input);
-            if (!req.headers.has('Authorization')) {
-                const authHeader = await getAuthHeader();
-                if (authHeader) req.headers.set('Authorization', authHeader);
-            }
+            const req = new Request(target, new Request(input, { credentials }));
+            withAdminKey(req.headers);
             return originalFetch(req, init);
         }
-
-        const headers = new Headers(init?.headers);
-        if (!headers.has('Authorization')) {
-            const authHeader = await getAuthHeader();
-            if (authHeader) headers.set('Authorization', authHeader);
-        }
-        return originalFetch(target, { ...init, headers });
+        return originalFetch(target, { credentials, ...init, headers: withAdminKey(new Headers(init?.headers)) });
     };
 }
 
@@ -93,6 +80,11 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
     }
 }
 
+// Each part loads when it is opened, so a reading link does not download the whole Studio
+const App = React.lazy(() => import('./App'));
+const SharedReader = React.lazy(() => import('./studio/SharedReader').then(m => ({ default: m.SharedReader })));
+const readingToken = window.location.pathname.match(/^\/read\/([\w-]+)\/?$/)?.[1];
+
 const container = document.getElementById('root');
 if (container) {
     const root = createRoot(container);
@@ -103,6 +95,14 @@ if (container) {
             <HelmetProvider>
                 <ErrorBoundary>
                     <AdminApp />
+                </ErrorBoundary>
+            </HelmetProvider>
+        );
+    } else if (readingToken) {
+        root.render(
+            <HelmetProvider>
+                <ErrorBoundary>
+                    <Suspense fallback={null}><SharedReader token={readingToken} /></Suspense>
                 </ErrorBoundary>
             </HelmetProvider>
         );

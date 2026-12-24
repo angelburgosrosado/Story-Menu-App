@@ -12,35 +12,8 @@ vi.mock('../db', () => ({
         query: vi.fn(),
     })),
     isDatabaseConnected: vi.fn(() => true),
-    markDatabaseOffline: vi.fn(),
     isConnectionError: vi.fn(() => false),
     initializeDatabaseSchema: vi.fn(),
-}));
-
-// Mock Firestore
-vi.mock('firebase-admin/firestore', () => ({
-    getFirestore: vi.fn(() => ({
-        collection: vi.fn(() => ({
-            doc: vi.fn(() => ({
-                get: vi.fn(),
-                set: vi.fn(),
-                update: vi.fn(),
-                delete: vi.fn(),
-            })),
-            where: vi.fn(() => ({
-                get: vi.fn(),
-                limit: vi.fn(() => ({
-                    get: vi.fn(),
-                })),
-            })),
-            get: vi.fn(),
-            add: vi.fn(),
-        })),
-        collectionGroup: vi.fn(() => ({
-            get: vi.fn(),
-        })),
-    })),
-    FieldValue: { increment: vi.fn() },
 }));
 
 describe('API Routes', () => {

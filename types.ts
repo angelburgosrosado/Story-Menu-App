@@ -16,7 +16,8 @@ export const TOTAL_PAGES = 11;
 export const INITIAL_PAGES = 2;
 export const GATE_PAGE = 2;
 export const BATCH_SIZE = 6;
-export const DECISION_PAGES = [3];
+/** Pages where the reader picks what happens. None: every story runs to one ending. Books made before this keep theirs. */
+export const DECISION_PAGES: number[] = [];
 
 export const GENRES = ["Superhero Action", "Historical Archeology Tales", "Classic Horror", "Dark Sci-Fi", "High Fantasy", "Neon Noir Detective", "Wasteland Apocalypse", "Lighthearted Comedy", "Teen Drama / Slice of Life", "Anime Story", "Custom"];
 

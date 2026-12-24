@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { WordFields } from './BoardStep';
 import { AllPaths } from './Choice';
 import { ComicPage, Lettering, StoredPicture } from './ComicPage';
 import { CoverWords } from './Covers';
-import { drawPanel, drawRest, stopDrawing } from './make';
+import { drawPanel, drawRest, findHeads, stopDrawing } from './make';
 import { Problem, ScreenProps } from './parts';
 import { Sketch } from './Sketch';
-import { changePanel, COVERS, coversOf, describePlan, isCover, newPicture, placeCharacter, planChanged, SIDES } from './story';
+import { changePanel, COVERS, coversOf, describePlan, isCover, letteringOf, newPicture, placeCharacter, planChanged, SIDES } from './story';
 import type { CoverKind, Panel } from './types';
 
 const KINDS = Object.keys(COVERS) as CoverKind[];
@@ -16,6 +16,7 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
     const next = story.panels.findIndex(p => !p.picture);
     const [picked, setPicked] = useState('');
     const [stopping, setStopping] = useState(false);
+    useEffect(() => { if (account) void findHeads(session); }, [session, account]);
     const covers = coversOf(story);
     const cover = isCover(picked) ? picked : null;
     const index = Math.max(0, picked ? story.panels.findIndex(p => p.id === picked) : next < 0 ? 0 : next);
@@ -42,7 +43,7 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
                     <AllPaths panels={story.panels} choice={story.choice} page={(panels: Panel[]) => <ComicPage panels={panels} render={(p: Panel) => { const i = story.panels.indexOf(p); return (
                         <button type="button" className={`comic-panel ${p.picture ? '' : 'pencil'}`} aria-pressed={p.id === panel.id} aria-label={`Panel ${i + 1}. ${describePlan(story, p)}`} onClick={() => setPicked(p.id)}>
                             {p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" />}
-                            <Lettering words={{ caption: p.caption, dialogue: p.dialogue.map(d => ({ text: d.text, side: p.characters.find(c => c.id === d.characterId)?.side || 'center' })) }} />
+                            <Lettering words={letteringOf(p)} />
                             {(drawing(p) || p.kept || planChanged(story, p)) && <span className="tag">{drawing(p) ? 'Drawing' : planChanged(story, p) ? 'Plan changed' : 'Kept'}</span>}
                         </button>
                     ); }} />}>

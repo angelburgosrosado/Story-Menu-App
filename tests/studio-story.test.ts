@@ -132,7 +132,7 @@ describe('what leaves the device', () => {
         s.panels[0].narration = { file: 'voice-1', words: 'Low tide.' };
         expect(S.publicStory(s).panels[0].narration).toBeNull();
         const out = S.publicStory({ ...s, readAloud: true });
-        expect(out.panels).toEqual([{ id: 'p1', shot: 'wide', picture: 'pic-1', narration: 'voice-1', description: 'They arrive', caption: 'Low tide.', dialogue: [] }]);
+        expect(out.panels).toEqual([{ id: 'p1', shot: 'wide', picture: 'pic-1', narration: 'voice-1', description: 'They arrive', caption: 'Low tide.', dialogue: [], heads: { boxes: expect.any(Array) } }]);
         expect(JSON.stringify(out)).not.toMatch(/secret premise|sheet|raincoat|photo/);
     });
 });

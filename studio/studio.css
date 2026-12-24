@@ -176,10 +176,11 @@
 .studio .line select { flex: 1 1 0; }
 .studio .line input { order: 1; flex: 1 1 100%; }
 
-/* The page. Words are sized from the panel they sit in. */
+/* The page */
 .studio .page { background: #FFFFFF; border: 2px solid var(--ink); padding: 3%; display: flex; flex-direction: column; gap: 12px; }
 .studio .row { display: flex; gap: 12px; }
 .studio .cell { flex: 1 1 0; min-width: 0; }
+/* Words are sized from the panel they sit in */
 .studio .comic-panel { container-type: inline-size; position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 3px solid var(--ink); border-radius: 0; background: #FFFFFF; overflow: hidden; text-align: left; }
 .studio .is-wide .comic-panel { aspect-ratio: 16 / 9; }
 .studio button.comic-panel { cursor: pointer; }
@@ -187,13 +188,14 @@
 .studio .comic-panel[aria-pressed=true], .studio .comic-panel.is-read { box-shadow: 0 0 0 4px var(--yellow); }
 .studio .comic-panel > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .studio .comic-panel > :is(.sketch, .missing) { position: absolute; inset: 0; }
-.studio .letters { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; font: 700 clamp(12px, 3.6cqw, 17px)/1.22 'Comic Neue', 'Comic Sans MS', sans-serif; pointer-events: none; }
-.studio .caption { max-width: 72%; background: #FFFFFF; border: solid var(--ink); border-width: 0 2px 2px 0; padding: 4px 10px; overflow-wrap: anywhere; }
-.studio .bubble { position: relative; max-width: 62%; margin: 7px 3% 0; padding: 6px 14px; background: #FFFFFF; border: 2px solid var(--ink); border-radius: 20px; overflow-wrap: anywhere; }
-.studio .bubble.at-center { align-self: center; }
-.studio .bubble.at-right { align-self: flex-end; }
-.studio .bubble::after { content: ''; position: absolute; left: 28%; bottom: -8px; width: 12px; height: 12px; background: #FFFFFF; border: solid var(--ink); border-width: 0 2px 2px 0; transform: skewX(20deg) rotate(45deg) scale(.8); }
-.studio .bubble.at-right::after { left: 64%; }
+/* Where each box goes is worked out in lettering.ts */
+.studio .letters { position: absolute; inset: 0; font-family: 'Comic Neue', 'Comic Sans MS', sans-serif; font-weight: 700; pointer-events: none; }
+.studio .letters > :is(.caption, .bubble) { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; background: #FFFFFF; border: 2px solid var(--ink); text-align: center; white-space: nowrap; }
+.studio .letters > .bubble { border-radius: 1em; }
+.studio .letters > span > span { display: block; }
+.studio .letters > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.studio .letters polygon { fill: #FFFFFF; }
+.studio .letters polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 
 /* Covers. Sized from the cover itself, like the words in a panel. */
 .studio .comic-panel.book-cover { aspect-ratio: 17 / 22; }
@@ -204,7 +206,6 @@
 .studio .cover-words > span { max-width: 76%; margin-top: auto; padding: 2cqw 2.6cqw; background: #FFFFFF; border: 2px solid var(--ink); font: 700 clamp(11px, 3.2cqw, 18px)/1.3 'Comic Neue', 'Comic Sans MS', sans-serif; overflow-wrap: anywhere; }
 
 /* The reader's choice */
-.studio .options-note { grid-column: 1 / -1; }
 .studio .answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .studio .crossroads { background: var(--yellow); border: 2px solid var(--ink); padding: 24px; margin: 20px 0; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; overflow-wrap: anywhere; }
 .studio .crossroads > h2 { font-size: 24px; text-wrap: balance; }

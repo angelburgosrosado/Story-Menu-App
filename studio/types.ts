@@ -1,5 +1,7 @@
 /** What a photo comic is made of. The same shape is kept in the browser and in the account. */
 
+import type { Box, Heads, Words } from './lettering';
+
 export type Shot = 'wide' | 'full' | 'medium' | 'close-up' | 'over-the-shoulder' | 'high-angle' | 'low-angle';
 export type Side = 'left' | 'center' | 'right';
 export type Time = 'day' | 'evening' | 'night';
@@ -30,6 +32,9 @@ export interface Place extends Drawn { landmarks: string[] }
 /** The two ways a story can go once the reader has chosen */
 export type Path = 'a' | 'b';
 
+/** Someone's head in a drawing, as shares of its width and height. `who` is a cast id. */
+export interface Head extends Box { who?: string }
+
 export interface Panel {
     id: string;
     /** Which way the story went. Missing before the choice, and in stories without one. */
@@ -47,6 +52,8 @@ export interface Panel {
     drawnFrom: string | null;
     fromPhoto: boolean;
     kept: boolean;
+    /** Where the heads are in one picture. Ignored once another picture takes its place. */
+    heads?: { picture: string; ratio: number; found: Head[] };
     /** Narration, with the words it reads, so changed words are noticed */
     narration: { file: string; words: string } | null;
 }
@@ -82,13 +89,12 @@ export interface Story {
     mood?: string;
     readers?: string;
     panelCount: number;
-    /** Plan the next storyboard with a choice for the reader and two endings */
-    readerChooses?: boolean;
     photos: Photo[];
     cast: CastMember[];
     places: Place[];
     /** In reading order: before the choice, then path a, then path b */
     panels: Panel[];
+    /** Only in comics planned while readers could choose the ending. New ones have one ending. */
     choice?: ReaderChoice;
     /** Missing until the story is planned or a cover is changed */
     covers?: Covers;
@@ -106,7 +112,8 @@ export interface PublicPanel {
     narration: string | null;
     description: string;
     caption: string;
-    dialogue: { side: Side; text: string }[];
+    dialogue: Words['dialogue'];
+    heads: Heads;
 }
 export interface PublicCover { picture: string; description: string; line: string }
 export interface PublicStory { title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }

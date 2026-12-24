@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ReaderPages } from './Choice';
 import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
 import { makePdf } from './exportPdf';
-import { narrate, readIn } from './make';
+import { findHeads, narrate, readIn } from './make';
 import { Confirm, Languages, Problem, ScreenProps } from './parts';
-import { coversOf, describePlan, isTranslated, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
+import { coversOf, describePlan, isTranslated, letteringOf, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
 import type { CoverKind, Panel } from './types';
 
 export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, signIn }) => {
@@ -15,10 +15,8 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
     const { panels: shown, choice } = readable(story);
     const left = story.panels.length - drawn.length;
     const translated = story.readIn !== story.language;
-    const lettering = (p: Panel) => {
-        const { caption, dialogue } = wordsOf(story, p);
-        return { caption, dialogue: dialogue.map(d => ({ text: d.text, side: p.characters.find(c => c.id === d.characterId)?.side || 'center' as const })) };
-    };
+    const lettering = (p: Panel) => letteringOf(p, wordsOf(story, p));
+    useEffect(() => { if (account) void findHeads(session); }, [session, account]);
     const covers = coversOf(story);
     const coverOnPage = (kind: CoverKind) => covers[kind].picture && (
         <Cover kind={kind} load={session.file} picture={covers[kind].picture} alt={describePlan(story, covers[kind])} title={titleOf(story)} line={wordsOf(story, covers[kind]).caption} />
@@ -33,6 +31,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
     );
 
     const copyLink = () => session.run('share', async () => {
+        await findHeads(session);
         const token = shareToken || await session.share(true);
         // A changed comic has to reach the account before the link shows it
         await session.sync();
@@ -40,8 +39,10 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
         await navigator.clipboard.writeText(link).then(() => setCopied('yes'), () => setCopied('no'));
     });
     const download = () => session.run('pdf', async () => {
+        if (account) await findHeads(session);
         const panels = [];
-        for (const p of shown) {
+        for (const { id } of shown) {
+            const p = session.story.panels.find(x => x.id === id)!;
             const picture = await session.file(p.picture!);
             if (!picture) throw new Error('One of the drawings is still on another device. Open the comic there and try again.');
             panels.push({ path: p.path, shot: p.shot, picture, words: lettering(p) });

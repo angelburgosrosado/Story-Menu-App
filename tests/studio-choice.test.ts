@@ -1,4 +1,4 @@
-/** Stories that stop and let the reader choose */
+/** Every new story has one ending. Comics made while readers could choose keep working. */
 import { describe, expect, it } from 'vitest';
 import { storyboardRequest, tidyStoryboard } from '../ai/story';
 import { layOut } from '../studio/exportPdf';
@@ -13,31 +13,19 @@ const story = (over: Partial<Story> = {}): Story => ({
 });
 const ids = (panels: { id: string }[]) => panels.map(p => p.id).join();
 
-describe('planning a choice', () => {
-    const body = { premise: 'x', panelCount: 4, readerChooses: true, language: 'Spanish', cast: [{ id: 'mia' }], places: [{ id: 'cave' }] };
+describe('planning a new story', () => {
+    const body = { premise: 'x', panelCount: 2, readerChooses: true, cast: [{ id: 'mia' }], places: [{ id: 'cave' }] };
     const drawing = { placeId: 'cave', action: 'Mia looks' };
-    const answer = { title: 'T', opening: [drawing, drawing, drawing], question: 'Now?', optionA: 'Go in', optionB: 'Run', endingA: [drawing], endingB: [drawing] };
-    it('shares the panels out, most of them before the question', () => {
-        expect(S.PANEL_COUNTS.map(n => Object.values(S.splitPanels(n)))).toEqual([[2, 1], [2, 2], [4, 2], [6, 3], [8, 4], [12, 6]]);
+    it('always asks for one definite ending', () => {
+        const { schema, prompt } = storyboardRequest(body).request;
+        expect(Object.keys(schema.properties)).toEqual(['title', 'ending', 'panels', 'frontCover', 'backCover']);
+        expect(prompt).toContain('exactly 2 panels that tells one complete story');
+        expect(prompt).toContain('Never end on a question, a cliffhanger, a choice for the reader');
     });
-    it('asks the writer for two endings only when the reader chooses', () => {
-        const { request } = storyboardRequest(body);
-        expect(Object.keys(request.schema.properties)).toEqual(expect.arrayContaining(['opening', 'question', 'endingA', 'endingB']));
-        expect(request.prompt).toContain('2 opening panels, then a question with two answers, then two different endings of 1 panel each');
-        expect(request.prompt).toContain('the answers in Spanish');
-        const plain = storyboardRequest({ ...body, readerChooses: undefined }).request;
-        expect(Object.keys(plain.schema.properties)).toEqual(['title', 'panels', 'frontCover', 'backCover']);
-        expect(plain.prompt).not.toMatch(/question|undefined/);
-        expect(() => storyboardRequest({ ...body, panelCount: 3 })).toThrow('at least 4');
-    });
-    it('turns the answer into one storyboard, and refuses one with a part missing', () => {
-        const board = tidyStoryboard(answer, storyboardRequest(body));
-        expect(board.panels.map(p => p.path)).toEqual([undefined, undefined, 'a', 'b']);
-        const s = S.applyStoryboard(story(), board);
-        expect(s.choice).toEqual({ question: 'Now?', options: { a: 'Go in', b: 'Run' } });
-        expect(s.panels.map(p => p.path)).toEqual([undefined, undefined, 'a', 'b']);
-        for (const gone of ['endingB', 'question', 'optionA', 'opening']) expect(() => tidyStoryboard({ ...answer, [gone]: undefined }, storyboardRequest(body)), gone).toThrow('incomplete');
-        expect(S.applyStoryboard(s, { title: 'T', panels: [drawing] }).choice).toBeUndefined();
+    it('replaces a story with two endings by one with a single ending', () => {
+        const next = S.applyStoryboard(story(), tidyStoryboard({ title: 'T', panels: [drawing, drawing] }, storyboardRequest(body)));
+        expect(next.choice).toBeUndefined();
+        expect(next.panels.map(p => p.path)).toEqual([undefined, undefined]);
     });
 });
 

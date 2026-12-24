@@ -42810,7 +42810,7 @@ function getRateLimitStores() {
   }
   return result;
 }
-var stores, generalLimiter, aiGenerationLimiter, authLimiter, checkoutLimiter;
+var stores, generalLimiter, aiGenerationLimiter, pictureCheckLimiter, authLimiter, checkoutLimiter;
 var init_rateLimit = __esm({
   "middleware/rateLimit.ts"() {
     stores = /* @__PURE__ */ new Map();
@@ -42827,6 +42827,11 @@ var init_rateLimit = __esm({
       max: 10,
       // 10 AI generations/minute
       message: "AI generation rate limit. Please wait before creating more."
+    });
+    pictureCheckLimiter = rateLimit({
+      windowMs: 60 * 1e3,
+      max: 60,
+      message: "Too many drawings at once. Please wait a minute."
     });
     authLimiter = rateLimit({
       windowMs: 15 * 60 * 1e3,
@@ -90070,73 +90075,11 @@ init_ai();
 
 // ai/story.ts
 init_core();
-
-// studio/story.ts
-var PATHS = ["a", "b"];
-var splitPanels = (count2) => {
-  const each = Math.max(1, Math.round(count2 / 4));
-  return { before: count2 - each * 2, each };
-};
-var readable = (s) => {
-  const panels = (Array.isArray(s.panels) ? s.panels : []).filter((p) => p?.picture);
-  if (s.choice && [void 0, ...PATHS].every((path5) => panels.some((p) => p.path === path5))) return { panels, choice: choiceWords(s) };
-  return { panels: panels.filter((p) => !p.path), choice: null };
-};
-var originalChoice = (c) => JSON.stringify([c.question, c.options?.a, c.options?.b]);
-var choiceWords = (s) => {
-  const t = s.readIn !== s.language ? s.translations?.[s.readIn]?.choice : void 0;
-  return s.choice && t?.from === originalChoice(s.choice) ? t.words : s.choice || null;
-};
-var originalWords = (p) => JSON.stringify([p.caption, p.dialogue.map((d) => d.text)]);
-var wordsOf = (story, panel) => {
-  const t = story.readIn !== story.language ? story.translations?.[story.readIn]?.panels?.[panel.id] : void 0;
-  if (!t || t.from !== originalWords(panel)) return { caption: panel.caption, dialogue: panel.dialogue };
-  return { caption: t.caption, dialogue: panel.dialogue.map((d, i) => ({ ...d, text: t.lines[i] ?? d.text })) };
-};
-var titleOf = (story) => story.readIn !== story.language && story.translations?.[story.readIn]?.title || story.title;
-var spokenWords = (story, panel) => {
-  const { caption, dialogue } = wordsOf(story, panel);
-  return [caption, ...dialogue.map((d) => d.text)].map((l) => l.trim()).filter(Boolean).join("\n");
-};
-var clip = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
-var list = (value) => Array.isArray(value) ? value : [];
-var publicCover = (story, kind) => {
-  const cover = story.covers?.[kind];
-  if (!cover?.picture) return null;
-  return { picture: clip(cover.picture, 64), description: clip(cover.action, 1e3), line: clip(wordsOf(story, { ...cover, dialogue: list(cover.dialogue) }).caption, 600) };
-};
-var publicStory = (story) => {
-  const { panels, choice } = readable(story);
-  return {
-    title: clip(titleOf(story), 200),
-    language: clip(story.readIn, 20),
-    front: publicCover(story, "front"),
-    back: publicCover(story, "back"),
-    choice: choice && { question: clip(choice.question, 400), options: { a: clip(choice.options?.a, 200), b: clip(choice.options?.b, 200) } },
-    panels: panels.map((p) => {
-      const safe = { ...p, characters: list(p.characters), dialogue: list(p.dialogue) };
-      const words2 = wordsOf(story, safe);
-      const current2 = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
-      return {
-        id: clip(p.id, 64),
-        ...p.path && { path: p.path === "a" ? "a" : "b" },
-        shot: clip(p.shot, 40),
-        picture: clip(p.picture, 64),
-        narration: current2 ? clip(p.narration.file, 64) : null,
-        description: clip(p.action, 1e3),
-        caption: clip(words2.caption, 600),
-        dialogue: words2.dialogue.slice(0, 6).map((d) => ({ side: safe.characters.find((c) => c.id === d.characterId)?.side || "center", text: clip(d.text, 400) }))
-      };
-    })
-  };
-};
-
-// ai/story.ts
 var MAX_PHOTOS = 8;
 var MAX_REFERENCES = 9;
 var MAX_PANELS = 24;
 var text = (description) => ({ type: "string", description });
-var list2 = (items, description) => ({ type: "array", items, ...description && { description } });
+var list = (items, description) => ({ type: "array", items, ...description && { description } });
 var object = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 var words = (value, max = 600) => typeof value === "string" ? value.trim().slice(0, max) : "";
 var bad = (message) => new AiError("bad_request", message);
@@ -90145,18 +90088,18 @@ var requireMinorsAnswer = (body) => {
   return body.containsMinors;
 };
 var PHOTO_SCHEMA = object({
-  people: list2(object({
+  people: list(object({
     description: text("How to draw this person or animal: apparent age, build, hair or fur, skin tone, face, clothing. One or two sentences."),
     looksUnder18: { type: "boolean", description: "Always false for an animal" },
-    photos: list2({ type: "integer" }, "Numbers of the photos this person is in")
+    photos: list({ type: "integer" }, "Numbers of the photos this person is in")
   })),
-  places: list2(object({
+  places: list(object({
     name: text('What to call it, two to four words, like "Sunny kitchen"'),
     description: text("What the place is, its light and colors. One or two sentences."),
-    landmarks: list2({ type: "string" }, "Fixed things that do not move, listed from left to right as the camera sees them"),
-    photos: list2({ type: "integer" }, "Numbers of the photos that show this place")
+    landmarks: list({ type: "string" }, "Fixed things that do not move, listed from left to right as the camera sees them"),
+    photos: list({ type: "integer" }, "Numbers of the photos that show this place")
   })),
-  photos: list2(object({ photo: { type: "integer" }, summary: text("One line on what happens in this photo") }))
+  photos: list(object({ photo: { type: "integer" }, summary: text("One line on what happens in this photo") }))
 });
 var photoRequest = (body) => {
   const photos = body.photos;
@@ -90188,15 +90131,15 @@ var tidyPhotoReading = (reading, count2) => {
   };
 };
 var SUGGESTION_SCHEMA = object({
-  people: list2(object({
+  people: list(object({
     name: text("A short name"),
     description: text("How to draw them: apparent age, build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences."),
     under18: { type: "boolean", description: "Always false for an animal or a creature" }
   }), "At most four"),
-  places: list2(object({
+  places: list(object({
     name: text("What to call it, two to four words"),
     description: text("What the place is, its light and colors. One or two sentences."),
-    landmarks: list2({ type: "string" }, "Two to four fixed things that do not move, listed from left to right")
+    landmarks: list({ type: "string" }, "Two to four fixed things that do not move, listed from left to right")
   }), "One or two")
 });
 var suggestionRequest = (body) => {
@@ -90240,32 +90183,23 @@ var storyboardRequest = (body) => {
   if (!premise) throw bad("Say what the story is about.");
   const count2 = body.panelCount === void 0 ? 12 : body.panelCount;
   if (!Number.isInteger(count2) || count2 < 1 || count2 > MAX_PANELS) throw bad(`A storyboard can have 1 to ${MAX_PANELS} panels.`);
-  const readerChooses = body.readerChooses === true;
-  if (readerChooses && count2 < 4) throw bad("A story with a choice needs at least 4 panels.");
-  const { before, each } = splitPanels(count2);
   const characterId = { type: "string", enum: cast.map((c) => c.id) };
   const panel = object({
     placeId: { type: "string", enum: places.map((p) => p.id) },
     shot: { type: "string", enum: SHOTS },
     time: { type: "string", enum: TIMES },
-    characters: list2(object({ id: characterId, side: { type: "string", enum: SIDES } }), "Everyone visible, and which side of the picture they are on"),
+    characters: list(object({ id: characterId, side: { type: "string", enum: SIDES } }), "Everyone visible, and which side of the picture they are on"),
     action: text("What the picture shows, in English, for the artist. No lettering."),
     caption: text("Narrator text, at most 20 words. Empty when the picture says enough."),
-    dialogue: list2(object({ characterId, text: text("At most 15 words") }), "Speech in reading order. Empty when nobody speaks.")
+    dialogue: list(object({ characterId, text: text("At most 15 words") }), "Speech in reading order. Empty when nobody speaks.")
   });
   const schema = object({
     title: text("Short title for the story"),
-    ...readerChooses ? {
-      opening: list2(panel, `Exactly ${before} panels, up to the moment of the choice`),
-      question: text("What the reader is asked, at most 15 words"),
-      optionA: text("The first answer, at most 8 words, starting with what to do"),
-      endingA: list2(panel, `Exactly ${each} panels: what happens after the first answer, to its own ending`),
-      optionB: text("The second answer, at most 8 words, starting with what to do"),
-      endingB: list2(panel, `Exactly ${each} panels: what happens after the second answer, to its own ending`)
-    } : { panels: list2(panel) },
+    ending: text("How the story ends, in one sentence: what is settled, and how. Decide this before the panels."),
+    panels: list(panel, `Exactly ${count2} panels. The last one shows the ending.`),
     frontCover: object({
       placeId: { type: "string", enum: places.map((p) => p.id) },
-      characters: list2(object({ id: characterId, side: { type: "string", enum: SIDES } }), "The one to three who matter most"),
+      characters: list(object({ id: characterId, side: { type: "string", enum: SIDES } }), "The one to three who matter most"),
       action: text("One striking picture that sums up the story without giving away the ending, in English, for the artist. No lettering.")
     }),
     backCover: object({
@@ -90275,8 +90209,7 @@ var storyboardRequest = (body) => {
     })
   });
   const extra = [["Genre", words(body.genre, 80)], ["Tone", words(body.tone, 80)], ["Readers", words(body.audience, 120)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n");
-  const shape = readerChooses ? `Plan a comic where the reader chooses what happens. It has ${before} opening ${before === 1 ? "panel" : "panels"}, then a question with two answers, then two different endings of ${each} ${each === 1 ? "panel" : "panels"} each. The reader sees the opening and only the ending they choose.` : `Plan a comic of exactly ${count2} panels, with a beginning, a middle and an ending.`;
-  const prompt = `${shape}
+  const prompt = `Plan a comic of exactly ${count2} panels that tells one complete story, with a beginning, a middle and a definite ending.
 
 STORY: ${premise}
 ${extra}
@@ -90293,22 +90226,17 @@ RULES
 3. Open each new place with a wide shot. Vary the shots after that.
 4. Each panel follows from the one before it. Objects people hold or wear stay with them until the story changes that. The time of day only moves on when the story does.
 5. A character who speaks is visible in that panel.
-6. Write captions, dialogue and the words on the back cover in ${words(body.language, 40) || "English"}. Write actions in English.${readerChooses ? `
-7. The opening ends at a real turning point, just before anyone acts. Its last panel leads straight to the question.
-8. The two answers are clearly different things a character could do, and neither is plainly the right one. Write the question and the answers in ${words(body.language, 40) || "English"} too.
-9. Each ending starts right after the last opening panel, shows what the answer led to, and finishes the story by itself. Neither ending mentions the other. Both are worth reading.` : ""}`;
-  return { request: { prompt, schema }, count: count2, cast, places, readerChooses };
+6. Write captions, dialogue and the words on the back cover in ${words(body.language, 40) || "English"}. Write actions in English.
+7. Finish the story. The last panel shows how it turns out: what the characters wanted is won, lost or settled, and nothing important is left open. Never end on a question, a cliffhanger, a choice for the reader or "to be continued".
+8. Say what happens plainly enough that a reader knows the ending from the last panel alone.`;
+  return { request: { prompt, schema }, count: count2, cast, places };
 };
 var tidyStoryboard = (board, plan) => {
   const known = (id) => plan.cast.some((c) => c.id === id);
-  const placeOf = (part2) => plan.places.some((p) => p.id === part2?.placeId) ? part2.placeId : plan.places[0].id;
-  const whoIn = (part2) => (Array.isArray(part2?.characters) ? part2.characters : []).filter((c, at, all) => known(c.id) && all.findIndex((o) => o.id === c.id) === at).map((c) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : "center" }));
-  const part = (value, count2, path5) => (Array.isArray(value) ? value : []).slice(0, count2).map((panel) => ({ ...panel, path: path5 }));
-  const { before, each } = splitPanels(plan.count);
-  const planned = plan.readerChooses ? [...part(board?.opening, before), ...part(board?.endingA, each, "a"), ...part(board?.endingB, each, "b")] : part(board?.panels, plan.count);
-  const panels = planned.map((panel, i) => ({
+  const placeOf = (part) => plan.places.some((p) => p.id === part?.placeId) ? part.placeId : plan.places[0].id;
+  const whoIn = (part) => (Array.isArray(part?.characters) ? part.characters : []).filter((c, at, all) => known(c.id) && all.findIndex((o) => o.id === c.id) === at).map((c) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : "center" }));
+  const panels = (Array.isArray(board?.panels) ? board.panels : []).slice(0, plan.count).map((panel, i) => ({
     number: i + 1,
-    ...panel.path && { path: panel.path },
     placeId: placeOf(panel),
     shot: SHOTS.includes(panel.shot) ? panel.shot : "medium",
     time: TIMES.includes(panel.time) ? panel.time : "day",
@@ -90317,18 +90245,49 @@ var tidyStoryboard = (board, plan) => {
     caption: words(panel.caption, 400),
     dialogue: (panel.dialogue || []).filter((d) => known(d.characterId) && words(d.text)).map((d) => ({ characterId: d.characterId, text: words(d.text, 300) }))
   }));
-  const choice = plan.readerChooses ? { question: words(board?.question, 200), options: { a: words(board?.optionA, 80), b: words(board?.optionB, 80) } } : void 0;
-  if (panels.length < plan.count || choice && !(choice.question && choice.options.a && choice.options.b)) throw new AiError("failed", "The storyboard came back incomplete. Please try again.");
+  if (panels.length < plan.count) throw new AiError("failed", "The storyboard came back incomplete. Please try again.");
   const [front, back] = [board.frontCover, board.backCover];
   return {
     title: words(board.title, 120),
     panels,
-    ...choice && { choice },
     covers: {
       front: { placeId: placeOf(front), characters: whoIn(front), action: words(front?.action, 1e3) || panels[0].action },
       back: { placeId: placeOf(back), action: words(back?.action, 1e3) || "The place, quiet and empty, after the story.", words: words(back?.words, 400) }
     }
   };
+};
+var headsRequest = (body) => {
+  const containsMinors = requireMinorsAnswer(body), cast = readCast(body.cast);
+  const edge = (what) => ({ type: "integer", description: `${what}, from 0 to 1000` });
+  return {
+    containsMinors,
+    cast,
+    request: {
+      pictures: [toPicture(body.image)],
+      schema: object({
+        heads: list(object({
+          who: { type: "string", enum: [...cast.map((c) => c.id), "someone-else"] },
+          left: edge("Left edge"),
+          top: edge("Top edge"),
+          right: edge("Right edge"),
+          bottom: edge("Bottom edge")
+        }), "One for each head")
+      }),
+      prompt: `This is one panel of a comic. Find the head of every person, animal and creature in it, so that speech bubbles can be placed without covering a face.
+For each head give the box around all of it: from the top of the hair, hat, ears or horns to the chin, and from side to side, with the snout or beak.
+Measure from the top left corner of the picture. 0 is the left or top edge, and 1000 is the right or bottom edge.
+Include heads that are small, turned away or partly hidden. Leave out faces on signs, toys and pictures.
+${cast.length ? `Say who each one is:
+${cast.map((c) => `- ${c.id}: ${c.name || "unnamed"}. ${c.description}`).join("\n")}` : ""}`
+    }
+  };
+};
+var tidyHeads = (answer, cast) => {
+  const share = (value) => Math.max(0, Math.min(1e3, Number(value) || 0)) / 1e3;
+  return (Array.isArray(answer?.heads) ? answer.heads : []).slice(0, 12).map((head) => {
+    const [left, right] = [share(head?.left), share(head?.right)].sort((a, b) => a - b), [top, bottom] = [share(head?.top), share(head?.bottom)].sort((a, b) => a - b);
+    return { ...cast.some((c) => c.id === head?.who) && { who: head.who }, x: left, y: top, w: right - left, h: bottom - top };
+  }).filter((h) => h.w > 5e-3 && h.h > 5e-3);
 };
 var DRAWING_TYPES = ["panel", "front-cover", "back-cover", "character-sheet", "place-sheet"];
 var ROLES = {
@@ -90381,7 +90340,7 @@ ${people.map((c) => `- ${SIDES.includes(c.side) ? `${c.side} side: ` : ""}${c.na
   }
   if (scene) lines.push(scene);
   lines.push("Do not draw any lettering: no captions, speech bubbles, sound effects, titles, signatures or watermarks. The app adds the words later.");
-  if (type === "panel") lines.push("Leave some calm space near the top for them.");
+  if (type === "panel") lines.push("Leave calm space along the top for them: keep every face below the top quarter of the picture.");
   return {
     containsMinors,
     request: { prompt: lines.join("\n"), references, aspectRatio: body.aspectRatio || (isSheet ? "4:3" : "3:4"), draft: body.draft === true }
@@ -91057,6 +91016,87 @@ var v1_default = router;
 // routes/stories.ts
 var import_express5 = require("express");
 var import_crypto3 = __toESM(require("crypto"), 1);
+
+// studio/story.ts
+var PATHS = ["a", "b"];
+var readable = (s) => {
+  const panels = (Array.isArray(s.panels) ? s.panels : []).filter((p) => p?.picture);
+  if (s.choice && [void 0, ...PATHS].every((path5) => panels.some((p) => p.path === path5))) return { panels, choice: choiceWords(s) };
+  return { panels: panels.filter((p) => !p.path), choice: null };
+};
+var originalChoice = (c) => JSON.stringify([c.question, c.options?.a, c.options?.b]);
+var choiceWords = (s) => {
+  const t = s.readIn !== s.language ? s.translations?.[s.readIn]?.choice : void 0;
+  return s.choice && t?.from === originalChoice(s.choice) ? t.words : s.choice || null;
+};
+var originalWords = (p) => JSON.stringify([p.caption, p.dialogue.map((d) => d.text)]);
+var wordsOf = (story, panel) => {
+  const t = story.readIn !== story.language ? story.translations?.[story.readIn]?.panels?.[panel.id] : void 0;
+  if (!t || t.from !== originalWords(panel)) return { caption: panel.caption, dialogue: panel.dialogue };
+  return { caption: t.caption, dialogue: panel.dialogue.map((d, i) => ({ ...d, text: t.lines[i] ?? d.text })) };
+};
+var HEAD_GUESS = { wide: [0.14, 0.25, 0.3], full: [0.16, 0.15, 0.3], "high-angle": [0.16, 0.2, 0.35], "close-up": [0.44, 0.1, 0.62] };
+var HEAD_X = { left: 0.26, center: 0.5, right: 0.74 };
+var headsOf = (panel) => {
+  if (panel.picture && panel.heads?.picture === panel.picture) return panel.heads;
+  const [w, y, h] = HEAD_GUESS[panel.shot] || [0.28, 0.14, 0.42];
+  return { found: panel.characters.map(({ id, side }) => ({ who: id, x: HEAD_X[side] - w / 2, y, w, h })) };
+};
+var letteringOf = (panel, { caption, dialogue } = panel) => {
+  const { ratio, found } = headsOf(panel);
+  return {
+    caption,
+    dialogue: dialogue.map((d) => {
+      const head = found.findIndex((f) => f.who === d.characterId);
+      return { side: panel.characters.find((c) => c.id === d.characterId)?.side || "center", text: d.text, ...head >= 0 && { head } };
+    }),
+    heads: { ...ratio && { ratio }, boxes: found.map(({ x, y, w, h }) => ({ x, y, w, h })) }
+  };
+};
+var titleOf = (story) => story.readIn !== story.language && story.translations?.[story.readIn]?.title || story.title;
+var spokenWords = (story, panel) => {
+  const { caption, dialogue } = wordsOf(story, panel);
+  return [caption, ...dialogue.map((d) => d.text)].map((l) => l.trim()).filter(Boolean).join("\n");
+};
+var clip = (value, max) => typeof value === "string" ? value.slice(0, max) : "";
+var list2 = (value) => Array.isArray(value) ? value : [];
+var publicCover = (story, kind) => {
+  const cover = story.covers?.[kind];
+  if (!cover?.picture) return null;
+  return { picture: clip(cover.picture, 64), description: clip(cover.action, 1e3), line: clip(wordsOf(story, { ...cover, dialogue: list2(cover.dialogue) }).caption, 600) };
+};
+var publicLettering = (panel, spoken) => {
+  const { dialogue, heads } = letteringOf({ ...panel, ...panel.heads && { heads: { ...panel.heads, found: list2(panel.heads.found).slice(0, 12) } } }, { caption: "", dialogue: spoken });
+  const share = (value) => Math.max(0, Math.min(1, Number(value) || 0));
+  return { dialogue, heads: { ...heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }, boxes: heads.boxes.map((b) => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
+};
+var publicStory = (story) => {
+  const { panels, choice } = readable(story);
+  return {
+    title: clip(titleOf(story), 200),
+    language: clip(story.readIn, 20),
+    front: publicCover(story, "front"),
+    back: publicCover(story, "back"),
+    choice: choice && { question: clip(choice.question, 400), options: { a: clip(choice.options?.a, 200), b: clip(choice.options?.b, 200) } },
+    panels: panels.map((p) => {
+      const safe = { ...p, characters: list2(p.characters), dialogue: list2(p.dialogue) };
+      const words2 = wordsOf(story, safe);
+      const current2 = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
+      return {
+        id: clip(p.id, 64),
+        ...p.path && { path: p.path === "a" ? "a" : "b" },
+        shot: clip(p.shot, 40),
+        picture: clip(p.picture, 64),
+        narration: current2 ? clip(p.narration.file, 64) : null,
+        description: clip(p.action, 1e3),
+        caption: clip(words2.caption, 600),
+        ...publicLettering(safe, words2.dialogue.slice(0, 6).map((d) => ({ ...d, text: clip(d.text, 400) })))
+      };
+    })
+  };
+};
+
+// routes/stories.ts
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var FILE_ID = /^[\w-]{1,64}$/;
 var TOKEN = /^[\w-]{32}$/;
@@ -92863,6 +92903,11 @@ Sitemap: https://storymenu.app/sitemap.xml`
     await chargeFor(req, "text", choice, ctx, 5e3);
     const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
     return res.json({ ...tidyStoryboard(value, plan), provider, model });
+  }));
+  app2.post("/api/ai/find-heads", requireUser, pictureCheckLimiter, aiHandler("Placing the words", async (req, res) => {
+    const { request, containsMinors, cast } = headsRequest(req.body);
+    const { value } = logged(req, await writeJson(request, { provider: req.body.provider, containsMinors }, aiContext(req)));
+    return res.json({ heads: tidyHeads(value, cast) });
   }));
   app2.post(aiPaths("speech"), aiGenerationLimiter, aiHandler("Speech generation", async (req, res) => {
     const { text: text4, voiceName, provider } = req.body;

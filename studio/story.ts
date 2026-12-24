@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import type { CastMember, Panel, Photo, Place, PublicStory, SetAside, Shot, Side, Story, Time } from './types';
+import type { CastMember, CoverKind, Covers, Panel, Path, Photo, Place, PublicCover, PublicStory, ReaderChoice, SetAside, Shot, Side, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -8,13 +8,47 @@ export const SHOTS: Record<Shot, string> = {
 export const SIDES: Side[] = ['left', 'center', 'right'];
 export const SIDE_NAMES: Record<Side, string> = { left: 'Left', center: 'Middle', right: 'Right' };
 export const TIMES: Record<Time, string> = { day: 'Day', evening: 'Evening', night: 'Night' };
+/** What the artist is told for each picture style. Names are saved with stories, so change the words but keep the names. */
 export const ART_STYLES: Record<string, string> = {
     'Bold ink and flat color': 'comic book illustration, bold clean ink outlines, flat bright colors',
-    'Soft watercolor': 'storybook illustration, soft watercolor washes, fine ink outlines',
-    'Black and white manga': 'black and white manga, crisp ink lines, screentone shading',
+    'Soft watercolor': 'loose watercolor storybook, wet pale washes bleeding at the edges, visible white paper, thin pencil lines, simple gentle faces',
+    'Color anime': 'hand-drawn color anime film, clean line art, soft cel shading, lush painted background',
+    'Black and white manga': 'black and white manga, crisp ink lines, gray screentone dots, strong shadow shapes, strictly black, white and gray with no color at all',
+    '3D cartoon film': '3D animated family film, soft rounded shapes, detailed materials, warm cinematic light',
     'Classic newspaper strip': 'classic newspaper comic strip, simple rounded ink shapes, limited color palette',
-    'Painted graphic novel': 'painted graphic novel, rich brushwork, dramatic light',
+    'Painted graphic novel': 'painted graphic novel, thick visible brush strokes, loose gouache, bold color blocks, dramatic light and deep shadow, no outlines',
+    'Vintage superhero': '1960s comic book print, large visible halftone dots, thick black ink, only flat red, yellow, blue and black',
+    'Realistic comic': 'realistic comic art, lifelike proportions and faces, detailed ink cross-hatching, muted natural color',
+    'Noir ink': 'noir comic, pure black and white ink, huge solid black shadows, hard light, no gray and no color except one small accent of red',
+    'Cut paper': 'cut-paper collage, flat simple shapes cut from colored construction paper, layered with drop shadows, no drawn lines, no realistic detail',
+    'Block world': '3D world built entirely from cubes, blocky characters and scenery, low-resolution square textures',
+    'Pixel art': '16-bit pixel art, crisp square pixels, limited palette, no smoothing',
+    'Retro science fiction': '1970s science fiction poster, airbrushed gradients, heavy film grain, only teal, orange, cream and black, graphic shapes',
+    'Simple lines': 'minimalist line drawing, very few clean lines, two flat colors, a lot of empty white space',
 };
+export const DEFAULT_STYLE = 'Bold ink and flat color';
+
+/** Choices that may be left open. The first option of each list on screen is "any". */
+export const COLORS: Record<string, string> = {
+    'Bright': 'bright, saturated colors', 'Soft pastels': 'soft pastel colors', 'Warm': 'warm golden and red colors', 'Cool': 'cool blue and green colors',
+    'Muted': 'muted, earthy colors', 'Neon at night': 'dark scenes lit by neon pink and cyan', 'Black and white': 'black, white and gray only, no color at all',
+};
+export const GENRES = ['Adventure', 'Superhero', 'Mystery', 'Science fiction', 'Fantasy', 'Spooky', 'Comedy', 'History', 'Everyday life', 'After the end', 'True story'];
+export const MOODS = ['Action-packed', 'Funny', 'Warm and wholesome', 'Thoughtful', 'Dramatic', 'Mysterious', 'Quippy'];
+export const READERS: Record<string, string> = {
+    'Young children': 'Young children, simple short sentences.', 'Older children': 'Children of 8 to 12.', 'Teenagers': 'Teenagers.', 'Grown-ups': 'Grown-ups.',
+};
+
+/** Styles that only work in their own colors, so the color choice does not apply to them */
+export const OWN_COLORS = ['Black and white manga', 'Noir ink', 'Vintage superhero', 'Retro science fiction', 'Simple lines'];
+
+/** Style and colors in one line for the artist */
+export const artDirection = ({ artStyle, colors }: Pick<Story, 'artStyle' | 'colors'>): string =>
+    [ART_STYLES[artStyle] || ART_STYLES[DEFAULT_STYLE], colors && !OWN_COLORS.includes(artStyle) && COLORS[colors] && `Colors: ${COLORS[colors]}`].filter(Boolean).join('. ');
+/** Who the story is for. The rule about children comes first, so nothing can push it out. */
+export const audienceFor = ({ cast, readers }: Pick<Story, 'cast' | 'readers'>): string =>
+    [cast.some(c => c.under18) && 'Some characters are children, so keep every scene safe and wholesome.', readers && READERS[readers]].filter(Boolean).join(' ');
+
 export const PANEL_COUNTS = [4, 6, 8, 12, 16, 24];
 export const MAX_PHOTOS = 8;
 const MAX_REFERENCES = 9;
@@ -23,7 +57,7 @@ export const newId = (): string => crypto.randomUUID();
 
 export const newStory = (): Story => ({
     id: newId(), title: '', premise: '', minors: null, language: 'en-US', readIn: 'en-US', readAloud: false,
-    artStyle: Object.keys(ART_STYLES)[0], panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
+    artStyle: DEFAULT_STYLE, colors: '', genre: '', mood: '', readers: '', panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
 });
 
 const drawn = { photos: [], sheet: null, previous: null, fromPhoto: false, kept: false };
@@ -39,6 +73,102 @@ export const isEmpty = (s: Story) => !s.photos.length && !s.premise.trim() && !s
 export const replaceIn = <T extends { id: string }>(items: T[], id: string, change: Partial<NoInfer<T>>): T[] =>
     items.map(item => item.id === id ? { ...item, ...change } : item);
 
+// ── Covers ──────────────────────────────────────────────────────────────────
+
+export const COVERS: Record<CoverKind, string> = { front: 'Front cover', back: 'Back cover' };
+export const isCover = (id: string): id is CoverKind => id === 'front' || id === 'back';
+
+/** The covers of a story, or a first plan for them when it has none yet */
+export const coversOf = (s: Story): Covers => s.covers || {
+    front: newPanel({
+        id: 'front', shot: 'full', placeId: s.places[0]?.id || '', characters: s.cast.slice(0, 3).map((c, i) => ({ id: c.id, side: (['left', 'right', 'center'] as const)[i] })),
+        action: s.premise.trim() ? `The moment that sums up the story: ${s.premise.trim().slice(0, 400)}` : '',
+    }),
+    back: newPanel({ id: 'back', shot: 'wide', placeId: s.places[0]?.id || '', action: 'The place, quiet and empty, after the story.' }),
+};
+export const findPanel = (s: Story, id: string): Panel | undefined => isCover(id) ? coversOf(s)[id] : s.panels.find(p => p.id === id);
+/** Changes one panel or cover */
+export const changePanel = (s: Story, id: string, change: (panel: Panel) => Panel): Story => {
+    if (!isCover(id)) return { ...s, panels: s.panels.map(p => p.id === id ? change(p) : p) };
+    const covers = coversOf(s);
+    return { ...s, covers: { ...covers, [id]: change(covers[id]) } };
+};
+const mapPanels = (s: Story, change: (panel: Panel) => Panel): Story =>
+    ({ ...s, panels: s.panels.map(change), ...(s.covers && { covers: { front: change(s.covers.front), back: change(s.covers.back) } }) });
+/** Every panel, and the covers after them */
+const drawnParts = (s: Story): Panel[] => s.covers ? [...s.panels, s.covers.front, s.covers.back] : s.panels;
+
+/** How big the title is, as a share of the cover's width, so long titles still fit */
+export const coverTitleSize = (title: string): number => {
+    const letter = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(title) ? 1 : 0.74;
+    const longest = letter === 1 ? 1 : Math.max(1, ...title.split(/\s+/).map(w => w.length));
+    return Math.min(0.16, 0.9 / (longest * letter), Math.sqrt(0.36 / (Math.max(1, title.length) * letter)));
+};
+
+// ── The reader's choice ─────────────────────────────────────────────────────
+
+export const PATHS: Path[] = ['a', 'b'];
+/** How a number of panels is shared out: most before the choice, and the same number for each ending */
+export const splitPanels = (count: number): { before: number; each: number } => {
+    const each = Math.max(1, Math.round(count / 4));
+    return { before: count - each * 2, each };
+};
+/** The parts of a story that are read in one go: everything before the choice, then each path */
+export const sectionsOf = <T extends { path?: Path }>(panels: T[]): { path?: Path; panels: T[] }[] =>
+    [undefined, ...PATHS].map(path => ({ path, panels: panels.filter(p => p.path === path) })).filter(s => s.panels.length);
+/** The panel a reader saw just before this one, whichever way the story went */
+const panelBefore = (panels: Panel[], index: number): number => {
+    const path = panels[index]?.path;
+    for (let i = index - 1; i >= 0; i--) if (!panels[i].path || panels[i].path === path) return i;
+    return -1;
+};
+/** Every part of a story with a choice needs a panel, or the choice leads nowhere */
+export const canDelete = (s: Story, panel: Panel): boolean => !s.choice || s.panels.filter(p => p.path === panel.path).length > 1;
+/** The drawn panels, as readers get them. Until every part has a drawing, the story stops before the choice. */
+export const readable = (s: Story): { panels: Panel[]; choice: ReaderChoice | null } => {
+    const panels = (Array.isArray(s.panels) ? s.panels : []).filter(p => p?.picture);
+    if (s.choice && [undefined, ...PATHS].every(path => panels.some(p => p.path === path))) return { panels, choice: choiceWords(s) };
+    return { panels: panels.filter(p => !p.path), choice: null };
+};
+const originalChoice = (c: ReaderChoice) => JSON.stringify([c.question, c.options?.a, c.options?.b]);
+/** The question and the two answers in the language the story is read in */
+export const choiceWords = (s: Story): ReaderChoice | null => {
+    const t = s.readIn !== s.language ? s.translations?.[s.readIn]?.choice : undefined;
+    return s.choice && t?.from === originalChoice(s.choice) ? t.words : s.choice || null;
+};
+
+// ── Characters from earlier comics ──────────────────────────────────────────
+
+/** What is known about one of someone's comics when looking for its characters */
+export interface CastSource { id: string; title: string; artStyle: string; minors: boolean | null; updatedAt: number; cast: CastMember[] }
+export interface Character { key: string; comic: string; title: string; artStyle: string; minors: boolean; member: CastMember }
+
+const originOf = (c: CastMember) => c.reused?.id || c.id;
+/** Everyone who has been drawn, once each, as they looked last */
+export const collectCharacters = (sources: CastSource[]): Character[] => {
+    const found = new Map<string, Character>();
+    for (const s of [...sources].sort((a, b) => b.updatedAt - a.updatedAt)) for (const member of s.cast || []) {
+        const key = originOf(member);
+        if (member.sheet && member.name?.trim() && !found.has(key)) found.set(key, { key, comic: s.id, title: s.title, artStyle: s.artStyle, minors: !!s.minors, member });
+    }
+    return [...found.values()];
+};
+export const hasCharacter = (s: Story, key: string): boolean => s.cast.some(c => originOf(c) === key);
+
+/** Adds someone from an earlier comic, with their drawing already copied into this one as `file` */
+export const addCharacter = (s: Story, { key, title, artStyle, minors, member }: Character, file: string): Story => hasCharacter(s, key) ? s : {
+    ...s,
+    minors: member.fromPhoto && (minors || member.under18) ? true : s.minors,
+    cast: [...s.cast, newMember({
+        name: member.name, description: member.description, under18: member.under18, sheet: file, fromPhoto: member.fromPhoto,
+        reused: { id: key, title, file, artStyle, fromPhoto: member.fromPhoto },
+    })],
+};
+/** Someone still shown the way they were drawn in an earlier comic, in another style than this one */
+export const inOldStyle = (s: Story, item: CastMember | Place): boolean =>
+    'reused' in item && !!item.reused && item.sheet === item.reused.file && item.reused.artStyle !== s.artStyle;
+export const needsDrawing = (s: Story, item: CastMember | Place): boolean => !item.sheet || (!item.kept && inOldStyle(s, item));
+
 // ── Photos to cast ──────────────────────────────────────────────────────────
 
 /** Turns a reading of the photos into cast and places. `sent` are the photos in the order they were sent. */
@@ -49,13 +179,42 @@ export const applyReading = (story: Story, reading: any, sent: Photo[]): Story =
         ...story,
         // The person's own "yes" is never turned into a "no" by a guess
         minors: story.minors || people.some(p => p.looksUnder18),
-        cast: people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos) })),
+        cast: [...story.cast.filter(c => c.reused), ...people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos) }))],
         places: ((reading.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks, photos: ids(p.photos) })),
         photos: story.photos.map(photo => {
             const at = sent.findIndex(s => s.id === photo.id);
             return at < 0 ? photo : { ...photo, label: reading.photos?.[at]?.summary || photo.label };
         }),
     };
+};
+
+/** Turns cast and places suggested from the idea into ones that can be edited and drawn. What the person added meanwhile stays.
+    `known` says the cast was sent along, so the people suggested come on top of it. */
+export const applySuggestion = (story: Story, suggestion: any, known = false): Story => ({
+    ...story,
+    cast: story.cast.length && !known ? story.cast : [...story.cast, ...((suggestion.people || []) as any[])
+        .filter(p => !story.cast.some(c => c.name.trim().toLowerCase() === String(p.name).trim().toLowerCase()))
+        .map(p => newMember({ name: p.name, description: p.description, under18: !!p.under18 }))],
+    places: story.places.length ? story.places : ((suggestion.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks })),
+});
+
+/** Pictures a story needs: every panel, and one reference drawing for each person and place that has none */
+export const picturesNeeded = (s: Story): number => (s.panels.length || s.panelCount) + (s.cast.length ? s.cast.filter(c => needsDrawing(s, c)).length : 2) + (s.places.length || 1);
+
+/** Where someone left off, and how to say it */
+export const progressOf = (s: Story): { step: Step; text: string } => {
+    const drawn = s.panels.filter(p => p.picture).length;
+    if (s.panels.length && drawn === s.panels.length) return { step: 'share', text: `Finished, ${drawn} panels` };
+    if (drawn) return { step: 'draw', text: `${drawn} of ${s.panels.length} panels drawn` };
+    if (s.panels.length) return { step: 'board', text: 'Storyboard planned' };
+    if (s.cast.length || s.places.length) return { step: 'cast', text: 'Choosing the cast' };
+    return { step: 'photos', text: 'Just started' };
+};
+/** The picture that stands for a story in a list */
+export const coverOf = (s: Story): { file: string; kind: 'drawing' | 'photo' } | null => {
+    const drawing = s.covers?.front.picture || s.panels.find(p => p.picture)?.picture || [...s.cast, ...s.places].find(x => x.sheet)?.sheet;
+    if (drawing) return { file: drawing, kind: 'drawing' };
+    return s.photos[0] ? { file: s.photos[0].id, kind: 'photo' } : null;
 };
 
 /** What still has to be filled in before the story can be planned, or null */
@@ -74,9 +233,14 @@ export const applyStoryboard = (story: Story, board: any): Story => ({
     title: board.title || story.title,
     translations: {},
     readIn: story.language,
+    choice: board.choice,
     panels: (board.panels as any[]).map(p => newPanel({
-        placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
+        ...(p.path && { path: p.path }), placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
     })),
+    covers: board.covers && {
+        front: newPanel({ id: 'front', shot: 'full', placeId: board.covers.front.placeId, characters: board.covers.front.characters, action: board.covers.front.action }),
+        back: newPanel({ id: 'back', shot: 'wide', placeId: board.covers.back.placeId, action: board.covers.back.action, caption: board.covers.back.words }),
+    },
 });
 
 // ── Storyboard ──────────────────────────────────────────────────────────────
@@ -93,7 +257,7 @@ export const placeCharacter = (panel: Panel, id: string, side: Side | null): Pan
 export const movePanel = (panels: Panel[], id: string, by: -1 | 1): Panel[] => {
     const from = panels.findIndex(p => p.id === id);
     const to = from + by;
-    if (from < 0 || to < 0 || to >= panels.length) return panels;
+    if (from < 0 || !panels[to] || panels[to].path !== panels[from].path) return panels;
     const next = [...panels];
     [next[from], next[to]] = [next[to], next[from]];
     return next;
@@ -103,7 +267,7 @@ export const movePanel = (panels: Panel[], id: string, by: -1 | 1): Panel[] => {
 export const addPanelAfter = (panels: Panel[], id: string): { panels: Panel[]; added: string } => {
     const at = panels.findIndex(p => p.id === id);
     const before = panels[at];
-    const panel = newPanel(before && { placeId: before.placeId, time: before.time, characters: before.characters });
+    const panel = newPanel(before && { ...(before.path && { path: before.path }), placeId: before.placeId, time: before.time, characters: before.characters });
     return { panels: [...panels.slice(0, at + 1), panel, ...panels.slice(at + 1)], added: panel.id };
 };
 
@@ -115,11 +279,11 @@ export const newPicture = (panel: Panel, picture: string, fromPhoto: boolean, dr
 
 /** Takes a person or place out of the story without leaving panels that point at nothing */
 export const removeMember = (s: Story, id: string): Story => ({
-    ...s, cast: s.cast.filter(c => c.id !== id), panels: s.panels.map(p => placeCharacter(p, id, null)),
+    ...mapPanels(s, p => placeCharacter(p, id, null)), cast: s.cast.filter(c => c.id !== id),
 });
 export const removePlace = (s: Story, id: string): Story => {
     const places = s.places.filter(p => p.id !== id);
-    return { ...s, places, panels: s.panels.map(p => p.placeId === id ? { ...p, placeId: places[0]?.id || '' } : p) };
+    return { ...mapPanels(s, p => p.placeId === id ? { ...p, placeId: places[0]?.id || '' } : p), places };
 };
 
 export interface Warning { text: string; fix?: { label: string; apply: (s: Story) => Story } }
@@ -128,7 +292,8 @@ const TIME_CAPTIONS: Record<Time, string> = { day: 'The next day.', evening: 'Th
 
 /** Things a reader would trip over between one panel and the next */
 export const warningsFor = (story: Story, index: number): Warning[] => {
-    const [before, panel] = [story.panels[index - 1], story.panels[index]];
+    const last = panelBefore(story.panels, index);
+    const [before, panel] = [story.panels[last], story.panels[index]];
     if (!before || !panel) return [];
     const warnings: Warning[] = [];
     const change = (over: Partial<Panel>) => (s: Story): Story => ({ ...s, panels: replaceIn(s.panels, panel.id, over) });
@@ -147,13 +312,13 @@ export const warningsFor = (story: Story, index: number): Warning[] => {
             if (!was || was === side || was === 'center' || side === 'center') continue;
             const name = story.cast.find(c => c.id === id)?.name || 'Someone';
             warnings.push({
-                text: `${name} is on the ${was} in panel ${index} and on the ${side} in panel ${index + 1}. It may look like a jump.`,
+                text: `${name} is on the ${was} in panel ${last + 1} and on the ${side} in panel ${index + 1}. It may look like a jump.`,
                 fix: { label: `Keep ${name} on the ${was}`, apply: change({ characters: placeCharacter(panel, id, was).characters }) },
             });
         }
     }
     if (before.time !== panel.time && !panel.caption.trim()) warnings.push({
-        text: `It’s ${before.time} in panel ${index} and ${panel.time} in panel ${index + 1}. Readers may think they missed something.`,
+        text: `It’s ${before.time} in panel ${last + 1} and ${panel.time} in panel ${index + 1}. Readers may think they missed something.`,
         fix: captionFix(TIME_CAPTIONS[panel.time]),
     });
     return warnings;
@@ -171,7 +336,7 @@ export const planOf = (story: Story, panel: Panel): string => {
 };
 export const planChanged = (story: Story, panel: Panel): boolean => !!panel.picture && panel.drawnFrom !== planOf(story, panel);
 
-export type AspectRatio = '16:9' | '4:3';
+export type AspectRatio = '16:9' | '4:3' | '3:4';
 /** Wide panels get a full row, the others stand in pairs. A panel without a partner gets a full row too. */
 export const pageRows = <T extends { shot: string }>(panels: T[]): { panels: { panel: T; index: number }[]; ratio: AspectRatio }[] => {
     const rows: { panels: { panel: T; index: number }[]; ratio: AspectRatio }[] = [];
@@ -183,20 +348,23 @@ export const pageRows = <T extends { shot: string }>(panels: T[]): { panels: { p
     }
     return rows;
 };
-export const ratioOf = (panels: Panel[], id: string): AspectRatio =>
-    pageRows(panels).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
+export const ratioOf = (panels: Panel[], id: string): AspectRatio => isCover(id) ? '3:4'
+    : pageRows(panels.filter(p => p.path === panels.find(x => x.id === id)?.path)).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
 
-export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel'; id?: string; name?: string; file: string; fromPhoto: boolean }
+export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel' | 'style'; id?: string; name?: string; file: string; fromPhoto: boolean }
 
-/** What a panel is drawn from: who is in it, where it is, and the last finished panel in the same place */
+/** What a panel or cover is drawn from: who is in it, where it is, and the last finished panel in the same place */
 export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const at = story.panels.findIndex(p => p.id === panel.id);
     const cast = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet);
     const place = story.places.find(p => p.id === panel.placeId);
-    const before = story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId);
+    const front = panel.id === 'back' && coversOf(story).front;
+    const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
     const scene: ReferencePlan[] = [
         ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto }] : []),
         ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto }] : []),
+        // Both covers belong together
+        ...(front && front.picture ? [{ role: 'style' as const, file: front.picture, fromPhoto: front.fromPhoto }] : []),
     ];
     return [
         ...cast.slice(0, MAX_REFERENCES - scene.length).map(m => ({ role: 'character' as const, id: m.id, name: m.name, file: m.sheet!, fromPhoto: m.fromPhoto })),
@@ -226,11 +394,13 @@ export const wordsOf = (story: Story, panel: Panel): { caption: string; dialogue
 export const titleOf = (story: Story): string => (story.readIn !== story.language && story.translations?.[story.readIn]?.title) || story.title;
 
 export const isTranslated = (story: Story, language: string): boolean => language === story.language
-    || story.panels.every(p => story.translations[language]?.panels[p.id]?.from === originalWords(p));
+    || drawnParts(story).every(p => (!p.caption.trim() && !p.dialogue.length) || story.translations[language]?.panels[p.id]?.from === originalWords(p))
+    && (!story.choice || story.translations[language]?.choice?.from === originalChoice(story.choice));
 
 /** Every line to translate, numbered, so the answer can be put back in place */
 export const linesToTranslate = (story: Story): string[] =>
-    [story.title || 'Untitled', ...story.panels.flatMap(p => [p.caption, ...p.dialogue.map(d => d.text)])].map(l => l.replace(/\s+/g, ' ').trim());
+    [story.title || 'Untitled', ...drawnParts(story).flatMap(p => [p.caption, ...p.dialogue.map(d => d.text)]),
+        ...(story.choice ? [story.choice.question, story.choice.options.a, story.choice.options.b] : [])].map(l => l.replace(/\s+/g, ' ').trim());
 
 export const numberLines = (lines: string[]): string => lines.map((l, i) => l && `${i + 1}. ${l}`).filter(Boolean).join('\n');
 
@@ -247,11 +417,12 @@ export const readNumberedLines = (answer: string, lines: string[]): string[] | n
 
 export const applyTranslation = (story: Story, language: string, translated: string[]): Story => {
     const rest = translated.slice(1);
-    const panels = Object.fromEntries(story.panels.map(p => {
+    const panels = Object.fromEntries(drawnParts(story).map(p => {
         const caption = rest.shift()!;
         return [p.id, { from: originalWords(p), caption, lines: p.dialogue.map(() => rest.shift()!) }];
     }));
-    return { ...story, readIn: language, translations: { ...story.translations, [language]: { title: translated[0], panels } } };
+    const choice = story.choice && { from: originalChoice(story.choice), words: { question: rest.shift()!, options: { a: rest.shift()!, b: rest.shift()! } } };
+    return { ...story, readIn: language, translations: { ...story.translations, [language]: { title: translated[0], panels, ...(choice && { choice }) } } };
 };
 
 /** What the narrator says for a panel */
@@ -264,11 +435,10 @@ export const spokenWords = (story: Story, panel: Panel): string => {
 
 /** Photos and set-aside drawings stay on the device that added them */
 export const forAccount = (s: Story): Story => ({
-    ...s,
+    ...mapPanels(s, p => ({ ...p, previous: null })),
     photos: [],
     cast: s.cast.map(c => ({ ...c, photos: [], previous: null })),
     places: s.places.map(p => ({ ...p, photos: [], previous: null })),
-    panels: s.panels.map(p => ({ ...p, previous: null })),
 });
 
 /** Puts this device's photos and set-aside drawings back into a story that came from the account */
@@ -282,38 +452,54 @@ export const withDeviceParts = (saved: Story, local: Story | undefined): Story =
         cast: keep(saved.cast, local.cast, o => ({ photos: o.photos, previous: o.previous })),
         places: keep(saved.places, local.places, o => ({ photos: o.photos, previous: o.previous })),
         panels: keep(saved.panels, local.panels, o => ({ previous: o.previous })),
+        ...(saved.covers && local.covers && { covers: {
+            front: { ...saved.covers.front, previous: local.covers.front.previous }, back: { ...saved.covers.back, previous: local.covers.back.previous },
+        } }),
     };
 };
 
 /** Files the account keeps a copy of */
 export const accountFiles = (s: Story): string[] => [...new Set([
-    ...s.cast.map(c => c.sheet), ...s.places.map(p => p.sheet), ...s.panels.flatMap(p => [p.picture, p.narration?.file]),
+    ...s.cast.flatMap(c => [c.sheet, c.reused?.file]), ...s.places.map(p => p.sheet), ...drawnParts(s).flatMap(p => [p.picture, p.narration?.file]),
 ].filter((f): f is string => !!f))];
 
 /** Every file a story uses on this device */
 export const deviceFiles = (s: Story): string[] => [...new Set([
-    ...accountFiles(s), ...s.photos.map(p => p.id), ...[...s.cast, ...s.places, ...s.panels].map(x => x.previous?.file).filter((f): f is string => !!f),
+    ...accountFiles(s), ...s.photos.map(p => p.id), ...[...s.cast, ...s.places, ...drawnParts(s)].map(x => x.previous?.file).filter((f): f is string => !!f),
 ])];
 
 const clip = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
 const list = (value: unknown): any[] => Array.isArray(value) ? value : [];
 
+const publicCover = (story: Story, kind: CoverKind): PublicCover | null => {
+    const cover = story.covers?.[kind];
+    if (!cover?.picture) return null;
+    return { picture: clip(cover.picture, 64), description: clip(cover.action, 1000), line: clip(wordsOf(story, { ...cover, dialogue: list(cover.dialogue) }).caption, 600) };
+};
+
 /** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */
-export const publicStory = (story: Story): PublicStory => ({
-    title: clip(titleOf(story), 200),
-    language: clip(story.readIn, 20),
-    panels: list(story.panels).filter((p: Panel) => p?.picture).map((p: Panel) => {
-        const safe: Panel = { ...p, characters: list(p.characters), dialogue: list(p.dialogue) };
-        const words = wordsOf(story, safe);
-        const current = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
-        return {
-            id: clip(p.id, 64),
-            shot: clip(p.shot, 40),
-            picture: clip(p.picture, 64),
-            narration: current ? clip(p.narration!.file, 64) : null,
-            description: clip(p.action, 1000),
-            caption: clip(words.caption, 600),
-            dialogue: words.dialogue.slice(0, 6).map(d => ({ side: safe.characters.find(c => c.id === d.characterId)?.side || 'center', text: clip(d.text, 400) })),
-        };
-    }),
-});
+export const publicStory = (story: Story): PublicStory => {
+    const { panels, choice } = readable(story);
+    return {
+        title: clip(titleOf(story), 200),
+        language: clip(story.readIn, 20),
+        front: publicCover(story, 'front'),
+        back: publicCover(story, 'back'),
+        choice: choice && { question: clip(choice.question, 400), options: { a: clip(choice.options?.a, 200), b: clip(choice.options?.b, 200) } },
+        panels: panels.map((p: Panel) => {
+            const safe: Panel = { ...p, characters: list(p.characters), dialogue: list(p.dialogue) };
+            const words = wordsOf(story, safe);
+            const current = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
+            return {
+                id: clip(p.id, 64),
+                ...(p.path && { path: p.path === 'a' ? 'a' as const : 'b' as const }),
+                shot: clip(p.shot, 40),
+                picture: clip(p.picture, 64),
+                narration: current ? clip(p.narration!.file, 64) : null,
+                description: clip(p.action, 1000),
+                caption: clip(words.caption, 600),
+                dialogue: words.dialogue.slice(0, 6).map(d => ({ side: safe.characters.find(c => c.id === d.characterId)?.side || 'center', text: clip(d.text, 400) })),
+            };
+        }),
+    };
+};

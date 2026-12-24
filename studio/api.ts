@@ -1,4 +1,5 @@
 /** Calls to the server. The sign-in token is added to every /api/ request in index.tsx. */
+import type { CastSource } from './story';
 import type { PublicStory, Story } from './types';
 import { toBase64 } from './pictures';
 
@@ -44,6 +45,7 @@ export const setChoice = (job: Job, provider: string | undefined) => localStorag
 
 const ai = (job: Job, path: string, body: object) => send('POST', `/api/ai/${path}`, { ...body, provider: getChoices()[job] });
 export const readPhotos = (body: object) => ai('text', 'read-photos', body);
+export const suggestCast = (body: object) => ai('text', 'suggest-cast', body);
 export const planStoryboard = (body: object) => ai('text', 'storyboard', body);
 export const drawPicture = async (body: object): Promise<string> => (await ai('image', 'image', body)).imageUrl;
 export const speak = async (text: string): Promise<string> => (await ai('speech', 'speech', { text })).base64Audio;
@@ -58,6 +60,7 @@ const at = (id: string, rest = '') => `/api/stories/${id}${rest}`;
 
 export const cloud = {
     list: async (): Promise<SavedStory[]> => (await request('/api/stories')).json(),
+    cast: async (): Promise<CastSource[]> => ((await (await request('/api/stories/cast')).json()) as any[]).map(s => ({ ...s, updatedAt: Date.parse(s.updatedAt) })),
     get: async (id: string): Promise<{ story: Story; revision: number; shareToken: string | null; files: string[] }> => (await request(at(id))).json(),
     save: (id: string, story: Story, revision: number): Promise<{ revision: number }> => send('PUT', at(id), { story, revision }),
     remove: (id: string) => send('DELETE', at(id)),

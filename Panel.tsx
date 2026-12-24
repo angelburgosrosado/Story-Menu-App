@@ -179,7 +179,7 @@ export const Panel: React.FC<PanelProps> = ({
                             </button>
                         ) : (
                             <button id={`play-voice-${face.pageIndex}`} onClick={handlePlaySpeech} disabled={loadingSpeech} className="px-2 py-1 rounded border border-black bg-yellow-400 text-black font-comic font-bold text-[10px] uppercase shadow-[1px_1px_0px_black] hover:bg-yellow-300 disabled:bg-gray-400 disabled:cursor-wait transition-all active:translate-y-px">
-                                {loadingSpeech ? '...' : '🔊 NARRATE'}
+                                {loadingSpeech ? '...' : '🔊 AI NARRATOR'}
                             </button>
                         )}
                         

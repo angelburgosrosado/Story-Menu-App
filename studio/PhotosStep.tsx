@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
-import { StoredPicture } from './ComicPage';
 import { findCast, minorsAllowed } from './make';
-import { Choice, Problem, ScreenProps } from './parts';
-import { readPhoto } from './pictures';
-import { MAX_PHOTOS, newId, replaceIn } from './story';
-import type { Photo } from './types';
+import { Problem, ScreenProps } from './parts';
+import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
+import { MAX_PHOTOS } from './story';
 
 /** Slides from a photo, through the pencil plan, to the finished panel */
 const Hero: React.FC = () => {
@@ -28,34 +26,10 @@ const Hero: React.FC = () => {
 
 export const PhotosStep: React.FC<ScreenProps> = ({ session, view, account, providers, go, signIn }) => {
     const { story, busy, errors } = view;
-    const [note, setNote] = useState('');
-    const [adding, setAdding] = useState(false);
+    const { note, picker } = usePhotoPicker(session, story);
     const reading = busy.has('read');
     const on = story.photos.filter(p => p.on);
 
-    const add = async (files: File[]) => {
-        setAdding(true);
-        setNote('');
-        const room = MAX_PHOTOS - story.photos.length;
-        const unread: string[] = [];
-        for (const file of files.slice(0, room)) {
-            try {
-                const id = await session.addFile(await readPhoto(file), newId());
-                const photo: Photo = { id, label: file.name.replace(/\.\w+$/, ''), on: true };
-                session.update(s => ({ ...s, photos: [...s.photos, photo] }));
-            } catch { unread.push(file.name); }
-        }
-        setNote([
-            unread.length && `Couldn’t open ${unread.join(', ')}. Try a JPEG or PNG.`,
-            files.length > room && `A story can use up to ${MAX_PHOTOS} photos, so the rest were left out.`,
-        ].filter(Boolean).join(' '));
-        setAdding(false);
-    };
-    const picker = (label: string, className: string) => (
-        <label className={`btn main ${className}`}>{adding ? 'Adding photos' : label}
-            <input type="file" accept="image/*,.heic,.heif" multiple disabled={adding} onChange={e => { void add([...e.target.files || []]); e.target.value = ''; }} />
-        </label>
-    );
     const find = async () => {
         if (!account) return signIn();
         if (await findCast(session)) go('cast');
@@ -68,37 +42,21 @@ export const PhotosStep: React.FC<ScreenProps> = ({ session, view, account, prov
                 <div className="hero-words">
                     <h1 className="display">Turn your photos into a comic</h1>
                     <p>Story.Menu finds the people and places in your photos, plans the story with you, then draws it one panel at a time.</p>
-                    {!story.photos.length && picker('Add photos', 'big')}
+                    {!story.photos.length && picker('Add photos', 'main big')}
                 </div>
                 <Hero />
             </div>
             <section className="card stack">
                 <h2>{story.photos.length ? 'Photos in this story' : 'Your story'}</h2>
-                {story.photos.length > 0 && (
-                    <div className="photos">
-                        {story.photos.map(p => (
-                            <div key={p.id} className={`photo ${p.on ? '' : 'off'}`}>
-                                <button type="button" aria-pressed={p.on} onClick={() => session.update(s => ({ ...s, photos: replaceIn<Photo>(s.photos, p.id, { on: !p.on }) }))}>
-                                    <span className="photo-frame"><StoredPicture load={session.photo} id={p.id} alt={p.label} /></span>
-                                    <span className="photo-label">{p.on ? p.label : 'Left out'}</span>
-                                </button>
-                                <button type="button" className="link" aria-label={`Remove ${p.label}`} onClick={() => session.update(s => ({ ...s, photos: s.photos.filter(x => x.id !== p.id) }))}>Remove</button>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                <PhotoTray session={session} photos={story.photos} />
                 {note && <p className="notice" role="status">{note}</p>}
-                {story.photos.length > 0 && story.photos.length < MAX_PHOTOS && <div>{picker('Add more photos', 'plain')}</div>}
+                {story.photos.length > 0 && story.photos.length < MAX_PHOTOS && <div>{picker('Add more photos', '')}</div>}
                 <div className="pair">
                     <label className="field">What happens in the story?
                         <textarea rows={3} maxLength={4000} value={story.premise} placeholder="Nora and her dog find a bottle on the beach. There is a map inside."
                             onChange={e => session.update(s => ({ ...s, premise: e.target.value }))} />
                     </label>
-                    <div className="stack tight">
-                        <Choice label="Is anyone in the photos under 18?" columns={2} options={[['yes', 'Yes'], ['no', 'No']]} value={story.minors === null ? '' : story.minors ? 'yes' : 'no'}
-                            onPick={v => session.update(s => ({ ...s, minors: v === 'yes' }))} />
-                        <p className="quiet">Only AI services that allow photos of children will see them.</p>
-                    </div>
+                    <Under18 session={session} minors={story.minors} />
                 </div>
                 {mustDescribe && on.length > 0 && (
                     <div className="notice"><p>None of the connected AI services may see photos of children yet. Describe the cast and places in words, and your photos stay on this device.</p></div>

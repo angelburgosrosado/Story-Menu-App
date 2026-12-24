@@ -29,7 +29,7 @@ const balance = async (who: Record<string, string>) => (await call('GET', '/api/
 describe('signing in', () => {
     it('makes the account on the first visit and keeps it', async () => {
         const first = await call('GET', '/api/me', ana);
-        expect(first.body).toMatchObject({ email: 'ana@example.com', displayName: 'ana', tier: 'Free', tokenBalance: 50, emailVerified: true, role: 'Creator' });
+        expect(first.body).toMatchObject({ email: 'ana@example.com', displayName: 'ana', tier: 'Free', tokenBalance: 100, emailVerified: true, role: 'Creator' });
         expect((await call('GET', '/api/me', await signIn('ana'))).body.id).toBe(first.body.id);
         expect((await sql('SELECT 1 FROM users WHERE email = $1', ['ana@example.com'])).rowCount).toBe(1);
     });
@@ -50,10 +50,18 @@ describe('signing in', () => {
 });
 
 describe('tokens', () => {
+    it('start at 100 for new accounts, also in a database made when it was less, and old balances stay', async () => {
+        const { SCHEMA } = await import('../db/schema');
+        await sql("INSERT INTO users (email, tokens) VALUES ('earlier@example.com', 50)");
+        await sql('ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 50');
+        await sql(SCHEMA);
+        await sql("INSERT INTO users (email) VALUES ('later@example.com')");
+        expect((await sql("SELECT tokens FROM users WHERE email IN ('earlier@example.com', 'later@example.com') ORDER BY tokens")).rows).toEqual([{ tokens: 50 }, { tokens: 100 }]);
+    });
     it('cannot be spent twice, and only a named admin goes below zero', async () => {
         const { spendTokens } = await import('../db/store');
         await signIn('dee').then(who => call('GET', '/api/me', who));
-        const results = await Promise.all(Array.from({ length: 12 }, () => spendTokens('Dee@example.com', 5)));
+        const results = await Promise.all(Array.from({ length: 12 }, () => spendTokens('Dee@example.com', 10)));
         expect(results.filter(Boolean)).toHaveLength(10);
         expect(await spendTokens('dee@example.com', 5, true)).toBe(true);
         expect((await sql('SELECT tokens FROM users WHERE email = $1', ['dee@example.com'])).rows).toEqual([{ tokens: -5 }]);
@@ -145,18 +153,18 @@ describe('paying', () => {
         expect((await call('POST', '/api/checkout', ana, { paymentIntentId: 'pi_1' })).body).toMatchObject({ success: true, tier: 'Starter Tier', tokensAwarded: 1000 });
         expect((await call('POST', '/api/webhooks/stripe', { 'stripe-signature': 's' }, { any: 1 })).status).toBe(200);
         await call('POST', '/api/checkout', ana, { paymentIntentId: 'pi_1' });
-        expect(await balance(ana)).toBe(1050);
+        expect(await balance(ana)).toBe(1100);
         expect((await call('GET', '/api/me', ana)).body.tier).toBe('Starter Tier');
         stripe.retrieve.mockResolvedValue({ ...intent, id: 'pi_2', status: 'processing' });
         expect((await call('POST', '/api/checkout', ana, { paymentIntentId: 'pi_2' })).status).toBe(400);
         expect((await call('POST', '/api/checkout', ana, { paymentMethod: 'PayPal' })).status).toBe(400);
-        expect(await balance(ana)).toBe(1050);
+        expect(await balance(ana)).toBe(1100);
     });
     it('a token pack keeps the plan', async () => {
         const intent = { id: 'pi_3', metadata: { email: 'ana@example.com', tier: '', tokens: '500' } };
         stripe.event.mockReturnValue({ id: 'evt', type: 'payment_intent.succeeded', data: { object: intent } });
         await call('POST', '/api/webhooks/stripe', { 'stripe-signature': 's' }, { any: 1 });
-        expect((await call('GET', '/api/me', ana)).body).toMatchObject({ tier: 'Starter Tier', tokenBalance: 1550 });
+        expect((await call('GET', '/api/me', ana)).body).toMatchObject({ tier: 'Starter Tier', tokenBalance: 1600 });
     });
     it('refuses a message that Stripe did not sign', async () => {
         stripe.event.mockImplementation(() => { throw new Error('bad signature'); });
@@ -227,7 +235,7 @@ describe('admin screens', () => {
     });
     it('change balances and remove an account with everything in it', async () => {
         const path = '/api/admin/customers/ben@example.com';
-        expect((await call('PUT', `${path}/tokens`, boss, { amount: 25 })).body.tokens).toBe(75);
+        expect((await call('PUT', `${path}/tokens`, boss, { amount: 25 })).body.tokens).toBe(125);
         expect((await call('POST', `${path}/tokens`, boss, { amount: 10, action: 'set' })).body.tokens).toBe(10);
         expect((await call('PUT', path, boss, { tier: 'Gold' })).status).toBe(200);
         expect((await call('GET', '/api/me', ben)).body).toMatchObject({ tier: 'Gold', tokenBalance: 10 });

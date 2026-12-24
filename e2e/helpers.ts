@@ -4,7 +4,7 @@ export const EMAIL = 'reader@example.com';
 export const PASSWORD = 'tidepools-1';
 /** What the link in the reset email carries */
 export const RESET_TOKEN = 'from-the-email';
-const ACCOUNT = { id: 'e2e-user', email: EMAIL, displayName: 'Robin Reader', image: '', emailVerified: false, role: 'Creator', tier: 'Free', tokenBalance: 50 };
+const ACCOUNT = { id: 'e2e-user', email: EMAIL, displayName: 'Robin Reader', image: '', emailVerified: false, role: 'Creator', tier: 'Free', tokenBalance: 100 };
 
 /** Answers for the sign-in server and the account, so these tests run without a database. */
 export async function standInAccounts(page: Page) {

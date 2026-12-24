@@ -50,7 +50,10 @@ export const STORIES_SCHEMA = `
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
 
-const publicFileIds = (story: any) => new Set(publicStory(story).panels.flatMap((p: any) => [p.picture, p.narration]).filter(Boolean));
+const publicFileIds = (story: any) => {
+    const { panels, front, back } = publicStory(story);
+    return new Set([...panels.flatMap(p => [p.picture, p.narration]), front?.picture, back?.picture].filter(Boolean));
+};
 
 export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Queryable | null; requireUser: RequestHandler }): Router => {
     const router = Router();
@@ -116,6 +119,14 @@ export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Q
             'SELECT id, title, revision, updated_at, share_token IS NOT NULL AS shared FROM comics WHERE owner_email = $1 ORDER BY updated_at DESC LIMIT $2',
             [owner(req), MAX_STORIES]);
         return res.json(rows.map(row => ({ id: row.id, title: row.title, revision: row.revision, updatedAt: row.updated_at, shared: row.shared })));
+    }));
+
+    /** Everyone in the owner's comics, so a character can be used again without opening every comic */
+    router.get('/cast', withDb(async (db, req, res) => {
+        const { rows } = await db.query(
+            "SELECT id, title, updated_at, story->'cast' AS \"cast\", story->>'artStyle' AS art_style, story->'minors' AS minors FROM comics WHERE owner_email = $1 ORDER BY updated_at DESC LIMIT $2",
+            [owner(req), MAX_STORIES]);
+        return res.json(rows.map(row => ({ id: row.id, title: row.title, updatedAt: row.updated_at, artStyle: row.art_style || '', minors: row.minors === true, cast: Array.isArray(row.cast) ? row.cast : [] })));
     }));
 
     router.get('/:id', withDb(async (db, req, res) => {

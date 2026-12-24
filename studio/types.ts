@@ -22,11 +22,18 @@ interface Drawn {
     fromPhoto: boolean;
     kept: boolean;
 }
-export interface CastMember extends Drawn { under18: boolean }
+/** Where someone from an earlier comic came from, and the drawing that shows how they look */
+export interface Reused { id: string; title: string; file: string; artStyle: string; fromPhoto: boolean }
+export interface CastMember extends Drawn { under18: boolean; reused?: Reused }
 export interface Place extends Drawn { landmarks: string[] }
+
+/** The two ways a story can go once the reader has chosen */
+export type Path = 'a' | 'b';
 
 export interface Panel {
     id: string;
+    /** Which way the story went. Missing before the choice, and in stories without one. */
+    path?: Path;
     placeId: string;
     shot: Shot;
     time: Time;
@@ -44,8 +51,16 @@ export interface Panel {
     narration: { file: string; words: string } | null;
 }
 
+export type CoverKind = 'front' | 'back';
+/** Covers are planned and drawn like panels. The caption holds the line under the title, or the words on the back. */
+export type Covers = Record<CoverKind, Panel>;
+
+/** The moment the story stops and the reader says what happens next */
+export interface ReaderChoice { question: string; options: Record<Path, string> }
+
 export interface Translation {
     title: string;
+    choice?: { from: string; words: ReaderChoice };
     /** Panel id to its words. `from` holds the original words, so a later change is noticed. */
     panels: Record<string, { from: string; caption: string; lines: string[] }>;
 }
@@ -61,11 +76,22 @@ export interface Story {
     readIn: string;
     readAloud: boolean;
     artStyle: string;
+    /** Names from the lists in story.ts. Stories made before these choices existed have none. */
+    colors?: string;
+    genre?: string;
+    mood?: string;
+    readers?: string;
     panelCount: number;
+    /** Plan the next storyboard with a choice for the reader and two endings */
+    readerChooses?: boolean;
     photos: Photo[];
     cast: CastMember[];
     places: Place[];
+    /** In reading order: before the choice, then path a, then path b */
     panels: Panel[];
+    choice?: ReaderChoice;
+    /** Missing until the story is planned or a cover is changed */
+    covers?: Covers;
     translations: Record<string, Translation>;
 }
 
@@ -74,6 +100,7 @@ export type Step = 'photos' | 'cast' | 'board' | 'draw' | 'share';
 /** What a reading link shows */
 export interface PublicPanel {
     id: string;
+    path?: Path;
     shot: string;
     picture: string;
     narration: string | null;
@@ -81,4 +108,5 @@ export interface PublicPanel {
     caption: string;
     dialogue: { side: Side; text: string }[];
 }
-export interface PublicStory { title: string; language: string; panels: PublicPanel[] }
+export interface PublicCover { picture: string; description: string; line: string }
+export interface PublicStory { title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }

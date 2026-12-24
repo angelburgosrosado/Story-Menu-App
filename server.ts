@@ -33,7 +33,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, drawPicture, listProviders, parseJson, speakText, takePhotoOutOfText, toDataUrl, toPicture, writeJson, writeText } from './ai';
 import type { Reference, Usage } from './ai';
-import { drawingRequest, isDrawingRequest, photoRequest, storyboardRequest, tidyPhotoReading, tidyStoryboard } from './ai/story';
+import { drawingRequest, isDrawingRequest, photoRequest, storyboardRequest, suggestionRequest, tidyPhotoReading, tidyStoryboard, tidySuggestion } from './ai/story';
 import { databaseUrl, getDbPool, isDatabaseConnected, initializeDatabaseSchema, resetConnectionState } from './db';
 import { getRole, getSavedSetting, isBootstrapAdmin, spendTokens } from './db/store';
 import { ALLOWED_ORIGINS, getSessionUser, hasConfirmedEmail } from './auth/session';
@@ -241,7 +241,7 @@ const DEFAULT_AI_MODELS = [
     },
     // Google Gemini — TTS Narration
     {
-        id: "model-gemini-tts", providerId: "prov-google", slug: "gemini-3.1-flash-tts-preview",
+        id: "model-gemini-tts", providerId: "prov-google", slug: "gemini-3.8-flash-lite-tts",
         displayName: "Gemini TTS Flash", capabilityTypes: ["audio", "narration"],
         costTier: "Low", performanceTier: "Standard", maxTokens: 0,
         status: "Active", internalTestingOnly: false,
@@ -574,7 +574,7 @@ function resolveAIRoute(
     return {
         providerId: 'prov-google',
         modelId: isAudioWorkflow ? 'model-gemini-tts' : isImageWorkflow ? 'model-gemini-image' : 'model-gemini-flash',
-        modelSlug: isAudioWorkflow ? 'gemini-3.1-flash-tts-preview' : isImageWorkflow ? 'gemini-2.5-flash-image' : 'gemini-2.5-flash',
+        modelSlug: isAudioWorkflow ? 'gemini-3.8-flash-lite-tts' : isImageWorkflow ? 'gemini-2.5-flash-image' : 'gemini-2.5-flash',
         providerSlug: 'google-ai',
         resolvedBy: 'hardcoded_fallback'
     };
@@ -1120,6 +1120,14 @@ Sitemap: https://storymenu.app/sitemap.xml`
         await chargeFor(req, 'text', choice, ctx, 1000 * count);
         const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
         return res.json({ ...tidyPhotoReading(value, count), provider, model });
+    }));
+
+    app.post('/api/ai/suggest-cast', requireUser, aiGenerationLimiter, aiHandler('Suggesting the cast', async (req, res) => {
+        const request = suggestionRequest(req.body);
+        const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
+        await chargeFor(req, 'text', choice, ctx, 2000);
+        const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
+        return res.json({ ...tidySuggestion(value, Array.isArray(req.body.cast) && req.body.cast.length > 0), provider, model });
     }));
 
     app.post('/api/ai/storyboard', requireUser, aiGenerationLimiter, aiHandler('Planning the storyboard', async (req, res) => {

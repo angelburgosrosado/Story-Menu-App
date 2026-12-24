@@ -1,24 +1,31 @@
 import React, { useState } from 'react';
-import { ComicPage, Lettering, StoredPicture } from './ComicPage';
+import { ReaderPages } from './Choice';
+import { Lettering, StoredPicture } from './ComicPage';
+import { Cover } from './Covers';
 import { makePdf } from './exportPdf';
 import { narrate, readIn } from './make';
 import { Confirm, Languages, Problem, ScreenProps } from './parts';
-import { describePlan, isTranslated, SHOTS, spokenWords, titleOf, wordsOf } from './story';
-import type { Panel } from './types';
+import { coversOf, describePlan, isTranslated, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
+import type { CoverKind, Panel } from './types';
 
 export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, signIn }) => {
     const { story, busy, errors, shareToken } = view;
     const [copied, setCopied] = useState('');
     const drawn = story.panels.filter(p => p.picture);
+    const { panels: shown, choice } = readable(story);
     const left = story.panels.length - drawn.length;
     const translated = story.readIn !== story.language;
     const lettering = (p: Panel) => {
         const { caption, dialogue } = wordsOf(story, p);
         return { caption, dialogue: dialogue.map(d => ({ text: d.text, side: p.characters.find(c => c.id === d.characterId)?.side || 'center' as const })) };
     };
+    const covers = coversOf(story);
+    const coverOnPage = (kind: CoverKind) => covers[kind].picture && (
+        <Cover kind={kind} load={session.file} picture={covers[kind].picture} alt={describePlan(story, covers[kind])} title={titleOf(story)} line={wordsOf(story, covers[kind]).caption} />
+    );
     const silent = drawn.filter(p => { const w = spokenWords(story, p); return w && p.narration?.words !== w; }).length;
 
-    if (!drawn.length) return (
+    if (!shown.length) return (
         <main>
             <div className="intro"><h1 className="display small">Share your comic</h1><p>Finished panels show up here. Draw the first one to get started.</p></div>
             <div><button type="button" className="btn main" onClick={() => go('draw')}>Go to drawing</button></div>
@@ -34,12 +41,18 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
     });
     const download = () => session.run('pdf', async () => {
         const panels = [];
-        for (const p of drawn) {
+        for (const p of shown) {
             const picture = await session.file(p.picture!);
             if (!picture) throw new Error('One of the drawings is still on another device. Open the comic there and try again.');
-            panels.push({ shot: p.shot, picture, words: lettering(p) });
+            panels.push({ path: p.path, shot: p.shot, picture, words: lettering(p) });
         }
-        const url = URL.createObjectURL(await makePdf(titleOf(story), panels));
+        const coverFor = async (kind: CoverKind) => {
+            if (!covers[kind].picture) return undefined;
+            const picture = await session.file(covers[kind].picture);
+            if (!picture) throw new Error('One of the covers is still on another device. Open the comic there and try again.');
+            return { picture, line: wordsOf(story, covers[kind]).caption };
+        };
+        const url = URL.createObjectURL(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }));
         const a = document.createElement('a');
         a.href = url;
         a.download = `${(titleOf(story) || 'comic').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.pdf`;
@@ -57,14 +70,16 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
     return (
         <main>
             <div className="split">
-                <div className="page-column">
-                    <ComicPage panels={drawn} render={(p: Panel) => (
+                <div className="page-column stack">
+                    {coverOnPage('front')}
+                    <ReaderPages panels={shown} choice={choice} after={coverOnPage('back')} render={(p: Panel) => (
                         <div className="comic-panel"><StoredPicture load={session.file} id={p.picture!} alt={`${SHOTS[p.shot]} view. ${describePlan(story, p)}`} /><Lettering words={lettering(p)} /></div>
                     )} />
                 </div>
                 <aside className="stack">
                     <h1 className="display small" dir="auto">{titleOf(story) || 'Your comic'}</h1>
-                    {left > 0 && <div className="notice"><p>{left === 1 ? '1 panel is' : `${left} panels are`} still in pencil, so {left === 1 ? 'it isn’t' : 'they aren’t'} in the comic yet.</p><button type="button" className="btn" onClick={() => go('draw')}>Keep drawing</button></div>}
+                    {left > 0 && <div className="notice"><p>{left === 1 ? '1 panel is' : `${left} panels are`} still in pencil, so {left === 1 ? 'it isn’t' : 'they aren’t'} in the comic yet.{story.choice && !choice && ' The question shows up once both endings have a drawing.'}</p><button type="button" className="btn" onClick={() => go('draw')}>Keep drawing</button></div>}
+                    {!covers.front.picture && <div className="buttons"><button type="button" className="btn" onClick={() => go('draw')}>Add covers</button><span className="quiet">Under the page, when you draw.</span></div>}
                     {translated
                         ? <label className="field">Title in this language<input value={titleOf(story)} maxLength={120} onChange={e => session.update(s => {
                             const t = s.translations[s.readIn];
@@ -83,7 +98,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
                             if (readAloud && !account) return signIn();
                             session.update(s => ({ ...s, readAloud }));
                             if (readAloud) void narrate(session);
-                        }} /><span><strong>Read aloud.</strong> A narrator reads each panel as it comes into view.</span></label>
+                        }} /><span><strong>Read aloud.</strong> An AI voice reads each panel as it comes into view.</span></label>
                         {busy.has('narrate') ? <p role="status">Recording the narrator. {silent} to go.</p>
                             : story.readAloud && silent > 0 && <div className="notice"><p>{silent === 1 ? '1 panel has' : `${silent} panels have`} no recording for these words yet.</p><button type="button" className="btn" onClick={() => account ? void narrate(session) : signIn()}>Record {silent === 1 ? 'it' : 'them'}</button></div>}
                         <Problem error={errors.narrate} signIn={signIn} />

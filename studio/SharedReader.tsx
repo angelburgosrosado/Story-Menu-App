@@ -63,7 +63,7 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
                 ) : !story ? <p role="status">Opening the comic</p> : <>
                     <div className="reader-top">
                         <h1 className="display" dir="auto">{story.title || 'A comic'}</h1>
-                        {story.panels.some(p => p.narration) && <button type="button" className="btn main" lang="en" onClick={() => reading ? stop() : void readAloud()}>{reading ? 'Stop reading' : 'Read aloud'}</button>}
+                        {story.panels.some(p => p.narration) && <button type="button" className="btn main" lang="en" onClick={() => reading ? stop() : void readAloud()}>{reading ? 'Stop reading' : 'Read aloud (AI voice)'}</button>}
                     </div>
                     {soundFailed && <p className="notice" role="alert" lang="en">The narrator couldn’t be played.</p>}
                     {story.panels.length ? <ComicPage panels={story.panels} render={(p: PublicPanel) => (

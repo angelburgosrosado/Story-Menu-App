@@ -241,7 +241,7 @@ const DEFAULT_AI_MODELS = [
     },
     // Google Gemini — TTS Narration
     {
-        id: "model-gemini-tts", providerId: "prov-google", slug: "gemini-3.1-flash-tts-preview",
+        id: "model-gemini-tts", providerId: "prov-google", slug: "gemini-3.8-flash-lite-tts",
         displayName: "Gemini TTS Flash", capabilityTypes: ["audio", "narration"],
         costTier: "Low", performanceTier: "Standard", maxTokens: 0,
         status: "Active", internalTestingOnly: false,
@@ -574,7 +574,7 @@ function resolveAIRoute(
     return {
         providerId: 'prov-google',
         modelId: isAudioWorkflow ? 'model-gemini-tts' : isImageWorkflow ? 'model-gemini-image' : 'model-gemini-flash',
-        modelSlug: isAudioWorkflow ? 'gemini-3.1-flash-tts-preview' : isImageWorkflow ? 'gemini-2.5-flash-image' : 'gemini-2.5-flash',
+        modelSlug: isAudioWorkflow ? 'gemini-3.8-flash-lite-tts' : isImageWorkflow ? 'gemini-2.5-flash-image' : 'gemini-2.5-flash',
         providerSlug: 'google-ai',
         resolvedBy: 'hardcoded_fallback'
     };

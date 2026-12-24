@@ -39,6 +39,7 @@ vi.mock('@google/genai', async (original) => ({
 const SETTINGS = [
     'OPENAI_API_KEY', 'BFL_API_KEY', 'ANTHROPIC_API_KEY', 'ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID', 'GEMINI_API_KEY', 'API_KEY', 'LEONARDO_API_KEY',
     'AI_TEXT_PROVIDER', 'AI_IMAGE_PROVIDER', 'AI_SPEECH_PROVIDER', 'AI_MINORS_PHOTOS_OK', 'OPENAI_TEXT_MODEL', 'OPENAI_IMAGE_MODEL', 'ANTHROPIC_TEXT_MODEL',
+    'OPENAI_SPEECH_MODEL', 'OPENAI_VOICE',
 ];
 const before = Object.fromEntries(SETTINGS.map(name => [name, process.env[name]]));
 const setup = (settings: Record<string, string>) => {
@@ -169,6 +170,87 @@ describe('who does the work', () => {
         const res = await send('/api/ai/speech', { text: 'Hello' });
         expect(await res.json()).toEqual({ base64Audio: Buffer.from('sound').toString('base64') });
         expect(calls[0].url).toBe('https://api.elevenlabs.io/v1/text-to-speech/voice1?output_format=pcm_24000');
+    });
+});
+
+describe('reading aloud', () => {
+    const SOUND = Buffer.from([1, 2, 3, 4, 5, 6]);
+    /** A WAV file with an extra block before the sound, as some services add */
+    const wav = (rate = 24000, claimedSize = SOUND.length) => {
+        const head = Buffer.alloc(36);
+        head.write('RIFF', 0); head.write('WAVE', 8); head.write('fmt ', 12);
+        head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+        head.writeUInt32LE(rate, 24); head.writeUInt32LE(rate * 2, 28); head.writeUInt16LE(2, 32); head.writeUInt16LE(16, 34);
+        const extra = Buffer.from([...Buffer.from('LIST'), 3, 0, 0, 0, 9, 9, 9, 0]);
+        const data = Buffer.alloc(8);
+        data.write('data', 0); data.writeUInt32LE(claimedSize, 4);
+        return Buffer.concat([head, extra, data, SOUND]).toString('base64');
+    };
+    const spoken = (transcript: string, data = wav()) => json({ choices: [{ finish_reason: 'stop', message: { audio: { data, transcript } } }], usage: { prompt_tokens: 5, completion_tokens: 9 } });
+    const read = (text: string) => send('/api/ai/speech', { text, voiceName: 'Zephyr' });
+
+    it('works with only an OpenAI key, and hands the player bare sound', async () => {
+        setup({ OPENAI_API_KEY: 'oa-test' });
+        answer = () => spoken('where are you going mia');
+        const res = await read('Where are you going, Mia?');
+        expect(await res.json()).toEqual({ base64Audio: SOUND.toString('base64') });
+        expect(calls).toHaveLength(1);
+        expect(calls[0].url).toBe('https://api.openai.com/v1/chat/completions');
+        expect(calls[0].body).toMatchObject({ model: 'gpt-audio-1.5', store: false, modalities: ['text', 'audio'], audio: { voice: 'alloy', format: 'wav' } });
+        expect(calls[0].body.messages[1].content).toBe('<script>Where are you going, Mia?</script>');
+    });
+
+    it('tries again when OpenAI answers the words instead of reading them', async () => {
+        setup({ OPENAI_API_KEY: 'oa-test' });
+        const replies = ['I am going to the market to buy some bread!', 'Where are you going, Mia?'];
+        answer = () => spoken(replies.shift()!);
+        expect((await read('Where are you going, Mia?')).status).toBe(200);
+        expect(calls).toHaveLength(2);
+    });
+
+    it('gives an error, not the wrong words, when OpenAI never reads the script', async () => {
+        setup({ OPENAI_API_KEY: 'oa-test' });
+        answer = () => spoken('Sorry, I cannot help with that.');
+        const res = await read('Where are you going, Mia?');
+        expect(res.status).toBe(500);
+        expect((await res.json()).error).toBe('OpenAI did not read the words as written. Please try again.');
+        expect(calls).toHaveLength(2);
+    });
+
+    it('checks scripts in other alphabets', async () => {
+        setup({ OPENAI_API_KEY: 'oa-test' });
+        answer = () => spoken('ミア、どこへ行くの');
+        expect((await read('ミア、どこへ行くの？')).status).toBe(200);
+        answer = () => spoken('市場へ行きます');
+        expect((await read('ミア、どこへ行くの？')).status).toBe(500);
+    });
+
+    it('refuses sound that would play at the wrong speed', async () => {
+        setup({ OPENAI_API_KEY: 'oa-test' });
+        answer = () => spoken('Hello there', wav(44100));
+        expect((await read('Hello there')).status).toBe(500);
+    });
+
+    it('prefers ElevenLabs, unless the owner chose OpenAI', async () => {
+        answer = url => url.includes('elevenlabs') ? new Response(SOUND) : spoken('Hello');
+        setup({ OPENAI_API_KEY: 'oa-test', ELEVENLABS_API_KEY: 'el-test' });
+        await read('Hello');
+        setup({ OPENAI_API_KEY: 'oa-test', ELEVENLABS_API_KEY: 'el-test', AI_SPEECH_PROVIDER: 'openai' });
+        await read('Hello');
+        expect(calls.map(call => new URL(call.url).host)).toEqual(['api.elevenlabs.io', 'api.openai.com']);
+    });
+
+    it('uses Google voices that are staying, and unwraps their sound file', async () => {
+        setup({ GEMINI_API_KEY: 'g-test' });
+        generateContent.mockResolvedValue({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: wav(24000, 0xFFFFFFFF) } }] } }] });
+        const res = await read('Hello');
+        expect(await res.json()).toEqual({ base64Audio: SOUND.toString('base64') });
+        expect(generateContent.mock.calls[0][0].model).toBe('gemini-3.8-flash-lite-tts');
+
+        const { PROVIDERS } = await import('../ai/providers');
+        const google = PROVIDERS.find(p => p.id === 'google')!;
+        expect(google.model('speech', { googleModel: 'gemini-3.1-flash-tts-preview' })).toBe('gemini-3.8-flash-lite-tts');
+        expect(google.model('speech', { googleModel: 'gemini-3.8-flash-tts' })).toBe('gemini-3.8-flash-tts');
     });
 });
 

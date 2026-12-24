@@ -218,4 +218,32 @@ describe('Onboarding Wizard Flow', () => {
     expect(callArg.desc).toBe('Help Leafy the leaf find light energy');
     expect(callArg.persona).toMatchObject({ id: 'persona-1', displayName: 'Professor Pumpernickel' });
   });
+
+  it('keeps a character photo in this browser, so guests can use one without an account', async () => {
+    localStorage.clear();
+    const { container } = render(<Setup {...defaultProps} />);
+    const next = () => fireEvent.click(Array.from(container.querySelectorAll('button')).find(b => b.textContent?.includes('Next Step'))!);
+    fireEvent.click(await screen.findByText('Science Explainer'));
+    fireEvent.change(await screen.findByPlaceholderText('e.g. Photosynthesis: Energy from Light'), { target: { value: 'Leafy' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. A character-driven journey explaining how plants convert light to energy...'), { target: { value: 'A leaf finds light' } });
+    next();
+    await screen.findByText(/Define what the reader should learn/i);
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'goal-1' } });
+    next();
+    fireEvent.click(await screen.findByText('Edit'));
+
+    const file = new File(['x'], 'me.png', { type: 'image/png' });
+    fireEvent.change(container.querySelector('#likeness-photo-upload')!, { target: { files: [file] } });
+    await screen.findByText('me.png');
+    fireEvent.click(screen.getByText('Save Character'));
+
+    await waitFor(() => expect(Object.keys(localStorage).filter(key => key.startsWith('character_photo_'))).toHaveLength(1));
+    const key = Object.keys(localStorage).find(k => k.startsWith('character_photo_'))!;
+    expect(localStorage.getItem(key)).toBe('mock-base64-string');
+    const calls = (global.fetch as any).mock.calls;
+    expect(calls.map(([url]: [string]) => url)).not.toContain('/api/reference-images');
+    expect(calls.filter(([, options]: [string, any]) => options?.body?.includes('mock-base64-string'))).toHaveLength(0);
+    const saved = JSON.parse(calls.find(([url]: [string]) => url === '/api/personas/persona-1')[1].body);
+    expect(saved.referenceImageId).toBe(key.replace('character_photo_', ''));
+  });
 });

@@ -90423,7 +90423,9 @@ var ALLOWED = {
   "/sign-in/email": "POST",
   "/sign-up/email": "POST",
   "/sign-in/social": "POST",
-  "/sign-out": "POST"
+  "/sign-out": "POST",
+  "/request-password-reset": "POST",
+  "/reset-password": "POST"
 };
 function neonAuthUrl() {
   const configured = (process.env.NEON_AUTH_BASE_URL || "").trim().replace(/\/+$/, "");
@@ -92940,11 +92942,9 @@ Sitemap: https://storymenu.app/sitemap.xml`
     if (!uploadRes.ok) throw new Error(`Upload to S3 failed: ${await uploadRes.text()}`);
     return uploadDetails.id;
   };
-  app2.post("/api/leonardo/persona", async (req, res) => {
-    const { desc, artStyle, userEmail, referenceImage, gender, age, ethnicity, isRandom } = req.body;
-    if (userEmail) {
-      if (!await consumeTokens(userEmail, calculateTokenCost("gemini-3.5-flash", 1e3))) return res.status(402).json({ error: "Insufficient tokens" });
-    }
+  app2.post("/api/leonardo/persona", requireUser, aiGenerationLimiter, async (req, res) => {
+    const { desc, artStyle, referenceImage, gender, age, ethnicity, isRandom } = req.body;
+    if (!await consumeTokens(req.verifiedEmail, calculateTokenCost("gemini-3.5-flash", 1e3))) return res.status(402).json({ error: "Insufficient tokens" });
     const characterDesc = desc || `A detailed character portrait`;
     const demogEthnicity = ethnicity && ethnicity !== "Not Set" ? `${ethnicity} ` : "";
     const demogGender = gender && gender !== "Neutral" ? gender : "person";
@@ -93973,61 +93973,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       return res.json(result.rows);
     } catch (e) {
       return res.json(DEFAULT_USAGE_MODES);
-    }
-  });
-  app2.post("/api/assets/upload-url", async (req, res) => {
-    try {
-      const { mimeType, fileName } = req.body;
-      if (!fileName || !mimeType) {
-        return res.status(400).json({ error: "fileName and mimeType are required" });
-      }
-      const assetId = `img-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      return res.json({ uploadUrl: "", assetId, publicUrl: "" });
-    } catch (e) {
-      console.error("Error generating signed URL:", e);
-      return res.status(500).json({ error: "Failed to generate upload URL", details: e.message });
-    }
-  });
-  app2.post("/api/reference-images", async (req, res) => {
-    const { fileName, mimeType, previewUrl } = req.body;
-    const data = {
-      id: import_crypto11.default.randomUUID(),
-      fileName: fileName || "photo-reference.jpg",
-      mimeType: mimeType || "image/jpeg",
-      previewUrl: previewUrl || "",
-      uploadStatus: "Completed",
-      cropStatus: "Cropped",
-      moderationStatus: "Pending",
-      consentVerified: true,
-      approvedForGeneration: false,
-      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    if (!isDatabaseConnected()) {
-      memoryDb11.reference_images = memoryDb11.reference_images || [];
-      memoryDb11.reference_images.push(data);
-      return res.json(data);
-    }
-    const pool = getDbPool();
-    try {
-      await pool.query(
-        `INSERT INTO reference_images (id, fileName, mimeType, previewUrl, uploadStatus, cropStatus, moderationStatus, consentVerified, approvedForGeneration)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [
-          data.id,
-          data.fileName,
-          data.mimeType,
-          data.previewUrl,
-          data.uploadStatus,
-          data.cropStatus,
-          data.moderationStatus,
-          data.consentVerified,
-          data.approvedForGeneration
-        ]
-      );
-      return res.json(data);
-    } catch (e) {
-      return res.status(500).json({ error: e.message });
     }
   });
   app2.get("/api/styles", async (req, res) => {

@@ -1181,13 +1181,10 @@ const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
 };
 
 
-    app.post('/api/leonardo/persona', async (req, res): Promise<any> => {
-        const { desc, artStyle, userEmail, referenceImage, gender, age, ethnicity, isRandom } = req.body;
+    app.post('/api/leonardo/persona', requireUser, aiGenerationLimiter, async (req: any, res): Promise<any> => {
+        const { desc, artStyle, referenceImage, gender, age, ethnicity, isRandom } = req.body;
         
-        // Only consume tokens if a userEmail is provided (bypassed for landing page free preview)
-        if (userEmail) {
-            if (!(await consumeTokens(userEmail, calculateTokenCost('gemini-3.5-flash', 1000)))) return res.status(402).json({ error: 'Insufficient tokens' });
-        }
+        if (!(await consumeTokens(req.verifiedEmail, calculateTokenCost('gemini-3.5-flash', 1000)))) return res.status(402).json({ error: 'Insufficient tokens' });
         
         const characterDesc = desc || `A detailed character portrait`;
         const demogEthnicity = ethnicity && ethnicity !== 'Not Set' ? `${ethnicity} ` : '';
@@ -2405,60 +2402,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             return res.json(result.rows);
         } catch (e: any) {
             return res.json(DEFAULT_USAGE_MODES);
-        }
-    });
-
-    // User mock Reference Image Upload API
-    app.post('/api/assets/upload-url', async (req, res): Promise<any> => {
-        try {
-            const { mimeType, fileName } = req.body;
-            if (!fileName || !mimeType) {
-                return res.status(400).json({ error: "fileName and mimeType are required" });
-            }
-
-            const assetId = `img-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-
-            // There is no separate picture store: an empty address tells the page to send the picture with the request
-            return res.json({ uploadUrl: '', assetId, publicUrl: '' });
-        } catch (e: any) {
-            console.error("Error generating signed URL:", e);
-            return res.status(500).json({ error: "Failed to generate upload URL", details: e.message });
-        }
-    });
-
-    app.post('/api/reference-images', async (req, res): Promise<any> => {
-        const { fileName, mimeType, previewUrl } = req.body;
-        const data = {
-            id: crypto.randomUUID(),
-            fileName: fileName || 'photo-reference.jpg',
-            mimeType: mimeType || 'image/jpeg',
-            previewUrl: previewUrl || '',
-            uploadStatus: 'Completed',
-            cropStatus: 'Cropped',
-            moderationStatus: 'Pending',
-            consentVerified: true,
-            approvedForGeneration: false,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-        };
-        if (!isDatabaseConnected()) {
-            memoryDb.reference_images = memoryDb.reference_images || [];
-            memoryDb.reference_images.push(data);
-            return res.json(data);
-        }
-        const pool = getDbPool();
-        try {
-            await pool.query(
-                `INSERT INTO reference_images (id, fileName, mimeType, previewUrl, uploadStatus, cropStatus, moderationStatus, consentVerified, approvedForGeneration)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-                [
-                    data.id, data.fileName, data.mimeType, data.previewUrl, data.uploadStatus,
-                    data.cropStatus, data.moderationStatus, data.consentVerified, data.approvedForGeneration
-                ]
-            );
-            return res.json(data);
-        } catch (e: any) {
-            return res.status(500).json({ error: e.message });
         }
     });
 

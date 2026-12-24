@@ -136,6 +136,27 @@ describe('personas', () => {
     });
 });
 
+describe('sending photos', () => {
+    it('keeps nothing sent to the old photo addresses, whoever sends it', async () => {
+        const photo = { fileName: 'me.jpg', mimeType: 'image/jpeg', previewUrl: 'data:image/jpeg;base64,AAAA' };
+        for (const who of [{}, ana]) {
+            for (const path of ['/api/reference-images', '/api/assets/upload-url']) {
+                const { headers } = await call('POST', path, who, photo);
+                expect(headers.get('content-type'), path).not.toContain('json'); // no such address: only the page itself answers
+            }
+        }
+        expect((await sql('SELECT 1 FROM reference_images')).rowCount).toBe(0);
+    });
+    it('for a Leonardo portrait needs an account, and costs its tokens', async () => {
+        const request = { desc: 'A sailor', referenceImage: 'AAAA' };
+        expect((await call('POST', '/api/leonardo/persona', {}, request)).status).toBe(401);
+        const eve = await signIn('eve');
+        const before = await balance(eve);
+        expect((await call('POST', '/api/leonardo/persona', eve, request)).status).toBe(200);
+        expect(await balance(eve)).toBeLessThan(before);
+    });
+});
+
 describe('paying', () => {
     it('charges the listed price whatever the browser says', async () => {
         stripe.create.mockResolvedValue({ client_secret: 'secret' });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { WordFields } from './BoardStep';
+import { AllPaths } from './Choice';
 import { ComicPage, Lettering, StoredPicture } from './ComicPage';
 import { CoverWords } from './Covers';
 import { drawPanel, drawRest, stopDrawing } from './make';
@@ -38,13 +39,15 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
         <main>
             <div className="split">
                 <div className="page-column">
-                    <ComicPage panels={story.panels} render={(p: Panel, i: number) => (
+                    <AllPaths panels={story.panels} choice={story.choice} page={(panels: Panel[]) => <ComicPage panels={panels} render={(p: Panel) => { const i = story.panels.indexOf(p); return (
                         <button type="button" className={`comic-panel ${p.picture ? '' : 'pencil'}`} aria-pressed={p.id === panel.id} aria-label={`Panel ${i + 1}. ${describePlan(story, p)}`} onClick={() => setPicked(p.id)}>
                             {p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" />}
                             <Lettering words={{ caption: p.caption, dialogue: p.dialogue.map(d => ({ text: d.text, side: p.characters.find(c => c.id === d.characterId)?.side || 'center' })) }} />
                             {(drawing(p) || p.kept || planChanged(story, p)) && <span className="tag">{drawing(p) ? 'Drawing' : planChanged(story, p) ? 'Plan changed' : 'Kept'}</span>}
                         </button>
-                    )} />
+                    ); }} />}>
+                        {story.choice && <div className="crossroads"><h2 dir="auto">{story.choice.question}</h2><button type="button" className="link" onClick={() => go('board')}>Change the question or the answers</button></div>}
+                    </AllPaths>
                     <section className="covers" aria-label="Covers">
                         {KINDS.map(kind => {
                             const c = covers[kind];

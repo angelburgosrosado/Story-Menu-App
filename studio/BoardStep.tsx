@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
+import { AllPaths } from './Choice';
 import { Choice, Confirm, ScreenProps } from './parts';
 import { Sketch } from './Sketch';
-import { addPanelAfter, describePlan, movePanel, newPanel, placeCharacter, replaceIn, SHOTS, SIDE_NAMES, SIDES, TIMES, warningsFor } from './story';
-import type { Panel, Shot, Side, Time } from './types';
+import { addPanelAfter, canDelete, describePlan, movePanel, newPanel, placeCharacter, replaceIn, SHOTS, SIDE_NAMES, SIDES, TIMES, warningsFor } from './story';
+import type { Panel, Path, ReaderChoice, Shot, Side, Time } from './types';
 
 const MAIN_SHOTS: Shot[] = ['wide', 'medium', 'close-up'];
 
@@ -30,6 +31,7 @@ export const BoardStep: React.FC<ScreenProps> = ({ session, view, go }) => {
         if (window.matchMedia('(max-width: 900px)').matches) requestAnimationFrame(() => editor.current?.scrollIntoView({ block: 'start' }));
     };
     const at = (side: Side) => panel.characters.filter(c => c.side === side).map(c => story.cast.find(m => m.id === c.id)?.name).filter(Boolean).join(', ');
+    const canMove = (by: -1 | 1) => movePanel(story.panels, panel.id, by) !== story.panels;
     const warnings = warningsFor(story, index);
     const speakers = story.cast.filter(c => panel.characters.some(p => p.id === c.id));
 
@@ -41,8 +43,8 @@ export const BoardStep: React.FC<ScreenProps> = ({ session, view, go }) => {
             </div>
             <div className="split">
                 <div className="stack">
-                <ol className="board">
-                    {story.panels.map((p, i) => (
+                <AllPaths panels={story.panels} choice={story.choice} page={(panels: Panel[]) => <ol className="board">
+                    {panels.map(p => [p, story.panels.indexOf(p)] as const).map(([p, i]) => (
                         <li key={p.id}>
                             <button type="button" className="board-panel" aria-pressed={p.id === panel.id} onClick={() => pick(p.id)}>
                                 <span className="board-art"><Sketch story={story} panel={p} label={`Pencil sketch of panel ${i + 1}`} /></span>
@@ -51,7 +53,9 @@ export const BoardStep: React.FC<ScreenProps> = ({ session, view, go }) => {
                             </button>
                         </li>
                     ))}
-                </ol>
+                </ol>}>
+                    {story.choice && <ChoiceFields choice={story.choice} change={choice => session.update(s => ({ ...s, choice }))} />}
+                </AllPaths>
                 <div className="buttons"><button type="button" className="btn main" onClick={() => go('draw')}>{story.panels.some(p => p.picture) ? 'Back to drawing' : 'Start drawing'}</button><span>You approve each panel, and can stop at any time.</span></div>
                 </div>
                 <aside ref={editor} className="card stack" aria-label={`Panel ${index + 1}`}>
@@ -89,14 +93,25 @@ export const BoardStep: React.FC<ScreenProps> = ({ session, view, go }) => {
                     </div>
                     <WordFields panel={panel} speakers={speakers} change={change} />
                     <div className="buttons">
-                        <button type="button" className="btn" disabled={index === 0} onClick={() => session.update(s => ({ ...s, panels: movePanel(s.panels, panel.id, -1) }))}>Move earlier</button>
-                        <button type="button" className="btn" disabled={index === story.panels.length - 1} onClick={() => session.update(s => ({ ...s, panels: movePanel(s.panels, panel.id, 1) }))}>Move later</button>
+                        <button type="button" className="btn" disabled={!canMove(-1)} onClick={() => session.update(s => ({ ...s, panels: movePanel(s.panels, panel.id, -1) }))}>Move earlier</button>
+                        <button type="button" className="btn" disabled={!canMove(1)} onClick={() => session.update(s => ({ ...s, panels: movePanel(s.panels, panel.id, 1) }))}>Move later</button>
                         <button type="button" className="btn" onClick={() => { const { panels, added } = addPanelAfter(story.panels, panel.id); session.update(s => ({ ...s, panels })); setPicked(added); }}>Add a panel after this</button>
-                        <Confirm key={panel.id} className="link" label="Delete panel" question={`Delete panel ${index + 1}${panel.picture ? ' and its drawing' : ''}?`} confirm="Delete" onConfirm={() => session.update(s => ({ ...s, panels: s.panels.filter(p => p.id !== panel.id) }))} />
+                        {canDelete(story, panel) && <Confirm key={panel.id} className="link" label="Delete panel" question={`Delete panel ${index + 1}${panel.picture ? ' and its drawing' : ''}?`} confirm="Delete" onConfirm={() => session.update(s => ({ ...s, panels: s.panels.filter(p => p.id !== panel.id) }))} />}
                     </div>
                 </aside>
             </div>
         </main>
+    );
+};
+
+const ChoiceFields: React.FC<{ choice: ReaderChoice; change: (choice: ReaderChoice) => void }> = ({ choice, change }) => {
+    const answer = (path: Path, label: string) => <label className="field">{label}<input maxLength={80} value={choice.options[path]} onChange={e => change({ ...choice, options: { ...choice.options, [path]: e.target.value } })} /></label>;
+    return (
+        <section className="card stack tight" aria-label="The reader’s choice">
+            <h2>The reader chooses here</h2>
+            <label className="field">Question<input maxLength={200} value={choice.question} onChange={e => change({ ...choice, question: e.target.value })} /></label>
+            <div className="answers">{answer('a', 'First answer')}{answer('b', 'Second answer')}</div>
+        </section>
     );
 };
 

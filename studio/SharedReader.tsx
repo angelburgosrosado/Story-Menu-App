@@ -6,9 +6,10 @@ import './studio.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ApiError, shared } from './api';
-import { ComicPage, Lettering, StoredPicture } from './ComicPage';
+import { ReaderPages } from './Choice';
+import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
-import type { PublicPanel, PublicStory } from './types';
+import type { Path, PublicPanel, PublicStory } from './types';
 
 export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
     const [story, setStory] = useState<PublicStory | null>(null);
@@ -24,14 +25,17 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
     const stop = useCallback(() => { turn.current++; player.current?.pause(); setReading(null); }, []);
     useEffect(() => stop, [stop]);
 
-    const readAloud = async () => {
+    /** Reads up to the question and waits there. Picking an answer goes on with that ending. */
+    const waiting = useRef(false);
+    const readAloud = async (path?: Path) => {
+        waiting.current = false;
         const mine = ++turn.current;
         setSoundFailed(false);
         // One player, started by the click, so phones allow the panels after the first one too
         const audio = player.current ??= new Audio();
         try {
             for (const panel of story!.panels) {
-                if (!panel.narration) continue;
+                if (!panel.narration || panel.path !== path) continue;
                 const blob = await load(panel.narration);
                 if (mine !== turn.current) return;
                 setReading(panel.id);
@@ -49,6 +53,7 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
                 } finally { URL.revokeObjectURL(url); }
                 if (mine !== turn.current) return;
             }
+            waiting.current = !!story!.choice;
         } catch { if (mine === turn.current) setSoundFailed(true); }
         if (mine === turn.current) setReading(null);
     };
@@ -68,10 +73,10 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
                     </div>
                     {soundFailed && <p className="notice" role="alert" lang="en">The narrator couldn’t be played.</p>}
                     {story.front && <Cover kind="front" load={load} picture={story.front.picture} alt={story.front.description} title={story.title} line={story.front.line} />}
-                    {story.panels.length ? <ComicPage panels={story.panels} render={(p: PublicPanel) => (
+                    {story.panels.length ? <ReaderPages panels={story.panels} choice={story.choice} onPick={path => { const goOn = waiting.current || !!reading; if (reading) stop(); if (goOn) void readAloud(path); }}
+                        after={story.back && <Cover kind="back" load={load} picture={story.back.picture} alt={story.back.description} title={story.title} line={story.back.line} />} render={(p: PublicPanel) => (
                         <div id={`panel-${p.id}`} className={`comic-panel ${reading === p.id ? 'is-read' : ''}`}><StoredPicture load={load} id={p.picture} alt={p.description} /><Lettering words={p} /></div>
                     )} /> : <p lang="en">Nothing has been drawn yet. Come back soon.</p>}
-                    {story.back && <Cover kind="back" load={load} picture={story.back.picture} alt={story.back.description} title={story.title} line={story.back.line} />}
                 </>}
                 <p className="made" lang="en">Made with <a href="/">Story.Menu</a></p>
             </main>

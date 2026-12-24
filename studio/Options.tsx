@@ -2,7 +2,7 @@
 import React from 'react';
 import { Languages } from './parts';
 import type { Session, SessionView } from './session';
-import { ART_STYLES, COLORS, GENRES, MOODS, OWN_COLORS, PANEL_COUNTS, READERS } from './story';
+import { ART_STYLES, COLORS, GENRES, MOODS, OWN_COLORS, PANEL_COUNTS, READERS, splitPanels } from './story';
 import type { Story } from './types';
 
 const ART: Record<string, string> = {
@@ -35,6 +35,7 @@ const Pick: React.FC<{ label: string; any: string; options: string[]; value: str
 
 export const StoryOptions: React.FC<{ session: Session; view: SessionView; withStyle?: boolean; children?: React.ReactNode }> = ({ session, view: { story }, withStyle, children }) => {
     const set = (change: Partial<Story>) => session.update(s => ({ ...s, ...change }));
+    const { before, each } = splitPanels(story.panelCount);
     const ownColors = OWN_COLORS.includes(story.artStyle);
     return (
         <div className="options">
@@ -44,8 +45,10 @@ export const StoryOptions: React.FC<{ session: Session; view: SessionView; withS
             <Pick label="Mood" any="Fits the story" options={MOODS} value={story.mood} onPick={mood => set({ mood })} />
             <Pick label="Made for" any="Everyone" options={Object.keys(READERS)} value={story.readers} onPick={readers => set({ readers })} />
             <label className="field">Length<select value={story.panelCount} onChange={e => set({ panelCount: Number(e.target.value) })}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>
+            <label className="field">Ending<select value={story.readerChooses ? 'two' : ''} onChange={e => set({ readerChooses: !!e.target.value })}><option value="">One ending</option><option value="two">Reader chooses</option></select></label>
             <Languages label="Written in" value={story.language} disabled={story.panels.length > 0} onPick={language => set({ language, readIn: language })} />
             {children}
+            {story.readerChooses && <p className="options-note">The story stops at a big moment and asks the reader what happens next. You make {story.panelCount} panels: {before} before the question and {each} for each ending.</p>}
         </div>
     );
 };

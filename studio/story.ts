@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import type { CastMember, CoverKind, Covers, Panel, Photo, Place, PublicCover, PublicStory, SetAside, Shot, Side, Step, Story, Time } from './types';
+import type { CastMember, CoverKind, Covers, Panel, Path, Photo, Place, PublicCover, PublicStory, ReaderChoice, SetAside, Shot, Side, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -105,6 +105,38 @@ export const coverTitleSize = (title: string): number => {
     return Math.min(0.16, 0.9 / (longest * letter), Math.sqrt(0.36 / (Math.max(1, title.length) * letter)));
 };
 
+// ── The reader's choice ─────────────────────────────────────────────────────
+
+export const PATHS: Path[] = ['a', 'b'];
+/** How a number of panels is shared out: most before the choice, and the same number for each ending */
+export const splitPanels = (count: number): { before: number; each: number } => {
+    const each = Math.max(1, Math.round(count / 4));
+    return { before: count - each * 2, each };
+};
+/** The parts of a story that are read in one go: everything before the choice, then each path */
+export const sectionsOf = <T extends { path?: Path }>(panels: T[]): { path?: Path; panels: T[] }[] =>
+    [undefined, ...PATHS].map(path => ({ path, panels: panels.filter(p => p.path === path) })).filter(s => s.panels.length);
+/** The panel a reader saw just before this one, whichever way the story went */
+const panelBefore = (panels: Panel[], index: number): number => {
+    const path = panels[index]?.path;
+    for (let i = index - 1; i >= 0; i--) if (!panels[i].path || panels[i].path === path) return i;
+    return -1;
+};
+/** Every part of a story with a choice needs a panel, or the choice leads nowhere */
+export const canDelete = (s: Story, panel: Panel): boolean => !s.choice || s.panels.filter(p => p.path === panel.path).length > 1;
+/** The drawn panels, as readers get them. Until every part has a drawing, the story stops before the choice. */
+export const readable = (s: Story): { panels: Panel[]; choice: ReaderChoice | null } => {
+    const panels = (Array.isArray(s.panels) ? s.panels : []).filter(p => p?.picture);
+    if (s.choice && [undefined, ...PATHS].every(path => panels.some(p => p.path === path))) return { panels, choice: choiceWords(s) };
+    return { panels: panels.filter(p => !p.path), choice: null };
+};
+const originalChoice = (c: ReaderChoice) => JSON.stringify([c.question, c.options?.a, c.options?.b]);
+/** The question and the two answers in the language the story is read in */
+export const choiceWords = (s: Story): ReaderChoice | null => {
+    const t = s.readIn !== s.language ? s.translations?.[s.readIn]?.choice : undefined;
+    return s.choice && t?.from === originalChoice(s.choice) ? t.words : s.choice || null;
+};
+
 // ── Characters from earlier comics ──────────────────────────────────────────
 
 /** What is known about one of someone's comics when looking for its characters */
@@ -201,8 +233,9 @@ export const applyStoryboard = (story: Story, board: any): Story => ({
     title: board.title || story.title,
     translations: {},
     readIn: story.language,
+    choice: board.choice,
     panels: (board.panels as any[]).map(p => newPanel({
-        placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
+        ...(p.path && { path: p.path }), placeId: p.placeId, shot: p.shot, time: p.time, characters: p.characters, action: p.action, caption: p.caption, dialogue: p.dialogue,
     })),
     covers: board.covers && {
         front: newPanel({ id: 'front', shot: 'full', placeId: board.covers.front.placeId, characters: board.covers.front.characters, action: board.covers.front.action }),
@@ -224,7 +257,7 @@ export const placeCharacter = (panel: Panel, id: string, side: Side | null): Pan
 export const movePanel = (panels: Panel[], id: string, by: -1 | 1): Panel[] => {
     const from = panels.findIndex(p => p.id === id);
     const to = from + by;
-    if (from < 0 || to < 0 || to >= panels.length) return panels;
+    if (from < 0 || !panels[to] || panels[to].path !== panels[from].path) return panels;
     const next = [...panels];
     [next[from], next[to]] = [next[to], next[from]];
     return next;
@@ -234,7 +267,7 @@ export const movePanel = (panels: Panel[], id: string, by: -1 | 1): Panel[] => {
 export const addPanelAfter = (panels: Panel[], id: string): { panels: Panel[]; added: string } => {
     const at = panels.findIndex(p => p.id === id);
     const before = panels[at];
-    const panel = newPanel(before && { placeId: before.placeId, time: before.time, characters: before.characters });
+    const panel = newPanel(before && { ...(before.path && { path: before.path }), placeId: before.placeId, time: before.time, characters: before.characters });
     return { panels: [...panels.slice(0, at + 1), panel, ...panels.slice(at + 1)], added: panel.id };
 };
 
@@ -259,7 +292,8 @@ const TIME_CAPTIONS: Record<Time, string> = { day: 'The next day.', evening: 'Th
 
 /** Things a reader would trip over between one panel and the next */
 export const warningsFor = (story: Story, index: number): Warning[] => {
-    const [before, panel] = [story.panels[index - 1], story.panels[index]];
+    const last = panelBefore(story.panels, index);
+    const [before, panel] = [story.panels[last], story.panels[index]];
     if (!before || !panel) return [];
     const warnings: Warning[] = [];
     const change = (over: Partial<Panel>) => (s: Story): Story => ({ ...s, panels: replaceIn(s.panels, panel.id, over) });
@@ -278,13 +312,13 @@ export const warningsFor = (story: Story, index: number): Warning[] => {
             if (!was || was === side || was === 'center' || side === 'center') continue;
             const name = story.cast.find(c => c.id === id)?.name || 'Someone';
             warnings.push({
-                text: `${name} is on the ${was} in panel ${index} and on the ${side} in panel ${index + 1}. It may look like a jump.`,
+                text: `${name} is on the ${was} in panel ${last + 1} and on the ${side} in panel ${index + 1}. It may look like a jump.`,
                 fix: { label: `Keep ${name} on the ${was}`, apply: change({ characters: placeCharacter(panel, id, was).characters }) },
             });
         }
     }
     if (before.time !== panel.time && !panel.caption.trim()) warnings.push({
-        text: `It’s ${before.time} in panel ${index} and ${panel.time} in panel ${index + 1}. Readers may think they missed something.`,
+        text: `It’s ${before.time} in panel ${last + 1} and ${panel.time} in panel ${index + 1}. Readers may think they missed something.`,
         fix: captionFix(TIME_CAPTIONS[panel.time]),
     });
     return warnings;
@@ -315,7 +349,7 @@ export const pageRows = <T extends { shot: string }>(panels: T[]): { panels: { p
     return rows;
 };
 export const ratioOf = (panels: Panel[], id: string): AspectRatio => isCover(id) ? '3:4'
-    : pageRows(panels).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
+    : pageRows(panels.filter(p => p.path === panels.find(x => x.id === id)?.path)).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
 
 export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel' | 'style'; id?: string; name?: string; file: string; fromPhoto: boolean }
 
@@ -325,7 +359,7 @@ export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const cast = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet);
     const place = story.places.find(p => p.id === panel.placeId);
     const front = panel.id === 'back' && coversOf(story).front;
-    const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId);
+    const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
     const scene: ReferencePlan[] = [
         ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto }] : []),
         ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto }] : []),
@@ -360,11 +394,13 @@ export const wordsOf = (story: Story, panel: Panel): { caption: string; dialogue
 export const titleOf = (story: Story): string => (story.readIn !== story.language && story.translations?.[story.readIn]?.title) || story.title;
 
 export const isTranslated = (story: Story, language: string): boolean => language === story.language
-    || drawnParts(story).every(p => (!p.caption.trim() && !p.dialogue.length) || story.translations[language]?.panels[p.id]?.from === originalWords(p));
+    || drawnParts(story).every(p => (!p.caption.trim() && !p.dialogue.length) || story.translations[language]?.panels[p.id]?.from === originalWords(p))
+    && (!story.choice || story.translations[language]?.choice?.from === originalChoice(story.choice));
 
 /** Every line to translate, numbered, so the answer can be put back in place */
 export const linesToTranslate = (story: Story): string[] =>
-    [story.title || 'Untitled', ...drawnParts(story).flatMap(p => [p.caption, ...p.dialogue.map(d => d.text)])].map(l => l.replace(/\s+/g, ' ').trim());
+    [story.title || 'Untitled', ...drawnParts(story).flatMap(p => [p.caption, ...p.dialogue.map(d => d.text)]),
+        ...(story.choice ? [story.choice.question, story.choice.options.a, story.choice.options.b] : [])].map(l => l.replace(/\s+/g, ' ').trim());
 
 export const numberLines = (lines: string[]): string => lines.map((l, i) => l && `${i + 1}. ${l}`).filter(Boolean).join('\n');
 
@@ -385,7 +421,8 @@ export const applyTranslation = (story: Story, language: string, translated: str
         const caption = rest.shift()!;
         return [p.id, { from: originalWords(p), caption, lines: p.dialogue.map(() => rest.shift()!) }];
     }));
-    return { ...story, readIn: language, translations: { ...story.translations, [language]: { title: translated[0], panels } } };
+    const choice = story.choice && { from: originalChoice(story.choice), words: { question: rest.shift()!, options: { a: rest.shift()!, b: rest.shift()! } } };
+    return { ...story, readIn: language, translations: { ...story.translations, [language]: { title: translated[0], panels, ...(choice && { choice }) } } };
 };
 
 /** What the narrator says for a panel */
@@ -441,23 +478,28 @@ const publicCover = (story: Story, kind: CoverKind): PublicCover | null => {
 };
 
 /** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */
-export const publicStory = (story: Story): PublicStory => ({
-    title: clip(titleOf(story), 200),
-    language: clip(story.readIn, 20),
-    front: publicCover(story, 'front'),
-    back: publicCover(story, 'back'),
-    panels: list(story.panels).filter((p: Panel) => p?.picture).map((p: Panel) => {
-        const safe: Panel = { ...p, characters: list(p.characters), dialogue: list(p.dialogue) };
-        const words = wordsOf(story, safe);
-        const current = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
-        return {
-            id: clip(p.id, 64),
-            shot: clip(p.shot, 40),
-            picture: clip(p.picture, 64),
-            narration: current ? clip(p.narration!.file, 64) : null,
-            description: clip(p.action, 1000),
-            caption: clip(words.caption, 600),
-            dialogue: words.dialogue.slice(0, 6).map(d => ({ side: safe.characters.find(c => c.id === d.characterId)?.side || 'center', text: clip(d.text, 400) })),
-        };
-    }),
-});
+export const publicStory = (story: Story): PublicStory => {
+    const { panels, choice } = readable(story);
+    return {
+        title: clip(titleOf(story), 200),
+        language: clip(story.readIn, 20),
+        front: publicCover(story, 'front'),
+        back: publicCover(story, 'back'),
+        choice: choice && { question: clip(choice.question, 400), options: { a: clip(choice.options?.a, 200), b: clip(choice.options?.b, 200) } },
+        panels: panels.map((p: Panel) => {
+            const safe: Panel = { ...p, characters: list(p.characters), dialogue: list(p.dialogue) };
+            const words = wordsOf(story, safe);
+            const current = story.readAloud && p.narration && p.narration.words === spokenWords(story, safe);
+            return {
+                id: clip(p.id, 64),
+                ...(p.path && { path: p.path === 'a' ? 'a' as const : 'b' as const }),
+                shot: clip(p.shot, 40),
+                picture: clip(p.picture, 64),
+                narration: current ? clip(p.narration!.file, 64) : null,
+                description: clip(p.action, 1000),
+                caption: clip(words.caption, 600),
+                dialogue: words.dialogue.slice(0, 6).map(d => ({ side: safe.characters.find(c => c.id === d.characterId)?.side || 'center', text: clip(d.text, 400) })),
+            };
+        }),
+    };
+};

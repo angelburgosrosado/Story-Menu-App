@@ -26,10 +26,12 @@ const MESSAGES: Record<string, string> = {
     INVALID_EMAIL: 'Check the email address and try again.',
     PASSWORD_TOO_SHORT: 'Use a password with at least 8 characters.',
     PASSWORD_TOO_LONG: 'Use a shorter password.',
+    INVALID_TOKEN: 'That reset link has expired or was already used. Ask for a new one.',
 };
 
 const VERIFIER = 'neon_auth_session_verifier';
 const RETURN_TO = 'sign_in_return';
+const RESET_PATH = '/reset-password';
 type Listener = (account: SignedInAccount | null) => void;
 
 /** undefined until the server has answered */
@@ -37,6 +39,15 @@ let current: SignedInAccount | null | undefined;
 let loading: Promise<void> | null = null;
 let failure = '';
 const listeners = new Set<Listener>();
+
+// The link in a reset email ends here with a token, or with an error once it has expired. The token is
+// taken off the address straight away, so it is not kept in the history or shared with a copied link.
+const resetLink = (() => {
+    if (typeof window === 'undefined' || window.location.pathname.replace(/\/+$/, '') !== RESET_PATH) return null;
+    const params = new URLSearchParams(window.location.search);
+    window.history.replaceState(window.history.state, '', '/');
+    return { token: params.get('token') || '', failed: params.has('error') };
+})();
 
 // Google sends people back to the page they left, with what is needed to finish signing in on the address
 const comingBack = (() => {
@@ -54,8 +65,10 @@ const comingBack = (() => {
     return { verifier, view: refused ? 'login' : verifier ? view : '' };
 })();
 
-/** The screen to open after coming back from Google, or empty on an ordinary visit */
-export const viewAfterSignIn = () => comingBack.view;
+/** The screen to open after coming back from Google or from a reset email, or empty on an ordinary visit */
+export const viewAfterSignIn = () => (resetLink ? (resetLink.token ? 'reset' : 'forgot') : comingBack.view);
+/** Why the link in a reset email did not work, if it did not */
+export const resetLinkFailure = () => (resetLink?.failed ? MESSAGES.INVALID_TOKEN : '');
 /** Why Google sign-in failed on the way back, if it did */
 export const signInFailure = () => failure;
 
@@ -138,6 +151,16 @@ export async function signInWithGoogle(returnTo: string): Promise<void> {
     if (!/^https:\/\//.test(url || '')) throw new SignInError('NO_ADDRESS', 'Google sign-in is not available right now. Use your email instead.');
     try { sessionStorage.setItem(RETURN_TO, returnTo); } catch { /* they come back to the homepage instead */ }
     window.location.assign(url);
+}
+
+/** Has a reset link emailed. Succeeds for unknown addresses too, so it does not tell who has an account. */
+export async function requestPasswordReset(email: string): Promise<void> {
+    await call('/request-password-reset', { email: email.trim(), redirectTo: window.location.origin + RESET_PATH });
+}
+
+/** Sets the new password, using the link this page was opened with */
+export async function resetPassword(newPassword: string): Promise<void> {
+    await call('/reset-password', { token: resetLink?.token || '', newPassword });
 }
 
 export async function signOut(): Promise<void> {

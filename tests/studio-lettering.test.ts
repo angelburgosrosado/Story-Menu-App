@@ -32,6 +32,15 @@ describe('placing words', () => {
         expect(items[1].tail![1][0]).toBeGreaterThan(220);
         for (const item of items) for (const face of headsIn(heads, 440, 330)) expect(hits(item, face)).toBe(false);
     });
+    it('puts a line above its reply when the one on the right speaks first', () => {
+        for (const [y, h] of [[0.2, 0.12], [0.4, 0.3], [0.25, 0.35]]) for (const caption of ['', 'The last mail round of the day was nearly done.']) for (const [w, tall] of [[1000, 562], [330, 186], [330, 248]]) {
+            const heads = { ratio: w / tall, boxes: [{ x: 0.2, y, w: h * 0.7, h }, { x: 0.72, y: y + 0.15, w: h * 0.7, h }] };
+            const { items } = place({ caption, dialogue: [{ side: 'right', text: 'I will keep watch. Quietly.', head: 1 }, { side: 'left', text: 'Good. This is home for tonight.', head: 0 }], heads }, w, tall);
+            const [first, reply] = items.slice(-2);
+            expect(reply.y, JSON.stringify({ y, h, caption, w, tall })).toBeGreaterThan(first.y);
+            for (const item of items) for (const face of headsIn(heads, w, tall)) expect(hits(item, face)).toBe(false);
+        }
+    });
     it('puts a caption in the top left corner when nothing is in the way', () => {
         expect(place({ caption: 'At dawn.', dialogue: [] }).items[0]).toMatchObject({ x: 0, y: 0, lines: ['At dawn.'] });
     });

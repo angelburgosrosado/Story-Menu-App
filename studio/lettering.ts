@@ -70,6 +70,9 @@ const arrange = (words: Words, w: number, h: number, size: number, measure: Meas
         const part = shared(box, head);
         return part ? sum + 1000 + 3000 * part / Math.max(1, heads[i].w * heads[i].h) : sum;
     }, 0);
+    // Bodies may be covered when there is no better place
+    const bodies = heads.map(b => ({ x: b.x - b.w * 0.4, y: b.y + b.h, w: b.w * 1.8, h: b.h * 3.5 }));
+    const onBody = (box: Box) => bodies.reduce((sum, body) => sum + shared(box, body), 0) / (box.w * box.h);
     const shape = (text: string, share: number, padX: number, padY: number) => {
         const lines = wrap(s => measure(s, size), text, w * share - padX * 2);
         return { lines, w: Math.max(...lines.map(l => measure(l, size))) + padX * 2, h: lines.length * lead + padY * 2 };
@@ -79,7 +82,7 @@ const arrange = (words: Words, w: number, h: number, size: number, measure: Meas
         const box = shape(words.caption, share, size * 0.6, size * 0.28);
         return ([[0, 0, 0], [w - box.w, 0, 3], [0, h - box.h, 9], [w - box.w, h - box.h, 9]] as const).map(([x, y, cost]) => {
             const at = { ...box, x, y };
-            return { ...at, kind: 'caption' as const, cost: cost + i * 1.5 + covered(at) + (box.h > h * 0.6 ? 300 : 0) };
+            return { ...at, kind: 'caption' as const, cost: cost + i * 1.5 + onBody(at) * 6 + covered(at) + (box.h > h * 0.6 ? 300 : 0) };
         });
     });
 
@@ -95,12 +98,12 @@ const arrange = (words: Words, w: number, h: number, size: number, measure: Meas
                 const at = { ...box, x: margin + Math.max(0, across) * (n % 15) / 14, y: margin + Math.max(0, down) * Math.floor(n / 15) / 14 };
                 const near = apart(at, speaker), middle = { x: at.x + at.w / 2, y: at.y + at.h / 2 };
                 const crosses = others.some(o => [0.2, 0.4, 0.6, 0.8].some(t => shared({ x: middle.x + (mouth.x - middle.x) * t, y: middle.y + (mouth.y - middle.y) * t, w: 0.01, h: 0.01 }, o) > 0));
-                const cost = covered(at) + near / Math.min(w, h) * 25 + (middle.y > mouth.y ? 6 : at.y + at.h > speaker.y ? 2 : 0) + at.y / h * 3 + i * 1.5
+                const cost = covered(at) + near / Math.min(w, h) * 25 + (middle.y > mouth.y ? 9 : at.y + at.h > speaker.y ? 2 : 0) + onBody(at) * 14 + at.y / h * 3 + i * 1.5
                     + (others.some(o => apart(at, o) < near) ? 8 : 0) + (crosses ? 15 : 0) + (down < 0 || across < 0 ? 300 : 0);
                 return { ...at, kind: 'bubble', cost, tail: tailTo(at, mouth, found ? near : size * 1.2, size) };
             });
         });
-        return spots.sort((a, b) => a.cost - b.cost).slice(0, 160);
+        return spots.sort((a, b) => a.cost - b.cost).slice(0, 420);
     };
 
     const parts = [...(words.caption.trim() ? [captionSpots()] : []), ...words.dialogue.filter(d => d.text.trim()).map(bubbleSpots)];
@@ -108,17 +111,17 @@ const arrange = (words: Words, w: number, h: number, size: number, measure: Meas
     for (const spots of parts) {
         best = best.flatMap(({ cost, items }) => spots.map(spot => {
             let more = spot.cost;
-            for (const [i, other] of items.entries()) {
+            for (const other of items) {
                 const part = shared(grow(spot, gap), other);
                 if (part) more += 500 + 1500 * part / (spot.w * spot.h);
                 // Tails need room too
                 for (const [tail, box] of [[other.tail, spot], [spot.tail, other]] as const) if (tail && shared({ x: tail[1][0] - 1, y: tail[1][1] - 1, w: 2, h: 2 }, box)) more += 200;
                 // Read from the top left to the bottom right
                 const level = spot.y < other.y + other.h * 0.6;
-                if (level && !(spot.y >= other.y - lead && spot.x >= other.x + other.w * 0.6)) more += i === items.length - 1 ? 40 : 20;
+                if (level && !(spot.y >= other.y - lead && spot.x >= other.x + other.w * 0.6)) more += 180;
             }
             return { cost: cost + more, items: [...items, spot] };
-        })).sort((a, b) => a.cost - b.cost).slice(0, 24);
+        })).sort((a, b) => a.cost - b.cost).slice(0, 40);
     }
     return best[0];
 };
@@ -131,7 +134,7 @@ export const placeWords = (words: Words, w: number, h: number, sizes: { size: nu
         if (found && size >= found.size) continue;
         const { cost, items } = arrange(words, w, h, size, measure);
         if (!found || cost < found.cost) found = { cost, size, lead: size * 1.22, items };
-        if (found.cost < 200) break;
+        if (found.cost < 150) break;
     }
     return found!;
 };

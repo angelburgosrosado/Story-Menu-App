@@ -74,6 +74,50 @@ export const tidyPhotoReading = (reading: any, count: number): PhotoReading => {
     };
 };
 
+// ── Cast and places from an idea ────────────────────────────────────────────
+
+export interface CastSuggestion {
+    people: { name: string; description: string; under18: boolean }[];
+    places: { name: string; description: string; landmarks: string[] }[];
+}
+
+const SUGGESTION_SCHEMA = object({
+    people: list(object({
+        name: text('A short name'),
+        description: text('How to draw them: apparent age, build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences.'),
+        under18: { type: 'boolean', description: 'Always false for an animal or a creature' },
+    }), 'One to four'),
+    places: list(object({
+        name: text('What to call it, two to four words'),
+        description: text('What the place is, its light and colors. One or two sentences.'),
+        landmarks: list({ type: 'string' }, 'Two to four fixed things that do not move, listed from left to right'),
+    }), 'One or two'),
+});
+
+export const suggestionRequest = (body: any): TextRequest & { schema: any } => {
+    const premise = words(body.premise, 4000);
+    if (!premise) throw bad('Say what the story is about.');
+    const extra = [['Genre', words(body.genre, 80)], ['Tone', words(body.tone, 80)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}\n`).join('');
+    return {
+        schema: SUGGESTION_SCHEMA,
+        prompt: `Suggest who is in this comic and where it happens, so an artist can draw them the same way in every panel.
+
+STORY: ${premise}
+${extra}
+Include everyone the story mentions, with the names it gives them. Pets and creatures that matter count as people. Add someone only when the story cannot work without them.
+Make each one easy to tell apart by shape and color. Do not use characters, brands or real people from anywhere else unless the story names them.
+At most four people and two places. Write in ${words(body.language, 40) || 'English'}.`,
+    };
+};
+
+export const tidySuggestion = (answer: any): CastSuggestion => {
+    const items = (value: any): any[] => Array.isArray(value) ? value : [];
+    const people = items(answer?.people).slice(0, 6).map(p => ({ name: words(p?.name, 80), description: words(p?.description), under18: p?.under18 === true })).filter(p => p.description);
+    const places = items(answer?.places).slice(0, 4).map(p => ({ name: words(p?.name, 80), description: words(p?.description), landmarks: items(p?.landmarks).slice(0, 6).map(l => words(l, 120)).filter(Boolean) })).filter(p => p.description);
+    if (!people.length || !places.length) throw new AiError('failed', 'The suggestion came back incomplete. Please try again.');
+    return { people, places };
+};
+
 // ── Storyboard ──────────────────────────────────────────────────────────────
 
 export const SHOTS = ['wide', 'full', 'medium', 'close-up', 'over-the-shoulder', 'high-angle', 'low-angle'];

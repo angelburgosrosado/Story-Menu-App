@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { StoredPicture } from './ComicPage';
-import { drawSheet, drawSheets, minorsAllowed, planStory } from './make';
-import { Confirm, Languages, Problem, ScreenProps } from './parts';
-import { ART_STYLES, missingForPlan, newMember, newPlace, newSheet, PANEL_COUNTS, removeMember, removePlace, replaceIn } from './story';
+import { drawSheet, drawSheets, minorsAllowed, planStory, suggestCast } from './make';
+import { StoryOptions } from './Options';
+import { Confirm, Problem, ScreenProps } from './parts';
+import { missingForPlan, newMember, newPlace, newSheet, removeMember, removePlace, replaceIn } from './story';
 import type { CastMember, Place } from './types';
 
 /** Landmarks are typed as one line, so commas can be typed freely */
@@ -63,6 +64,13 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
             {!!story.minors && all.some(x => x.photos.length) && !!providers && !minorsAllowed(providers, 'image') && (
                 <div className="notice"><p>Photos of children aren’t sent to the drawing service. It draws from your words instead, so describe hair, clothes and colors.</p></div>
             )}
+            {!all.length && !!story.premise.trim() && (
+                <section className="card stack">
+                    <p>{busy.has('suggest') ? 'Reading your idea and working out who is in it and where it happens.' : 'Nobody is here yet. The writer can suggest the cast and places from your idea, and you change whatever you like.'}</p>
+                    <Problem error={errors.suggest} signIn={signIn} />
+                    <div className="buttons"><button type="button" className="btn main" disabled={busy.has('suggest')} onClick={signedIn(() => { void suggestCast(session); })}>{busy.has('suggest') ? 'Suggesting the cast' : 'Suggest the cast and places'}</button></div>
+                </section>
+            )}
             <div className="cards">
                 {story.cast.map((c, i) => (
                     <section key={c.id} className="card flush" aria-label={c.name || `Character ${i + 1}`}>
@@ -102,11 +110,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
             <section className="card stack">
                 <h2>The story</h2>
                 <label className="field">What happens?<textarea rows={3} maxLength={4000} value={story.premise} onChange={e => session.update(s => ({ ...s, premise: e.target.value }))} /></label>
-                <div className="trio">
-                    <label className="field">Drawing style<select value={story.artStyle} onChange={e => session.update(s => ({ ...s, artStyle: e.target.value }))}>{Object.keys(ART_STYLES).map(n => <option key={n}>{n}</option>)}</select></label>
-                    <label className="field">Length<select value={story.panelCount} onChange={e => session.update(s => ({ ...s, panelCount: Number(e.target.value) }))}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>
-                    <Languages label="Written in" value={story.language} disabled={story.panels.length > 0} onPick={language => session.update(s => ({ ...s, language, readIn: language }))} />
-                </div>
+                <StoryOptions session={session} view={view} withStyle />
                 <Problem error={errors.plan} signIn={signIn} />
                 <div className="buttons">
                     {undrawn > 0 && <button type="button" className="btn main" disabled={drawing} onClick={signedIn(() => { void drawSheets(session, providers); })}>{drawing ? 'Drawing the cast and places' : 'Draw the cast and places'}</button>}

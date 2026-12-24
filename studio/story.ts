@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import type { CastMember, Panel, Photo, Place, PublicStory, SetAside, Shot, Side, Story, Time } from './types';
+import type { CastMember, Panel, Photo, Place, PublicStory, SetAside, Shot, Side, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -8,13 +8,47 @@ export const SHOTS: Record<Shot, string> = {
 export const SIDES: Side[] = ['left', 'center', 'right'];
 export const SIDE_NAMES: Record<Side, string> = { left: 'Left', center: 'Middle', right: 'Right' };
 export const TIMES: Record<Time, string> = { day: 'Day', evening: 'Evening', night: 'Night' };
+/** What the artist is told for each picture style. Names are saved with stories, so change the words but keep the names. */
 export const ART_STYLES: Record<string, string> = {
     'Bold ink and flat color': 'comic book illustration, bold clean ink outlines, flat bright colors',
-    'Soft watercolor': 'storybook illustration, soft watercolor washes, fine ink outlines',
-    'Black and white manga': 'black and white manga, crisp ink lines, screentone shading',
+    'Soft watercolor': 'loose watercolor storybook, wet pale washes bleeding at the edges, visible white paper, thin pencil lines, simple gentle faces',
+    'Color anime': 'hand-drawn color anime film, clean line art, soft cel shading, lush painted background',
+    'Black and white manga': 'black and white manga, crisp ink lines, gray screentone dots, strong shadow shapes, strictly black, white and gray with no color at all',
+    '3D cartoon film': '3D animated family film, soft rounded shapes, detailed materials, warm cinematic light',
     'Classic newspaper strip': 'classic newspaper comic strip, simple rounded ink shapes, limited color palette',
-    'Painted graphic novel': 'painted graphic novel, rich brushwork, dramatic light',
+    'Painted graphic novel': 'painted graphic novel, thick visible brush strokes, loose gouache, bold color blocks, dramatic light and deep shadow, no outlines',
+    'Vintage superhero': '1960s comic book print, large visible halftone dots, thick black ink, only flat red, yellow, blue and black',
+    'Realistic comic': 'realistic comic art, lifelike proportions and faces, detailed ink cross-hatching, muted natural color',
+    'Noir ink': 'noir comic, pure black and white ink, huge solid black shadows, hard light, no gray and no color except one small accent of red',
+    'Cut paper': 'cut-paper collage, flat simple shapes cut from colored construction paper, layered with drop shadows, no drawn lines, no realistic detail',
+    'Block world': '3D world built entirely from cubes, blocky characters and scenery, low-resolution square textures',
+    'Pixel art': '16-bit pixel art, crisp square pixels, limited palette, no smoothing',
+    'Retro science fiction': '1970s science fiction poster, airbrushed gradients, heavy film grain, only teal, orange, cream and black, graphic shapes',
+    'Simple lines': 'minimalist line drawing, very few clean lines, two flat colors, a lot of empty white space',
 };
+export const DEFAULT_STYLE = 'Bold ink and flat color';
+
+/** Choices that may be left open. The first option of each list on screen is "any". */
+export const COLORS: Record<string, string> = {
+    'Bright': 'bright, saturated colors', 'Soft pastels': 'soft pastel colors', 'Warm': 'warm golden and red colors', 'Cool': 'cool blue and green colors',
+    'Muted': 'muted, earthy colors', 'Neon at night': 'dark scenes lit by neon pink and cyan', 'Black and white': 'black, white and gray only, no color at all',
+};
+export const GENRES = ['Adventure', 'Superhero', 'Mystery', 'Science fiction', 'Fantasy', 'Spooky', 'Comedy', 'History', 'Everyday life', 'After the end', 'True story'];
+export const MOODS = ['Action-packed', 'Funny', 'Warm and wholesome', 'Thoughtful', 'Dramatic', 'Mysterious', 'Quippy'];
+export const READERS: Record<string, string> = {
+    'Young children': 'Young children, simple short sentences.', 'Older children': 'Children of 8 to 12.', 'Teenagers': 'Teenagers.', 'Grown-ups': 'Grown-ups.',
+};
+
+/** Styles that only work in their own colors, so the color choice does not apply to them */
+export const OWN_COLORS = ['Black and white manga', 'Noir ink', 'Vintage superhero', 'Retro science fiction', 'Simple lines'];
+
+/** Style and colors in one line for the artist */
+export const artDirection = ({ artStyle, colors }: Pick<Story, 'artStyle' | 'colors'>): string =>
+    [ART_STYLES[artStyle] || ART_STYLES[DEFAULT_STYLE], colors && !OWN_COLORS.includes(artStyle) && COLORS[colors] && `Colors: ${COLORS[colors]}`].filter(Boolean).join('. ');
+/** Who the story is for. The rule about children comes first, so nothing can push it out. */
+export const audienceFor = ({ cast, readers }: Pick<Story, 'cast' | 'readers'>): string =>
+    [cast.some(c => c.under18) && 'Some characters are children, so keep every scene safe and wholesome.', readers && READERS[readers]].filter(Boolean).join(' ');
+
 export const PANEL_COUNTS = [4, 6, 8, 12, 16, 24];
 export const MAX_PHOTOS = 8;
 const MAX_REFERENCES = 9;
@@ -23,7 +57,7 @@ export const newId = (): string => crypto.randomUUID();
 
 export const newStory = (): Story => ({
     id: newId(), title: '', premise: '', minors: null, language: 'en-US', readIn: 'en-US', readAloud: false,
-    artStyle: Object.keys(ART_STYLES)[0], panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
+    artStyle: DEFAULT_STYLE, colors: '', genre: '', mood: '', readers: '', panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
 });
 
 const drawn = { photos: [], sheet: null, previous: null, fromPhoto: false, kept: false };
@@ -56,6 +90,32 @@ export const applyReading = (story: Story, reading: any, sent: Photo[]): Story =
             return at < 0 ? photo : { ...photo, label: reading.photos?.[at]?.summary || photo.label };
         }),
     };
+};
+
+/** Turns cast and places suggested from the idea into ones that can be edited and drawn. What the person added meanwhile stays. */
+export const applySuggestion = (story: Story, suggestion: any): Story => ({
+    ...story,
+    cast: story.cast.length ? story.cast : ((suggestion.people || []) as any[]).map(p => newMember({ name: p.name, description: p.description, under18: !!p.under18 })),
+    places: story.places.length ? story.places : ((suggestion.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks })),
+});
+
+/** Pictures a story needs: every panel, and one reference drawing for each person and place */
+export const picturesNeeded = (s: Story): number => (s.panels.length || s.panelCount) + (s.cast.length || 2) + (s.places.length || 1);
+
+/** Where someone left off, and how to say it */
+export const progressOf = (s: Story): { step: Step; text: string } => {
+    const drawn = s.panels.filter(p => p.picture).length;
+    if (s.panels.length && drawn === s.panels.length) return { step: 'share', text: `Finished, ${drawn} panels` };
+    if (drawn) return { step: 'draw', text: `${drawn} of ${s.panels.length} panels drawn` };
+    if (s.panels.length) return { step: 'board', text: 'Storyboard planned' };
+    if (s.cast.length || s.places.length) return { step: 'cast', text: 'Choosing the cast' };
+    return { step: 'photos', text: 'Just started' };
+};
+/** The picture that stands for a story in a list */
+export const coverOf = (s: Story): { file: string; kind: 'drawing' | 'photo' } | null => {
+    const drawing = s.panels.find(p => p.picture)?.picture || [...s.cast, ...s.places].find(x => x.sheet)?.sheet;
+    if (drawing) return { file: drawing, kind: 'drawing' };
+    return s.photos[0] ? { file: s.photos[0].id, kind: 'photo' } : null;
 };
 
 /** What still has to be filled in before the story can be planned, or null */

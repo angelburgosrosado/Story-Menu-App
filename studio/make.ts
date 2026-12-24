@@ -3,7 +3,7 @@ import * as api from './api';
 import { fromDataUrl, shrink, toDataUrl, toWav } from './pictures';
 import type { Session } from './session';
 import {
-    applyReading, applyStoryboard, applyTranslation, ART_STYLES, childNote, linesToTranslate, MAX_PHOTOS, missingForPlan, newPicture, newSheet, numberLines,
+    applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, childNote, linesToTranslate, MAX_PHOTOS, missingForPlan, newPicture, newSheet, numberLines,
     planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords,
 } from './story';
 import type { CastMember, Place, Story } from './types';
@@ -53,7 +53,7 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
     const cast = kind === 'cast' ? [item as CastMember] : [];
     const url = await api.drawPicture({
         type: kind === 'cast' ? 'character-sheet' : 'place-sheet',
-        artStyle: ART_STYLES[story.artStyle], aspectRatio: '4:3',
+        artStyle: artDirection(story), aspectRatio: '4:3',
         ...(kind === 'places' && { places: [{ id, name: item.name, description: item.description, landmarks: (item as Place).landmarks }] }),
         prompt: kind === 'cast' ? [`CHARACTER: ${item.name}. ${item.description}`, safetyFor(cast)].filter(Boolean).join('\n') : `Name of the place: ${item.name}.`,
         ...(photos.length && { references: photos.map(image => ({ role: 'photo', id, name: item.name, image })) }),
@@ -70,6 +70,14 @@ export const drawSheets = (session: Session, providers: api.Providers | null) =>
     for (const [kind, { id }] of todo(session.story)) if (!await drawSheet(session, kind, id, providers)) return;
 });
 
+/** Names and describes who and where from the idea alone, for a story without photos */
+export const suggestCast = (session: Session) => session.run('suggest', async () => {
+    const { story } = session;
+    need(story.premise.trim() ? null : 'Say what happens in the story first.');
+    const suggestion = await api.suggestCast({ premise: story.premise, genre: story.genre, tone: story.mood, language: languageName(story.language) });
+    session.update(s => applySuggestion(s, suggestion));
+});
+
 export const planStory = (session: Session) => session.run('plan', async () => {
     const { story } = session;
     need(missingForPlan(story));
@@ -77,7 +85,7 @@ export const planStory = (session: Session) => session.run('plan', async () => {
         premise: story.premise, panelCount: story.panelCount, language: languageName(story.language),
         cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
-        ...(story.cast.some(c => c.under18) && { audience: 'All ages. Some characters are children, so keep every scene safe and wholesome.' }),
+        genre: story.genre, tone: story.mood, audience: audienceFor(story),
     });
     session.update(s => applyStoryboard(s, board));
 });
@@ -93,7 +101,7 @@ export const drawPanel = (session: Session, id: string) => session.run(`panel:${
     const fromPhoto = references.some(r => r.fromPhoto);
     const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
     const url = await api.drawPicture({
-        type: 'panel', artStyle: ART_STYLES[story.artStyle], aspectRatio: ratioOf(story.panels, id),
+        type: 'panel', artStyle: artDirection(story), aspectRatio: ratioOf(story.panels, id),
         panel: { placeId: panel.placeId, shot: panel.shot, time: panel.time, characters: panel.characters, action: panel.action },
         cast: people.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),

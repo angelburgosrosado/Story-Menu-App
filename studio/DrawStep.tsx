@@ -1,26 +1,33 @@
-import React, { useEffect, useState } from 'react';
-import { WordFields } from './BoardStep';
-import { AllPaths } from './Choice';
+/** The page editor: the pages at the side, the open page in the middle, and everything about the selected panel beside it. */
+import React, { useEffect, useRef, useState } from 'react';
 import { ComicPage, Lettering, StoredPicture } from './ComicPage';
 import { CoverWords } from './Covers';
+import { Icon } from './Icon';
 import { drawPanel, drawRest, findHeads, stopDrawing } from './make';
+import { comicPages, titleOnPage } from './pages';
+import { PanelSettings, Tools } from './PanelSettings';
 import { Problem, ScreenProps } from './parts';
 import { Sketch } from './Sketch';
-import { changePanel, COVERS, coversOf, describePlan, isCover, letteringOf, newPicture, placeCharacter, planChanged, SIDES } from './story';
+import { changePanel, COVERS, coversOf, describePlan, isCover, letteringOf, newPicture, planChanged } from './story';
 import type { CoverKind, Panel } from './types';
 
-const KINDS = Object.keys(COVERS) as CoverKind[];
+const ZOOMS = [50, 75, 100, 125, 150, 200];
 
 export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, signIn }) => {
     const { story, busy, errors } = view;
     const next = story.panels.findIndex(p => !p.picture);
     const [picked, setPicked] = useState('');
     const [stopping, setStopping] = useState(false);
+    const [zoom, setZoom] = useState(100);
+    const [words, setWords] = useState(true);
+    const film = useRef<HTMLDivElement>(null);
     useEffect(() => { if (account) void findHeads(session); }, [session, account]);
     const covers = coversOf(story);
     const cover = isCover(picked) ? picked : null;
     const index = Math.max(0, picked ? story.panels.findIndex(p => p.id === picked) : next < 0 ? 0 : next);
     const panel = cover ? covers[cover] : story.panels[index];
+    const selected = panel?.id;
+    useEffect(() => { film.current?.querySelector('[aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); }, [selected]);
     if (!panel) return (
         <main>
             <div className="intro"><h1 className="display small">Draw the page</h1><p>Plan the storyboard first. Then each panel is drawn here.</p></div>
@@ -28,83 +35,92 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
         </main>
     );
 
+    const pages = comicPages(story);
+    const page = Math.max(0, pages.findIndex(p => p.includes(panel)));
+    const asks = !!story.choice && !cover && pages[page].some(p => !p.path) && !pages[page + 1]?.some(p => !p.path);
     const drawing = (p: Panel) => busy.has(`panel:${p.id}`);
     const anyDrawing = [...story.panels, covers.front, covers.back].some(drawing), rest = busy.has('rest');
     const left = story.panels.filter(p => !p.picture).length;
     const change = (over: Partial<Panel>) => session.update(s => changePanel(s, panel.id, p => ({ ...p, ...over })));
     const draw = (id: string) => { if (!account) return signIn(); setPicked(id); void drawPanel(session, id); };
     const failed = story.panels.findIndex(p => errors[`panel:${p.id}`]);
-    const changed = planChanged(story, panel);
+    const step = (by: -1 | 1) => setZoom(z => ZOOMS[ZOOMS.indexOf(z) + by] || z);
+    const name = (p: Panel) => isCover(p.id) ? COVERS[p.id] : `Panel ${story.panels.indexOf(p) + 1}`;
+
+    const art = (p: Panel) => p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" />;
+    const tag = (p: Panel) => drawing(p) ? 'Drawing' : planChanged(story, p) ? 'Plan changed' : p.kept ? 'Kept' : '';
+    const coverThumb = (kind: CoverKind) => (
+        <button type="button" aria-pressed={cover === kind} onClick={() => setPicked(kind)}><span className="mini mini-cover">{art(covers[kind])}</span>{COVERS[kind]}</button>
+    );
 
     return (
-        <main>
-            <div className="split">
-                <div className="page-column">
-                    <AllPaths panels={story.panels} choice={story.choice} page={(panels: Panel[]) => <ComicPage panels={panels} render={(p: Panel) => { const i = story.panels.indexOf(p); return (
-                        <button type="button" className={`comic-panel ${p.picture ? '' : 'pencil'}`} aria-pressed={p.id === panel.id} aria-label={`Panel ${i + 1}. ${describePlan(story, p)}`} onClick={() => setPicked(p.id)}>
-                            {p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" />}
-                            <Lettering words={letteringOf(p)} />
-                            {(drawing(p) || p.kept || planChanged(story, p)) && <span className="tag">{drawing(p) ? 'Drawing' : planChanged(story, p) ? 'Plan changed' : 'Kept'}</span>}
-                        </button>
-                    ); }} />}>
-                        {story.choice && <div className="crossroads"><h2 dir="auto">{story.choice.question}</h2><button type="button" className="link" onClick={() => go('board')}>Change the question or the answers</button></div>}
-                    </AllPaths>
-                    <section className="covers" aria-label="Covers">
-                        {KINDS.map(kind => {
-                            const c = covers[kind];
-                            return (
-                                <button key={kind} type="button" className={`comic-panel book-cover ${c.picture ? '' : 'pencil'}`} aria-pressed={cover === kind} aria-label={`${COVERS[kind]}. ${describePlan(story, c)}`} onClick={() => setPicked(kind)}>
-                                    {c.picture ? <StoredPicture load={session.file} id={c.picture} alt="" /> : <Sketch story={story} panel={c} label="" />}
-                                    <CoverWords kind={kind} title={story.title} line={c.caption} />
-                                    <span className="tag">{drawing(c) ? 'Drawing' : planChanged(story, c) ? 'Plan changed' : c.kept ? 'Kept' : c.picture ? '' : COVERS[kind]}</span>
-                                </button>
-                            );
-                        })}
-                    </section>
-                </div>
-                <aside className="stack">
-                    <div className="intro"><h1 className="display small">Draw the page</h1>
+        <main className="editor">
+            <Tools session={session} story={story} panel={panel} cover={!!cover} pick={setPicked} />
+            <nav className="pages" aria-label="Pages">
+                {coverThumb('front')}
+                {pages.map((panels, i) => (
+                    <button key={panels[0].id} type="button" aria-pressed={!cover && i === page} onClick={() => setPicked(panels[0].id)}>
+                        <span className="mini"><ComicPage panels={panels} render={(p: Panel) => <span className="mini-panel">{art(p)}</span>} /></span>Page {i + 1}
+                    </button>
+                ))}
+                {coverThumb('back')}
+            </nav>
+            <div className="canvas">
+                <div className="canvas-bar">
+                    <div><h1>{cover ? COVERS[cover] : `Page ${page + 1} of ${pages.length}`}</h1>
                         <p role="status">{anyDrawing ? 'Drawing now. You can keep working on the words.' : left ? `${left} ${left === 1 ? 'panel is' : 'panels are'} still in pencil.` : 'Every panel is drawn.'}</p></div>
-                    {failed >= 0 && (cover || failed !== index) && <div className="notice" role="alert"><p>Panel {failed + 1} couldn’t be drawn.</p><button type="button" className="btn" onClick={() => setPicked(story.panels[failed].id)}>See panel {failed + 1}</button></div>}
-                    {next >= 0 ? (
-                        <div className="buttons">
-                            {rest ? <button type="button" className="btn main" disabled={stopping} onClick={() => { stopDrawing(session); setStopping(true); }}>{stopping ? 'Stopping after this panel' : 'Stop after this panel'}</button> : <>
-                                <button type="button" className="btn main" disabled={anyDrawing} onClick={() => draw(story.panels[next].id)}>Draw panel {next + 1}</button>
-                                {left > 1 && <button type="button" className="btn" disabled={anyDrawing} onClick={() => { if (!account) return signIn(); setStopping(false); void drawRest(session); }}>Draw all {left}</button>}
-                            </>}
-                        </div>
-                    ) : !anyDrawing && <div className="buttons"><button type="button" className="btn main" onClick={() => go('share')}>Finish the comic</button>
-                        {KINDS.filter(kind => !covers[kind].picture && cover !== kind).slice(0, 1).map(kind => <button key={kind} type="button" className="btn" onClick={() => setPicked(kind)}>Add a {COVERS[kind].toLowerCase()}</button>)}</div>}
-                    <section className="card stack" aria-label={cover ? COVERS[cover] : `Panel ${index + 1}`}>
-                        <h2>{cover ? COVERS[cover] : `Panel ${index + 1}`}</h2>
-                        <Problem error={errors[`panel:${panel.id}`]} signIn={signIn} />
-                        <div className="buttons">
-                            {panel.picture && <button type="button" className="btn keep" aria-pressed={panel.kept} disabled={drawing(panel)} onClick={() => change({ kept: !panel.kept })}>{panel.kept ? 'Kept' : 'Keep'}</button>}
-                            <button type="button" className="btn" disabled={panel.kept || anyDrawing} onClick={() => draw(panel.id)}>{drawing(panel) ? 'Drawing' : panel.picture ? 'Redraw' : cover ? 'Draw this cover' : 'Draw this panel'}</button>
-                            {panel.previous && !panel.kept && <button type="button" className="btn" disabled={drawing(panel)} onClick={() => { const { file, fromPhoto, drawnFrom } = panel.previous!; change(newPicture(panel, file, fromPhoto, drawnFrom)); }}>Use the other drawing</button>}
-                            {!cover && <button type="button" className="btn" onClick={() => go('board')}>Change the plan</button>}
-                        </div>
-                        <p>{panel.kept ? `Kept ${cover ? 'covers' : 'panels'} are never redrawn. Press Kept to unlock it.` : drawing(panel) ? (cover ? 'Drawing from the cast and the place.' : 'Drawing from the cast, the place and the panel before it.')
-                            : changed ? 'The plan, the cast or the place changed after this was drawn. Redraw it to match.' : panel.picture ? `Happy with it? Keep it, or redraw only this ${cover ? 'cover' : 'panel'}.` : cover ? 'Covers are optional. Each one is one more picture.' : 'Still a pencil plan.'}</p>
-                        {cover ? <>
-                            {cover === 'front' && <label className="field">Title<input value={story.title} maxLength={120} placeholder="Give it a title" onChange={e => session.update(s => ({ ...s, title: e.target.value }))} /></label>}
-                            {cover === 'front' ? <label className="field">Line at the bottom<input value={panel.caption} maxLength={120} placeholder="Written by Ana" onChange={e => change({ caption: e.target.value })} /></label>
-                                : <label className="field">Words on the back<textarea rows={3} maxLength={400} value={panel.caption} placeholder="A line or two that makes people want to read it." onChange={e => change({ caption: e.target.value })} /></label>}
-                            <label className="field">What the picture shows<textarea rows={3} maxLength={1000} value={panel.action} onChange={e => change({ action: e.target.value })} /></label>
-                            <fieldset className="choice"><legend>Who is on it</legend>
-                                {story.cast.map(c => (
-                                    <label key={c.id} className="check"><input type="checkbox" checked={panel.characters.some(p => p.id === c.id)} onChange={e => {
-                                        const free = [SIDES[0], SIDES[2], SIDES[1]].find(side => !panel.characters.some(p => p.side === side)) || 'center';
-                                        change(placeCharacter(panel, c.id, e.target.checked ? free : null));
-                                    }} /><span>{c.name || 'Someone'}</span></label>
-                                ))}
-                            </fieldset>
-                            {story.places.length > 1 && <label className="field">Where<select value={panel.placeId} onChange={e => change({ placeId: e.target.value })}>{story.places.map(p => <option key={p.id} value={p.id}>{p.name || 'A place'}</option>)}</select></label>}
-                        </> : <WordFields panel={panel} change={change} speakers={story.cast.filter(c => panel.characters.some(p => p.id === c.id))} />}
-                        <p className="quiet">Words sit on top of the art, so changing them never costs a redraw.</p>
-                    </section>
-                </aside>
+                    <div className="zoom" role="group" aria-label="Size of the page">
+                        <button type="button" className="tool" aria-label="Smaller" disabled={zoom === ZOOMS[0]} onClick={() => step(-1)}><Icon name="minus" /></button>
+                        <span>{zoom}%</span>
+                        <button type="button" className="tool" aria-label="Larger" disabled={zoom === ZOOMS[ZOOMS.length - 1]} onClick={() => step(1)}><Icon name="plus" /></button>
+                    </div>
+                    <button type="button" className="btn" aria-pressed={words} onClick={() => setWords(!words)}><Icon name="bubble" />Words</button>
+                    {rest ? <button type="button" className="btn main" disabled={stopping} onClick={() => { stopDrawing(session); setStopping(true); }}>{stopping ? 'Stopping after this panel' : 'Stop after this panel'}</button>
+                        : next >= 0 ? <>
+                            {left > 1 && <button type="button" className="btn" disabled={anyDrawing} onClick={() => { if (!account) return signIn(); setStopping(false); void drawRest(session); }}>Draw all {left}</button>}
+                            <button type="button" className="btn main" disabled={anyDrawing} onClick={() => draw(story.panels[next].id)}>Draw panel {next + 1}</button>
+                        </> : !anyDrawing && <button type="button" className="btn main" onClick={() => go('share')}>Finish the comic</button>}
+                </div>
+                {failed >= 0 && (cover || failed !== index) && <div className="notice bar-notice" role="alert"><p>Panel {failed + 1} couldn’t be drawn.</p><button type="button" className="btn" onClick={() => setPicked(story.panels[failed].id)}>See panel {failed + 1}</button></div>}
+                <div className="table">
+                    <div className="artboard" style={{ '--zoom': zoom / 100 } as React.CSSProperties}>
+                        {cover ? (
+                            <div className={`comic-panel book-cover ${panel.picture ? '' : 'pencil'}`} role="img" aria-label={`${COVERS[cover]}. ${describePlan(story, panel)}`}>
+                                {art(panel)}
+                                {words && <CoverWords kind={cover} title={story.title} line={panel.caption} />}
+                                {tag(panel) && <span className="tag">{tag(panel)}</span>}
+                            </div>
+                        ) : <>
+                            {page === 0 && titleOnPage(story) && <p className="page-title" dir="auto">{story.title}</p>}
+                            <ComicPage panels={pages[page]} render={(p: Panel) => (
+                                <button type="button" className={`comic-panel ${p.picture ? '' : 'pencil'}`} aria-pressed={p.id === panel.id} aria-label={`${name(p)}. ${describePlan(story, p)}`} onClick={() => setPicked(p.id)}>
+                                    {art(p)}
+                                    {words && <Lettering words={letteringOf(p)} />}
+                                    {tag(p) && <span className="tag">{tag(p)}</span>}
+                                </button>
+                            )} />
+                            {asks && <div className="crossroads"><h2 dir="auto">{story.choice!.question}</h2><button type="button" className="link" onClick={() => go('board')}>Change the question or the answers</button></div>}
+                        </>}
+                    </div>
+                </div>
+                <div className="film" ref={film} role="group" aria-label="All panels">
+                    {story.panels.map((p, i) => <button key={p.id} type="button" aria-label={`Panel ${i + 1}`} aria-pressed={p.id === panel.id} onClick={() => setPicked(p.id)}>{art(p)}<span>{i + 1}</span></button>)}
+                </div>
             </div>
+            <aside className="settings" aria-label={`Settings for ${name(panel).toLowerCase()}`}>
+                <div className="settings-body">
+                    <h2 className="display small">{name(panel)}</h2>
+                    <Problem error={errors[`panel:${panel.id}`]} signIn={signIn} />
+                    <p>{panel.kept ? `Kept ${cover ? 'covers' : 'panels'} are never redrawn. Press Kept to unlock it.` : drawing(panel) ? (cover ? 'Drawing from the cast and the place.' : 'Drawing from the cast, the place and the panel before it.')
+                        : planChanged(story, panel) ? 'The plan, the cast or the place changed after this was drawn. Redraw it to match.' : panel.picture ? `Happy with it? Keep it, or redraw only this ${cover ? 'cover' : 'panel'}.` : cover ? 'Covers are optional. Each one is one more picture.' : 'Still a pencil plan.'}</p>
+                    <PanelSettings session={session} story={story} panel={panel} cover={cover} />
+                </div>
+                <div className="settings-foot">
+                    {panel.previous && !panel.kept && <button type="button" className="btn wide" disabled={drawing(panel)} onClick={() => { const { file, fromPhoto, drawnFrom } = panel.previous!; change(newPicture(panel, file, fromPhoto, drawnFrom)); }}>Use the other drawing</button>}
+                    <button type="button" className={`btn ${panel.picture ? '' : 'wide'}`} disabled={panel.kept || anyDrawing} onClick={() => draw(panel.id)}><Icon name="redraw" />{drawing(panel) ? 'Drawing' : panel.picture ? 'Redraw' : cover ? 'Draw this cover' : 'Draw this panel'}</button>
+                    {panel.picture && <button type="button" className="btn keep" aria-pressed={panel.kept} disabled={drawing(panel)} onClick={() => change({ kept: !panel.kept })}>{panel.kept ? 'Kept' : 'Keep it'}</button>}
+                </div>
+            </aside>
         </main>
     );
 };

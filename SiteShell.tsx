@@ -1,5 +1,5 @@
 /** The bar and footer around every page outside the Studio. */
-import '@fontsource-variable/anybody/standard.css';
+import '@fontsource/bowlby-one';
 import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
 import '@fontsource/comic-neue/700.css';
 import './studio/studio.css';
@@ -16,20 +16,18 @@ export const showSection = (id: string) => requestAnimationFrame(() => {
 });
 
 export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: string) => void; children: React.ReactNode }> = ({ view, signedIn, go, children }) => (
-    <div className="studio site">
-        <header className="bar">
-            <div>
-                <button type="button" className="brand display" onClick={() => go('home')}>Story.Menu</button>
-                <nav className="sections" aria-label="About Story.Menu">
-                    {SECTIONS.map(([id, name]) => <button key={id} type="button" className="tab" onClick={() => { go('home'); showSection(id); }}>{name}</button>)}
-                </nav>
-                <nav aria-label="Your account">
-                    {signedIn ? <button type="button" className="btn main" onClick={() => go('studio')}>Open the Studio</button> : <>
-                        <button type="button" className="tab" aria-current={view === 'login' ? 'page' : undefined} onClick={() => go('login')}>Sign in</button>
-                        {view !== 'signup' && <button type="button" className="btn main" onClick={() => go('signup')}>Start free</button>}
-                    </>}
-                </nav>
-            </div>
+    <div className="studio pop site">
+        <header className="masthead-bar">
+            <button type="button" className="brand display" onClick={() => go('home')}>Story.Menu</button>
+            <nav className="sections" aria-label="About Story.Menu">
+                {SECTIONS.map(([id, name]) => <button key={id} type="button" className="link" onClick={() => { go('home'); showSection(id); }}>{name}</button>)}
+            </nav>
+            <nav aria-label="Your account">
+                {signedIn ? <button type="button" className="btn main" onClick={() => go('studio')}>Open the Studio</button> : <>
+                    <button type="button" className="link" aria-current={view === 'login' ? 'page' : undefined} onClick={() => go('login')}>Sign in</button>
+                    {view !== 'signup' && <button type="button" className="btn main" onClick={() => go('signup')}>Start free</button>}
+                </>}
+            </nav>
         </header>
         {children}
         <footer className="foot">

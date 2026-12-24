@@ -476,6 +476,22 @@ export const withDeviceParts = (saved: Story, local: Story | undefined): Story =
     };
 };
 
+/** An earlier version of the plan and the words, with every drawing, recording and translation made since */
+export const withDrawings = (earlier: Story, now: Story): Story => {
+    const keep = <T extends { id: string }>(items: T[], latest: T[], parts: (x: T) => Partial<T>) =>
+        items.map(item => { const x = latest.find(l => l.id === item.id); return x ? { ...item, ...parts(x) } : item; });
+    const sheet = ({ sheet, previous, fromPhoto, kept }: CastMember | Place) => ({ sheet, previous, fromPhoto, kept });
+    const art = ({ picture, previous, drawnFrom, fromPhoto, kept, narration, heads }: Panel) => ({ picture, previous, drawnFrom, fromPhoto, kept, narration, heads });
+    const covers = earlier.covers && now.covers ? { front: { ...earlier.covers.front, ...art(now.covers.front) }, back: { ...earlier.covers.back, ...art(now.covers.back) } }
+        : now.covers?.front.picture || now.covers?.back.picture ? now.covers : earlier.covers;
+    return {
+        ...earlier, photos: now.photos, translations: now.translations, readIn: now.readIn, readAloud: now.readAloud,
+        // A "yes" about children is never undone by accident
+        minors: now.minors || earlier.minors,
+        cast: keep<CastMember>(earlier.cast, now.cast, sheet), places: keep<Place>(earlier.places, now.places, sheet), panels: keep(earlier.panels, now.panels, art), covers,
+    };
+};
+
 /** Files the account keeps a copy of */
 export const accountFiles = (s: Story): string[] => [...new Set([
     ...s.cast.flatMap(c => [c.sheet, c.reused?.file]), ...s.places.map(p => p.sheet), ...drawnParts(s).flatMap(p => [p.picture, p.narration?.file]),

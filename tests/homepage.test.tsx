@@ -18,11 +18,12 @@ describe('an idea from the homepage', () => {
     it('waits through signing up, then goes to the Studio once', () => {
         const go = vi.fn();
         render(<Home signedIn={false} onNavigate={go} />);
-        fireEvent.change(screen.getByLabelText('What happens in it?'), { target: { value: ' A fox finds a dragon ' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Make this comic' }));
+        fireEvent.change(screen.getByLabelText('So, what happens?'), { target: { value: ' A fox finds a dragon ' } });
+        fireEvent.click(screen.getByRole('button', { name: '8 panels' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Draw it!' }));
         expect(go).toHaveBeenCalledWith('signup');
         expect(sessionStorage.getItem('story_menu_page')).toBe('start');
-        expect(takeIdea()).toEqual({ premise: 'A fox finds a dragon', artStyle: undefined });
+        expect(takeIdea()).toEqual({ premise: 'A fox finds a dragon', artStyle: undefined, panelCount: 8 });
         expect(takeIdea()).toBeNull();
     });
     it('goes straight to the Studio for someone signed in, with the style they picked', () => {
@@ -32,7 +33,7 @@ describe('an idea from the homepage', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Start in this style' }));
         expect(go).toHaveBeenCalledWith('studio');
         const idea = takeIdea();
-        expect(idea).toEqual({ premise: undefined, artStyle: 'Soft watercolor' });
+        expect(idea).toEqual({ premise: undefined, artStyle: 'Soft watercolor', panelCount: 6 });
         expect(ART_STYLES).toHaveProperty(idea!.artStyle!);
     });
     it('is ignored when it is empty or unreadable', () => {
@@ -46,7 +47,7 @@ describe('an idea from the homepage', () => {
 describe('the comics to read', () => {
     it('shows the one that was picked, described for people who cannot see it', () => {
         render(<Home signedIn={false} onNavigate={vi.fn()} />);
-        fireEvent.click(screen.getByRole('button', { name: /The Clockwork Team$/ }));
+        fireEvent.click(screen.getByRole('button', { name: /clock tower ?The Clockwork Team$/ }));
         expect(screen.getByAltText(/the town clock chimed again/)).toBeTruthy();
         expect(screen.queryByAltText(/watched over by two new friends/)).toBeNull();
     });

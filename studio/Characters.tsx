@@ -33,15 +33,15 @@ const Portrait: React.FC<{ character: Character }> = ({ character: { comic, memb
     return <span className="portrait"><StoredPicture load={load} id={member.sheet!} alt="" /></span>;
 };
 
-/** Shows nothing until there is somebody to pick */
-export const Characters: React.FC<{ session: Session; view: SessionView; account: Account | null }> = ({ session, view: { story, busy, errors }, account }) => {
-    const [all, setAll] = useState(false);
+/** Shows nothing, or `empty`, until there is somebody to pick */
+export const Characters: React.FC<{ session: Session; view: SessionView; account: Account | null; everyone?: boolean; empty?: React.ReactNode }> = ({ session, view: { story, busy, errors }, account, everyone, empty }) => {
+    const [all, setAll] = useState(!!everyone);
     const known = useCharacters(account, session.id);
     const others = known.filter(c => !hasCharacter(story, c.key));
-    if (!others.length) return null;
+    if (!others.length) return <>{empty}</>;
     return (
-        <section className="characters" aria-label="Your characters">
-            <div className="heading"><h2>Use someone again</h2><p className="quiet">They look the same as in your earlier comic.</p></div>
+        <section className={`characters ${everyone ? 'everyone' : ''}`} aria-label="Your characters">
+            {!everyone && <div className="heading"><h2>Your characters</h2><p className="quiet">Pick someone to have them in this comic, drawn the same as before.</p></div>}
             <ul>
                 {(all ? others : others.slice(0, FIRST)).map(c => (
                     <li key={c.key}>

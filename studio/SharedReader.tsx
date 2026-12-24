@@ -2,7 +2,9 @@
 import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
 import '@fontsource/comic-neue/700.css';
+import '@fontsource/bowlby-one';
 import './studio.css';
+import '../site.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ApiError, shared } from './api';
@@ -59,7 +61,7 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
     };
 
     return (
-        <div className="studio reader" lang={story?.language}>
+        <div className="studio pop reader" lang={story?.language}>
             <Helmet><title>{story?.title ? `${story.title} | Story.Menu` : 'Story.Menu'}</title><meta name="robots" content="noindex" /></Helmet>
             <main>
                 {error ? (

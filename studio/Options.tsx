@@ -24,6 +24,17 @@ export const StyleGallery: React.FC<{ value: string; onPick: (style: string) => 
     </div>
 );
 
+/** The same choice in a small space, with the picked style large above it */
+export const StylePicker: React.FC<{ value: string; onPick: (style: string) => void }> = ({ value, onPick }) => (
+    <div className="style-picker">
+        <img src={styleArt(value)} alt={`A sample panel in the style ${value}`} width="640" height="480" />
+        <strong>{value}</strong>
+        <div role="group" aria-label="Picture style">
+            {Object.keys(ART_STYLES).map(name => <button key={name} type="button" title={name} aria-label={name} aria-pressed={value === name} onClick={() => onPick(name)}><img src={styleArt(name)} alt="" loading="lazy" /></button>)}
+        </div>
+    </div>
+);
+
 const Pick: React.FC<{ label: string; any: string; options: string[]; value: string | undefined; onPick: (value: string) => void; disabled?: boolean }> = ({ label, any, options, value, onPick, disabled }) => (
     <label className="field">{label}
         <select value={value || ''} disabled={disabled} onChange={e => onPick(e.target.value)}>
@@ -33,17 +44,17 @@ const Pick: React.FC<{ label: string; any: string; options: string[]; value: str
     </label>
 );
 
-export const StoryOptions: React.FC<{ session: Session; view: SessionView; withStyle?: boolean; children?: React.ReactNode }> = ({ session, view: { story }, withStyle, children }) => {
-    const set = (change: Partial<Story>) => session.update(s => ({ ...s, ...change }));
+export const StoryOptions: React.FC<{ session: Session; view: SessionView; withStyle?: boolean; /** The dashboard has its own buttons for mood and length */ dashboard?: boolean; children?: React.ReactNode }> = ({ session, view: { story }, withStyle, dashboard, children }) => {
+    const set = (change: Partial<Story>) => session.edit(s => ({ ...s, ...change }));
     const ownColors = OWN_COLORS.includes(story.artStyle);
     return (
         <div className="options">
             {withStyle && <label className="field">Picture style<select value={story.artStyle} onChange={e => set({ artStyle: e.target.value })}>{Object.keys(ART_STYLES).map(n => <option key={n}>{n}</option>)}</select></label>}
             <Pick label="Colors" any={ownColors ? 'Set by the style' : 'Up to the artist'} options={Object.keys(COLORS)} value={ownColors ? '' : story.colors} disabled={ownColors} onPick={colors => set({ colors })} />
             <Pick label="Kind of story" any="Any kind" options={GENRES} value={story.genre} onPick={genre => set({ genre })} />
-            <Pick label="Mood" any="Fits the story" options={MOODS} value={story.mood} onPick={mood => set({ mood })} />
+            {!dashboard && <Pick label="Mood" any="Fits the story" options={MOODS} value={story.mood} onPick={mood => set({ mood })} />}
             <Pick label="Made for" any="Everyone" options={Object.keys(READERS)} value={story.readers} onPick={readers => set({ readers })} />
-            <label className="field">Length<select value={story.panelCount} onChange={e => set({ panelCount: Number(e.target.value) })}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>
+            {!dashboard && <label className="field">Length<select value={story.panelCount} onChange={e => set({ panelCount: Number(e.target.value) })}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>}
             <Languages label="Written in" value={story.language} disabled={story.panels.length > 0} onPick={language => set({ language, readIn: language })} />
             {children}
         </div>

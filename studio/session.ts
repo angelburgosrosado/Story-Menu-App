@@ -5,13 +5,15 @@
 import type { Story } from './types';
 import { ApiError, cloud } from './api';
 import * as local from './localStore';
-import { accountFiles, deviceFiles, forAccount, isEmpty, newId, newStory, withDeviceParts } from './story';
+import { accountFiles, deviceFiles, forAccount, isEmpty, newId, newStory, withDeviceParts, withDrawings } from './story';
 
 export type SaveState = 'device' | 'saving' | 'saved' | 'waiting' | 'conflict' | 'failed';
 export interface SessionView {
     story: Story;
     save: SaveState;
     saveNote: string;
+    canUndo: boolean;
+    canRedo: boolean;
     shareToken: string | null;
     /** What is being made right now, like "panel:<id>" */
     busy: ReadonlySet<string>;
@@ -33,9 +35,12 @@ export class Session {
     private changes = 0;
     private newerRevision = 0;
     private removed = false;
+    private past: Story[] = [];
+    private future: Story[] = [];
+    private editedAt = 0;
 
     private constructor(private record: local.LocalStory, save: SaveState) {
-        this.view = { story: record.story, save, saveNote: '', shareToken: null, busy: new Set(), errors: {} };
+        this.view = { story: record.story, save, saveNote: '', canUndo: false, canRedo: false, shareToken: null, busy: new Set(), errors: {} };
     }
 
     static create(): Session {
@@ -77,8 +82,38 @@ export class Session {
     /** Work goes to the account only while its owner is the one signed in */
     private get canSync() { return !this.removed && !!currentUser && this.record.owner === currentUser; }
 
+    /** A change made by the app or an AI service. A new plan or cast cannot be mixed with older edits, so those can no longer be undone. */
     update(change: (story: Story) => Story) {
-        const story = change(this.story);
+        const parts = (s: Story) => [...s.cast, ...s.places, ...s.panels].map(x => x.id).join();
+        const before = parts(this.story);
+        this.replace(change(this.story));
+        if (parts(this.story) !== before) this.forget();
+    }
+
+    /** A change the person made, which they can take back. Quick typing counts as one change. */
+    edit(change: (story: Story) => Story) {
+        const before = this.story;
+        this.replace(change(before));
+        if (this.story === before) return;
+        if (Date.now() - this.editedAt > 800 || !this.past.length || this.future.length) this.past = [...this.past.slice(-49), before];
+        this.editedAt = Date.now();
+        this.future = [];
+        this.set({ canUndo: true, canRedo: false });
+    }
+    undo = () => this.turnBack(this.past, this.future);
+    redo = () => this.turnBack(this.future, this.past);
+    /** Goes to an older or newer version of the plan and the words. Drawings made since then stay. */
+    private turnBack(from: Story[], to: Story[]) {
+        const story = from.pop();
+        if (!story) return;
+        to.push(this.story);
+        this.editedAt = 0;
+        this.replace(withDrawings(story, this.story));
+        this.set({ canUndo: !!this.past.length, canRedo: !!this.future.length });
+    }
+    private forget() { this.past = []; this.future = []; this.set({ canUndo: false, canRedo: false }); }
+
+    private replace(story: Story) {
         if (story === this.story) return;
         this.changes++;
         this.record = { ...this.record, story, dirty: true, updatedAt: Date.now() };
@@ -118,6 +153,7 @@ export class Session {
     private accept(story: Story, revision: number) {
         this.record = { ...this.record, story: withDeviceParts(story, this.story), revision, dirty: false, updatedAt: Date.now() };
         this.set({ story: this.record.story, save: 'saved', saveNote: '' });
+        this.forget();
         this.saveHere();
     }
 
@@ -208,7 +244,8 @@ export class Session {
 
     /** Tidies up when a story is opened: files left over from redraws */
     async tidy() {
-        await local.tidyFiles(this.id, deviceFiles(this.story)).catch(() => {});
+        // What can still be undone or redone keeps its drawings here, and goes back to the account when it returns
+        await local.tidyFiles(this.id, [this.story, ...this.past, ...this.future].flatMap(deviceFiles)).catch(() => {});
         if (this.canSync && this.view.save === 'saved') {
             const keep = accountFiles(this.story);
             await cloud.tidy(this.id, this.record.revision, keep).then(() => { this.uploaded = new Set(keep.filter(f => this.uploaded.has(f))); }).catch(() => {});

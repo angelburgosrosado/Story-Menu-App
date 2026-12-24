@@ -1,8 +1,10 @@
 /** The homepage. Every comic and drawing on it was made with the app. */
 import React, { useState } from 'react';
 import { keepIdea } from './homeIdea';
+import { showSection } from './SiteShell';
 import { calculateTokenCost } from './pricingIntelligence';
 import { StyleGallery } from './studio/Options';
+import { PANEL_COUNTS } from './studio/story';
 
 const STEPS = [
     { art: '/studio/arrive-photo.svg', alt: 'A picture of a girl in a red raincoat and her dog on a beach', title: 'Bring photos or one line', text: 'Add photos of the people and places, or write what happens.' },
@@ -33,48 +35,71 @@ const FACTS = [
 
 export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => void }> = ({ signedIn, onNavigate }) => {
     const [premise, setPremise] = useState('');
+    const [panelCount, setPanelCount] = useState(6);
     const [style, setStyle] = useState('Bold ink and flat color');
     const [reading, setReading] = useState(COMICS[0]);
     const picture = calculateTokenCost('flux-3.1-image');
 
-    const start = (idea: { premise?: string; artStyle?: string }) => { keepIdea(idea); onNavigate(signedIn ? 'studio' : 'signup'); };
+    const start = (idea: { premise?: string; artStyle?: string }) => { keepIdea({ ...idea, panelCount }); onNavigate(signedIn ? 'studio' : 'signup'); };
 
     return (
         <main>
+            <div className="masthead">
+                <h1 className="display">Say what happens. Get a comic.</h1>
+                <p>Story.Menu turns one line or a few photos into a finished comic, with the same faces in every panel and an ending.</p>
+            </div>
+
             <section className="opening">
-                <div className="opening-words">
-                    <h1 className="display">Say what happens. Get a comic.</h1>
-                    <p>Story.Menu turns one line or a few photos into a finished comic, with the same faces in every panel and an ending.</p>
+                <div className="splash">
+                    <div className="scene"><img src="/site/village.webp" width="1100" height="619" alt="" /></div>
+                    <img className="hero-fox" src="/site/fox-big.webp" width="529" height="753" alt="Juno, a fox in a teal coat, from a comic made with Story.Menu" />
                     <form onSubmit={e => { e.preventDefault(); start({ premise }); }}>
-                        <label className="field">What happens in it?
-                            <textarea value={premise} maxLength={2000} onChange={e => setPremise(e.target.value)} placeholder="A fox who delivers mail finds a baby dragon asleep in her bag" />
-                        </label>
-                        <div className="buttons"><button type="submit" className="btn main big">Make this comic</button></div>
+                        <label htmlFor="idea" className="display small">So, what happens?</label>
+                        <textarea id="idea" value={premise} rows={3} maxLength={2000} onChange={e => setPremise(e.target.value)} placeholder="A fox who delivers mail finds a baby dragon asleep in her bag" />
+                        <div className="buttons">
+                            <button type="submit" className="btn main big">Draw it!</button>
+                            <button type="button" className="btn" onClick={() => start({ premise })}>Start with photos</button>
+                        </div>
                     </form>
-                    {!signedIn && <p className="quiet">New accounts get 100 free tokens, enough for a six-panel comic. No card needed.</p>}
+                    {/* The cast and the places are drawn too: about three pictures */}
+                    <p className="cost-tag">{panelCount} panels, about {(panelCount + 3) * picture} tokens</p>
                 </div>
-                <div className="opening-art">
-                    <img className="art-page" src="/site/dragon-page.webp" width="1200" height="2221" alt="" />
-                    <img className="art-cover" src="/site/dragon-cover.webp" width="800" height="1035" alt="The cover and first page of A Dragon in the Mailbag, a comic made with Story.Menu" />
-                </div>
+                <button type="button" className="meanwhile" onClick={() => { setReading(COMICS[1]); showSection('examples'); }}>
+                    <span className="scene"><img src="/site/tower.webp" width="588" height="330" alt="" /></span>
+                    <img src="/site/bolt.webp" width="288" height="423" alt="" />
+                    <span className="caption-box">Meanwhile, at midnight</span>
+                    <strong className="display small">Read The Clockwork Team</strong>
+                </button>
+                <fieldset className="how-long">
+                    <legend className="display small">How long?</legend>
+                    <div>{PANEL_COUNTS.map(n => <button key={n} type="button" aria-label={`${n} panels`} aria-pressed={panelCount === n} onClick={() => setPanelCount(n)}>{n}</button>)}</div>
+                </fieldset>
+                {!signedIn && <p className="free">New accounts get 100 free tokens, enough for a six-panel comic. No card needed.</p>}
             </section>
 
             <section id="how">
-                <div className="section-head"><h2 className="display small">You see every step before it’s final</h2></div>
+                <h2 className="display small">You see every step before it’s final</h2>
                 <ol className="strip-page">
                     {STEPS.map(s => <li key={s.title}><img src={s.art} alt={s.alt} width="800" height="600" loading="lazy" /><h3>{s.title}</h3><p>{s.text}</p></li>)}
                 </ol>
             </section>
 
+            <section id="styles" className="box">
+                <div className="heading"><h2 className="display small">Pick your ink</h2><p aria-live="polite">{style}</p></div>
+                <StyleGallery value={style} onPick={setStyle} />
+                <button type="button" className="btn main big" onClick={() => start({ premise, artStyle: style })}>Start in this style</button>
+            </section>
+
             <section id="examples">
-                <div className="section-head"><h2 className="display small">Read one before you make one</h2><p>These pages are shown exactly as the app made them.</p></div>
+                <h2 className="display small">Read one before you make one</h2>
+                <p>These pages are shown exactly as the app made them.</p>
                 <div className="shelf">
                     <div className="covers-list" role="group" aria-label="Comic to read">
                         {COMICS.map(c => <button key={c.id} type="button" aria-pressed={reading.id === c.id} onClick={() => setReading(c)}>
                             <img src={`/site/${c.id}-cover.webp`} width="800" height="1035" loading="lazy" alt={c.cover} /><span>{c.title}</span></button>)}
                     </div>
                     <figure className="whole-page">
-                        <figcaption>It started from this: “{reading.line}”</figcaption>
+                        <figcaption className="caption-box">It started from this: “{reading.line}”</figcaption>
                         {/* On a phone the panels go under each other, so the words can be read */}
                         <picture key={reading.id}>
                             <source media="(max-width: 640px)" srcSet={`/site/${reading.id}-phone.webp`} />
@@ -84,25 +109,23 @@ export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => v
                 </div>
             </section>
 
-            <section id="styles">
-                <div className="section-head"><h2 className="display small">One scene, fifteen styles</h2><p>Pick the one your comic should have.</p></div>
-                <StyleGallery value={style} onPick={setStyle} />
-                <div className="after"><button type="button" className="btn main big" onClick={() => start({ premise, artStyle: style })}>Start in this style</button><span>{style}</span></div>
-            </section>
-
             <section>
-                <div className="section-head"><h2 className="display small">When it’s finished</h2></div>
+                <h2 className="display small">When it’s finished</h2>
                 <dl className="facts">{FACTS.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
             </section>
 
-            <section id="price" className="price">
-                <div>
+            <section id="price" className="box price">
+                <div className="stack">
                     <h2 className="display small">Your first comic is free</h2>
-                    <button type="button" className="btn big" onClick={() => onNavigate(signedIn ? 'studio' : 'signup')}>{signedIn ? 'Open the Studio' : 'Create a free account'}</button>
-                </div>
-                <div>
                     <p>You start with 100 tokens. A drawing usually takes {picture}, so a six-panel comic with its cast and places takes about half. Editing the words yourself costs nothing.</p>
                     <p>Paid plans aren’t open yet.</p>
+                    <div><button type="button" className="btn main big" onClick={() => onNavigate(signedIn ? 'studio' : 'signup')}>{signedIn ? 'Open the Studio' : 'Create a free account'}</button></div>
+                </div>
+                <div className="gang">
+                    <img src="/site/fox.webp" width="320" height="520" loading="lazy" alt="" />
+                    <img src="/site/badger.webp" width="214" height="313" loading="lazy" alt="" />
+                    <img src="/site/maya.webp" width="191" height="460" loading="lazy" alt="" />
+                    <img src="/site/tomas.webp" width="223" height="620" loading="lazy" alt="The casts of the two comics above: Juno, Pip, Maya and Tomas" />
                 </div>
             </section>
         </main>

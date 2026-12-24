@@ -44,7 +44,7 @@ export const normalizePersona = (row: any): Persona => {
 };
 
 /** Older saves stored the photo's image data in the written description. */
-export const isImageData = (text?: string): boolean =>
+const isImageData = (text?: string): boolean =>
     !!text && (text.startsWith('data:image/') || (text.length > 200 && /^[A-Za-z0-9+/=\s]+$/.test(text) && !/ /.test(text.trim())));
 
 const stripDataPrefix = (image: string): string => image.replace(/^data:[^,]*,/, '');
@@ -158,24 +158,3 @@ export const focusCharacter = <T>(type: string, focus: string | undefined, cast:
     const slot = (focus || '').toLowerCase() === 'co-star' ? 'friend' : (focus || '').toLowerCase();
     return slot === 'hero' || slot === 'friend' || slot === 'villain' ? cast[slot] || null : null;
 };
-
-const GUEST_PERSONAS_KEY = 'guest_characters';
-
-/** Characters made without an account are kept in this browser instead of on the server. */
-export const loadGuestPersonas = (): Persona[] => {
-    try {
-        const saved = JSON.parse(localStorage.getItem(GUEST_PERSONAS_KEY) || '[]');
-        return Array.isArray(saved) ? saved : [];
-    } catch { return []; }
-};
-
-export const isGuestPersona = (id?: string): boolean => !!id && id.startsWith('guest-');
-
-export const saveGuestPersona = (persona: Persona): Persona => {
-    const saved = { ...persona, id: isGuestPersona(persona.id) ? persona.id : `guest-${crypto.randomUUID()}` };
-    localStorage.setItem(GUEST_PERSONAS_KEY, JSON.stringify([...loadGuestPersonas().filter(p => p.id !== saved.id), saved]));
-    return saved;
-};
-
-export const removeGuestPersona = (id: string): void =>
-    localStorage.setItem(GUEST_PERSONAS_KEY, JSON.stringify(loadGuestPersonas().filter(p => p.id !== id)));

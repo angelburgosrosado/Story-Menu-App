@@ -5,7 +5,6 @@
  * Date: 2026-12-23
  * Phase: Phase 6 - Production Launch Stability
  * What changed in this revision:
- *   - Characters made in setup are visible to and editable by their creator only, unless shared publicly
  *   - Story pages now receive each character's name, personality and look, and the chosen language and style
  *   - The likeness photo and face swap follow the character the page is about, including the villain
  *   - Removed the public route that returned the database connection string
@@ -45,7 +44,6 @@ import adminCharactersRouter from './routes/admin-characters';
 import { setMemoryDb as setAdminHelpersDb } from './admin-helpers';
 import subscriptionRouter from './routes/subscription';
 import { GENRES, STYLE_KEYWORDS, ART_STYLES, StartingFormat, CreatorFlow, StoryGoal } from './types';
-import { editablePersonaFields, ownsPersona, visiblePersonas } from './personaAccess';
 import { CastMemberBrief, describeCastMember, focusCharacter } from './storyCast';
 import Stripe from 'stripe';
 
@@ -4229,19 +4227,18 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     // ─────────────────────────────────────────────────────────────────────────
 
     // Public / User Personas APIs
-    // Visitors see shared characters; signed-in creators also see their own.
-    app.get('/api/personas', async (req: any, res): Promise<any> => {
-        if (!isDatabaseConnected()) return res.json(visiblePersonas(memoryDb.personas || DEFAULT_PERSONAS, req.verifiedEmail));
+    app.get('/api/personas', async (req, res): Promise<any> => {
+        if (!isDatabaseConnected()) return res.json(memoryDb.personas || DEFAULT_PERSONAS);
         const pool = getDbPool();
         try {
             const result = await pool.query("SELECT * FROM personas WHERE status = 'Active' ORDER BY sort_order ASC");
-            return res.json(visiblePersonas(result.rows, req.verifiedEmail));
+            return res.json(result.rows);
         } catch (e: any) {
             return res.json(DEFAULT_PERSONAS);
         }
     });
 
-    app.post('/api/personas', requireUser, async (req: any, res): Promise<any> => {
+    app.post('/api/personas', async (req, res): Promise<any> => {
         const { displayName, shortDescription, longDescription, personaType, roleDefaults, ageGroup, audience_tags, language_tags, stylePreference, visualSummary, generationSafeDescription, usageMode, referenceImageId, referenceImageStatus, recurringCharacter, visibilityScope, consentStatus, moderationStatus, approvedForGeneration } = req.body;
         const id = crypto.randomUUID();
         const safeName = displayName || 'Unnamed Character';
@@ -4275,15 +4272,14 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
         if (!isDatabaseConnected()) {
             memoryDb.personas = memoryDb.personas || [];
-            memoryDb.personas.push({ ...data, ownerEmail: req.verifiedEmail });
+            memoryDb.personas.push(data);
             return res.json(data);
         }
         const pool = getDbPool();
         try {
-            await pool.query('ALTER TABLE personas ADD COLUMN IF NOT EXISTS owneremail TEXT');
             await pool.query(
-                `INSERT INTO personas (id, slug, displayname, shortdescription, longdescription, personatype, roledefaults, agegroup, audience_tags, language_tags, stylepreference, visualsummary, generationsafedescription, usagemode, referenceimageid, referenceimagestatus, recurringcharacter, visibilityscope, consentstatus, moderationstatus, approvedforgeneration, sort_order, status, owneremail)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
+                `INSERT INTO personas (id, slug, displayname, shortdescription, longdescription, personatype, roledefaults, agegroup, audience_tags, language_tags, stylepreference, visualsummary, generationsafedescription, usagemode, referenceimageid, referenceimagestatus, recurringcharacter, visibilityscope, consentstatus, moderationstatus, approvedforgeneration, sort_order, status)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
                 [
                     data.id, data.slug, data.displayName, data.shortDescription, data.longDescription,
                     data.personaType, JSON.stringify(data.roleDefaults), data.ageGroup,
@@ -4291,7 +4287,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                     data.stylePreference, data.visualSummary, data.generationSafeDescription,
                     data.usageMode, data.referenceImageId, data.referenceImageStatus, data.recurringCharacter,
                     data.visibilityScope, data.consentStatus, data.moderationStatus,
-                    data.approvedForGeneration, data.sort_order, data.status, req.verifiedEmail
+                    data.approvedForGeneration, data.sort_order, data.status
                 ]
             );
             return res.json(data);
@@ -4300,27 +4296,25 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         }
     });
 
-    app.put('/api/personas/:id', requireUser, async (req: any, res): Promise<any> => {
+    app.put('/api/personas/:id', async (req, res): Promise<any> => {
         const id = req.params.id;
-        const updateFields = editablePersonaFields(req.body);
-        if (Object.keys(updateFields).length === 0) return res.status(400).json({ error: 'Nothing to update' });
+        const updateFields = req.body;
         if (!isDatabaseConnected()) {
             memoryDb.personas = memoryDb.personas || [];
-            const index = memoryDb.personas.findIndex((p: any) => p.id === id && ownsPersona(p, req.verifiedEmail));
+            const index = memoryDb.personas.findIndex((p: any) => p.id === id);
             if (index !== -1) {
                 memoryDb.personas[index] = { ...memoryDb.personas[index], ...updateFields };
-                return res.json(visiblePersonas([memoryDb.personas[index]], req.verifiedEmail)[0]);
+                return res.json(memoryDb.personas[index]);
             }
             return res.status(404).json({ error: 'Not found' });
         }
         const pool = getDbPool();
         try {
-            const existing = await pool.query('SELECT * FROM personas WHERE id = $1', [id]);
-            if (!existing.rows.some((p: any) => p.id === id && ownsPersona(p, req.verifiedEmail))) return res.status(404).json({ error: 'Not found' });
             const fields: string[] = [];
             const values: any[] = [];
             let i = 1;
             Object.keys(updateFields).forEach(key => {
+                if (key === 'id') return;
                 let val = updateFields[key];
                 if (Array.isArray(val)) {
                     val = JSON.stringify(val);
@@ -4336,18 +4330,14 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         }
     });
 
-    app.delete('/api/personas/:id', requireUser, async (req: any, res): Promise<any> => {
+    app.delete('/api/personas/:id', async (req, res): Promise<any> => {
         const id = req.params.id;
-        const isMine = (p: any) => p.id === id && ownsPersona(p, req.verifiedEmail);
         if (!isDatabaseConnected()) {
-            if (!(memoryDb.personas || []).some(isMine)) return res.status(404).json({ error: 'Not found' });
-            memoryDb.personas = memoryDb.personas.filter((p: any) => !isMine(p));
+            memoryDb.personas = (memoryDb.personas || []).filter((p: any) => p.id !== id);
             return res.json({ success: true });
         }
         const pool = getDbPool();
         try {
-            const existing = await pool.query('SELECT * FROM personas WHERE id = $1', [id]);
-            if (!existing.rows.some(isMine)) return res.status(404).json({ error: 'Not found' });
             await pool.query('DELETE FROM personas WHERE id = $1', [id]);
             return res.json({ success: true });
         } catch (e: any) {

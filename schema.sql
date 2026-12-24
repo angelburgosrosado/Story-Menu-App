@@ -223,8 +223,7 @@ CREATE TABLE IF NOT EXISTS personas (
     moderationStatus TEXT,
     approvedForGeneration TEXT,
     sort_order INT DEFAULT 0,
-    status TEXT,
-    ownerEmail TEXT
+    status TEXT
 );
 
 CREATE TABLE IF NOT EXISTS styles (

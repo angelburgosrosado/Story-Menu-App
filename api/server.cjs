@@ -201705,43 +201705,6 @@ init_types2();
 
 // storyCast.ts
 init_types2();
-var PERSONA_KEYS = [
-  "displayName",
-  "shortDescription",
-  "longDescription",
-  "personaType",
-  "roleDefaults",
-  "ageGroup",
-  "stylePreference",
-  "visualSummary",
-  "generationSafeDescription",
-  "usageMode",
-  "referenceImageId",
-  "referenceImageStatus",
-  "recurringCharacter",
-  "visibilityScope",
-  "consentStatus",
-  "moderationStatus",
-  "approvedForGeneration"
-];
-var normalizePersona = (row) => {
-  const persona = { ...row };
-  PERSONA_KEYS.forEach((key) => {
-    const column = key.toLowerCase();
-    if (column === key || !(column in persona)) return;
-    if (persona[key] === void 0) persona[key] = persona[column];
-    delete persona[column];
-  });
-  if (typeof persona.roleDefaults === "string") {
-    try {
-      persona.roleDefaults = JSON.parse(persona.roleDefaults);
-    } catch {
-      persona.roleDefaults = [persona.roleDefaults];
-    }
-  }
-  return persona;
-};
-var isImageData = (text) => !!text && (text.startsWith("data:image/") || text.length > 200 && /^[A-Za-z0-9+/=\s]+$/.test(text) && !/ /.test(text.trim()));
 var describeCastMember = (member) => {
   if (!member) return "";
   const parts = [];
@@ -201755,35 +201718,6 @@ var focusCharacter = (type, focus, cast) => {
   const slot = (focus || "").toLowerCase() === "co-star" ? "friend" : (focus || "").toLowerCase();
   return slot === "hero" || slot === "friend" || slot === "villain" ? cast[slot] || null : null;
 };
-
-// personaAccess.ts
-var EDITABLE_FIELDS = [
-  "displayName",
-  "shortDescription",
-  "longDescription",
-  "personaType",
-  "roleDefaults",
-  "ageGroup",
-  "audience_tags",
-  "language_tags",
-  "stylePreference",
-  "visualSummary",
-  "generationSafeDescription",
-  "usageMode",
-  "referenceImageId",
-  "referenceImageStatus",
-  "recurringCharacter",
-  "visibilityScope",
-  "consentStatus"
-];
-var ownerOf = (row) => String(row?.ownerEmail ?? row?.owneremail ?? "").toLowerCase();
-var ownsPersona = (row, email) => !!email && !!ownerOf(row) && ownerOf(row) === email.toLowerCase();
-var visiblePersonas = (rows, email) => rows.filter((row) => ownsPersona(row, email) || normalizePersona(row).visibilityScope === "Public").map((row) => {
-  const { ownerEmail, owneremail, ...persona } = normalizePersona(row);
-  if (!ownsPersona(row, email) && isImageData(persona.visualSummary)) persona.visualSummary = "";
-  return { ...persona, canEdit: ownsPersona(row, email) };
-});
-var editablePersonaFields = (body) => Object.fromEntries(EDITABLE_FIELDS.filter((key) => body?.[key] !== void 0).map((key) => [key, body[key]]));
 
 // server.ts
 var import_stripe2 = __toESM(require("stripe"), 1);
@@ -206339,16 +206273,16 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     }
   });
   app2.get("/api/personas", async (req, res) => {
-    if (!isDatabaseConnected()) return res.json(visiblePersonas(memoryDb11.personas || DEFAULT_PERSONAS3, req.verifiedEmail));
+    if (!isDatabaseConnected()) return res.json(memoryDb11.personas || DEFAULT_PERSONAS3);
     const pool = getDbPool();
     try {
       const result = await pool.query("SELECT * FROM personas WHERE status = 'Active' ORDER BY sort_order ASC");
-      return res.json(visiblePersonas(result.rows, req.verifiedEmail));
+      return res.json(result.rows);
     } catch (e2) {
       return res.json(DEFAULT_PERSONAS3);
     }
   });
-  app2.post("/api/personas", requireUser, async (req, res) => {
+  app2.post("/api/personas", async (req, res) => {
     const { displayName, shortDescription, longDescription, personaType, roleDefaults, ageGroup, audience_tags, language_tags, stylePreference, visualSummary, generationSafeDescription, usageMode, referenceImageId, referenceImageStatus, recurringCharacter, visibilityScope, consentStatus, moderationStatus, approvedForGeneration } = req.body;
     const id = import_crypto11.default.randomUUID();
     const safeName = displayName || "Unnamed Character";
@@ -206381,15 +206315,14 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     };
     if (!isDatabaseConnected()) {
       memoryDb11.personas = memoryDb11.personas || [];
-      memoryDb11.personas.push({ ...data, ownerEmail: req.verifiedEmail });
+      memoryDb11.personas.push(data);
       return res.json(data);
     }
     const pool = getDbPool();
     try {
-      await pool.query("ALTER TABLE personas ADD COLUMN IF NOT EXISTS owneremail TEXT");
       await pool.query(
-        `INSERT INTO personas (id, slug, displayname, shortdescription, longdescription, personatype, roledefaults, agegroup, audience_tags, language_tags, stylepreference, visualsummary, generationsafedescription, usagemode, referenceimageid, referenceimagestatus, recurringcharacter, visibilityscope, consentstatus, moderationstatus, approvedforgeneration, sort_order, status, owneremail)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
+        `INSERT INTO personas (id, slug, displayname, shortdescription, longdescription, personatype, roledefaults, agegroup, audience_tags, language_tags, stylepreference, visualsummary, generationsafedescription, usagemode, referenceimageid, referenceimagestatus, recurringcharacter, visibilityscope, consentstatus, moderationstatus, approvedforgeneration, sort_order, status)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
         [
           data.id,
           data.slug,
@@ -206413,8 +206346,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
           data.moderationStatus,
           data.approvedForGeneration,
           data.sort_order,
-          data.status,
-          req.verifiedEmail
+          data.status
         ]
       );
       return res.json(data);
@@ -206422,27 +206354,25 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       return res.status(500).json({ error: e2.message });
     }
   });
-  app2.put("/api/personas/:id", requireUser, async (req, res) => {
+  app2.put("/api/personas/:id", async (req, res) => {
     const id = req.params.id;
-    const updateFields = editablePersonaFields(req.body);
-    if (Object.keys(updateFields).length === 0) return res.status(400).json({ error: "Nothing to update" });
+    const updateFields = req.body;
     if (!isDatabaseConnected()) {
       memoryDb11.personas = memoryDb11.personas || [];
-      const index = memoryDb11.personas.findIndex((p) => p.id === id && ownsPersona(p, req.verifiedEmail));
+      const index = memoryDb11.personas.findIndex((p) => p.id === id);
       if (index !== -1) {
         memoryDb11.personas[index] = { ...memoryDb11.personas[index], ...updateFields };
-        return res.json(visiblePersonas([memoryDb11.personas[index]], req.verifiedEmail)[0]);
+        return res.json(memoryDb11.personas[index]);
       }
       return res.status(404).json({ error: "Not found" });
     }
     const pool = getDbPool();
     try {
-      const existing = await pool.query("SELECT * FROM personas WHERE id = $1", [id]);
-      if (!existing.rows.some((p) => p.id === id && ownsPersona(p, req.verifiedEmail))) return res.status(404).json({ error: "Not found" });
       const fields = [];
       const values = [];
       let i2 = 1;
       Object.keys(updateFields).forEach((key) => {
+        if (key === "id") return;
         let val = updateFields[key];
         if (Array.isArray(val)) {
           val = JSON.stringify(val);
@@ -206457,18 +206387,14 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
       return res.status(500).json({ error: e2.message });
     }
   });
-  app2.delete("/api/personas/:id", requireUser, async (req, res) => {
+  app2.delete("/api/personas/:id", async (req, res) => {
     const id = req.params.id;
-    const isMine = (p) => p.id === id && ownsPersona(p, req.verifiedEmail);
     if (!isDatabaseConnected()) {
-      if (!(memoryDb11.personas || []).some(isMine)) return res.status(404).json({ error: "Not found" });
-      memoryDb11.personas = memoryDb11.personas.filter((p) => !isMine(p));
+      memoryDb11.personas = (memoryDb11.personas || []).filter((p) => p.id !== id);
       return res.json({ success: true });
     }
     const pool = getDbPool();
     try {
-      const existing = await pool.query("SELECT * FROM personas WHERE id = $1", [id]);
-      if (!existing.rows.some(isMine)) return res.status(404).json({ error: "Not found" });
       await pool.query("DELETE FROM personas WHERE id = $1", [id]);
       return res.json({ success: true });
     } catch (e2) {
@@ -207673,23 +207599,12 @@ var server_default = app;
  * SPDX-License-Identifier: Apache-2.0
  */
 /**
- * Module Name: Persona Access
- * Purpose: Decides who may see and change the characters people create in setup
- * Version: 1.0
- * Date: 2026-12-23
- * Phase: Phase 12 Refinement
- * What changed in this revision: Created so private characters are visible only to the person who made them.
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-/**
  * Screen Name: Backend Server Controller
  * Purpose: Central API backend, Gemini LLM integrations, provider-agnostic AI routing, and system orchestrator
  * Version: 2.3.2
  * Date: 2026-12-23
  * Phase: Phase 6 - Production Launch Stability
  * What changed in this revision:
- *   - Characters made in setup are visible to and editable by their creator only, unless shared publicly
  *   - Story pages now receive each character's name, personality and look, and the chosen language and style
  *   - The likeness photo and face swap follow the character the page is about, including the villain
  *   - Removed the public route that returned the database connection string

@@ -118,6 +118,9 @@ describe('personas', () => {
         expect(made).toMatchObject({ displayName: 'Captain Fig', audience_tags: ['kids'], status: 'Active', visibilityScope: 'Private' });
         const names = async (who: any) => (await call('GET', '/api/personas', who)).body.map((p: any) => p.displayName);
         expect(await names(ana)).toContain('Captain Fig');
+        // Setup uses the owner to tell someone's own characters from the built-in ones
+        const listed = (await call('GET', '/api/personas', ana)).body;
+        expect(listed.filter((p: any) => p.owner_id).map((p: any) => p.displayName)).toEqual(['Captain Fig']);
         expect(await names(ben)).not.toContain('Captain Fig');
         expect(await names({})).not.toContain('Captain Fig');
         expect((await call('PUT', `/api/personas/${made.id}`, ben, { displayName: 'x' })).status).toBe(404);

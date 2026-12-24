@@ -218,4 +218,76 @@ describe('Onboarding Wizard Flow', () => {
     expect(callArg.desc).toBe('Help Leafy the leaf find light energy');
     expect(callArg.persona).toMatchObject({ id: 'persona-1', displayName: 'Professor Pumpernickel' });
   });
+
+  describe('saving a character', () => {
+    const guest = { id: '', email: '', tier: 'Free' };
+    let saves: { url: string; method: string }[];
+
+    /** Opens the character step, with the server answering saves as given. */
+    const openCharacters = async (activeCreator: any, personas: any[], answer: { status: number; body: any }) => {
+      const listing = global.fetch as any;
+      saves = [];
+      global.fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url.startsWith('/api/personas') && init?.method) {
+          saves.push({ url, method: init.method });
+          return Promise.resolve({ status: answer.status, json: async () => answer.body });
+        }
+        return url === '/api/personas' ? Promise.resolve({ json: async () => personas }) : listing(url);
+      }) as any;
+      const view = render(<Setup {...defaultProps} activeCreator={activeCreator} />);
+      await screen.findAllByText('Science Explainer');
+      fireEvent.click(screen.getByText('Science Explainer'));
+      fireEvent.click(await screen.findByText('Character & Persona'));
+      await screen.findByText(personas[0].displayName);
+      return view;
+    };
+    const saveAs = async (from: string, to: string) => {
+      fireEvent.change(screen.getByDisplayValue(from), { target: { value: to } });
+      fireEvent.click(screen.getByText('Save Character'));
+      await screen.findByText(to);
+    };
+    const cody = { id: 'cody', displayName: 'Curious Cody', personaType: 'Science Helper', usageMode: 'narrator', status: 'Active', owner_id: null };
+
+    beforeEach(() => {
+      localStorage.clear();
+      vi.stubGlobal('alert', vi.fn());
+    });
+
+    it('keeps a guest\'s character in their own browser', async () => {
+      const refused = { status: 401, body: { error: 'Authentication required' } };
+      const view = await openCharacters(guest, [cody], refused);
+      fireEvent.click(screen.getByText('Edit'));
+      await saveAs('Curious Cody', 'Guest Gus');
+      expect(alert).not.toHaveBeenCalled();
+      expect(screen.getByText('Curious Cody')).toBeDefined();
+
+      view.unmount();
+      await openCharacters(guest, [cody], refused);
+      expect(screen.getByText('Guest Gus')).toBeDefined();
+    });
+
+    it('saves an edit to a built-in character as a personal copy', async () => {
+      await openCharacters(defaultProps.activeCreator, [cody], { status: 200, body: { ...cody, id: 'copy', displayName: 'My Cody', owner_id: 'me' } });
+      fireEvent.click(screen.getByText('Edit'));
+      await saveAs('Curious Cody', 'My Cody');
+      expect(saves).toEqual([{ url: '/api/personas', method: 'POST' }]);
+      expect(screen.getByText('Curious Cody')).toBeDefined();
+    });
+
+    it('changes a person\'s own character in place', async () => {
+      await openCharacters(defaultProps.activeCreator, [{ ...cody, id: 'mine', owner_id: 'me' }], { status: 200, body: { success: true } });
+      fireEvent.click(screen.getByText('Edit'));
+      await saveAs('Curious Cody', 'Clever Cody');
+      expect(saves).toEqual([{ url: '/api/personas/mine', method: 'PUT' }]);
+      expect(screen.queryByText('Curious Cody')).toBeNull();
+    });
+
+    it('still reports the problem when someone signed in is refused', async () => {
+      await openCharacters(defaultProps.activeCreator, [cody], { status: 401, body: { error: 'Authentication required' } });
+      fireEvent.click(screen.getByText('Edit'));
+      fireEvent.click(screen.getByText('Save Character'));
+      await waitFor(() => expect(alert).toHaveBeenCalled());
+      expect(localStorage.getItem('guest_characters')).toBeNull();
+    });
+  });
 });

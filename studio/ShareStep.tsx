@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ReaderPages } from './Choice';
 import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
-import { makePdf } from './exportPdf';
+import { downloadPdf } from './download';
 import { findHeads, narrate, readIn } from './make';
 import { Confirm, Languages, Problem, ScreenProps } from './parts';
 import { coversOf, describePlan, isTranslated, letteringOf, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
@@ -38,30 +38,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
         const link = `${window.location.origin}/read/${token}`;
         await navigator.clipboard.writeText(link).then(() => setCopied('yes'), () => setCopied('no'));
     });
-    const download = () => session.run('pdf', async () => {
-        if (account) await findHeads(session);
-        const panels = [];
-        for (const { id } of shown) {
-            const p = session.story.panels.find(x => x.id === id)!;
-            const picture = await session.file(p.picture!);
-            if (!picture) throw new Error('One of the drawings is still on another device. Open the comic there and try again.');
-            panels.push({ path: p.path, shot: p.shot, picture, words: lettering(p) });
-        }
-        const coverFor = async (kind: CoverKind) => {
-            if (!covers[kind].picture) return undefined;
-            const picture = await session.file(covers[kind].picture);
-            if (!picture) throw new Error('One of the covers is still on another device. Open the comic there and try again.');
-            return { picture, line: wordsOf(story, covers[kind]).caption };
-        };
-        const url = URL.createObjectURL(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }));
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${(titleOf(story) || 'comic').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.pdf`;
-        document.body.append(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-    });
+    const download = () => downloadPdf(session, account);
     const pickLanguage = (code: string) => {
         if (code === story.language || isTranslated(story, code)) return session.update(s => ({ ...s, readIn: code }));
         if (!account) return signIn();
@@ -80,13 +57,13 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
                 <aside className="stack">
                     <h1 className="display small" dir="auto">{titleOf(story) || 'Your comic'}</h1>
                     {left > 0 && <div className="notice"><p>{left === 1 ? '1 panel is' : `${left} panels are`} still in pencil, so {left === 1 ? 'it isn’t' : 'they aren’t'} in the comic yet.{story.choice && !choice && ' The question shows up once both endings have a drawing.'}</p><button type="button" className="btn" onClick={() => go('draw')}>Keep drawing</button></div>}
-                    {!covers.front.picture && <div className="buttons"><button type="button" className="btn" onClick={() => go('draw')}>Add covers</button><span className="quiet">Under the page, when you draw.</span></div>}
+                    {!covers.front.picture && <div className="buttons"><button type="button" className="btn" onClick={() => go('draw')}>Add covers</button><span className="quiet">They’re in the list of pages when you draw.</span></div>}
                     {translated
                         ? <label className="field">Title in this language<input value={titleOf(story)} maxLength={120} onChange={e => session.update(s => {
                             const t = s.translations[s.readIn];
                             return t ? { ...s, translations: { ...s.translations, [s.readIn]: { ...t, title: e.target.value } } } : s;
                         })} /></label>
-                        : <label className="field">Title<input value={story.title} maxLength={120} placeholder="Give it a title" onChange={e => session.update(s => ({ ...s, title: e.target.value }))} /></label>}
+                        : <label className="field">Title<input value={story.title} maxLength={120} placeholder="Give it a title" onChange={e => session.edit(s => ({ ...s, title: e.target.value }))} /></label>}
                     <Languages label="Read it in" value={story.readIn} disabled={busy.has('translate')} onPick={pickLanguage} />
                     {busy.has('translate') && <p role="status">Translating the words. The art stays the same.</p>}
                     {translated && !isTranslated(story, story.readIn) && !busy.has('translate') && (

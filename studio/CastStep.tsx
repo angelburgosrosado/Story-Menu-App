@@ -9,10 +9,13 @@ import type { CastMember, Place } from './types';
 
 /** Landmarks are typed as one line, so commas can be typed freely */
 const Landmarks: React.FC<{ value: string[]; onChange: (landmarks: string[]) => void }> = ({ value, onChange }) => {
-    const [text, setText] = useState(value.join(', '));
+    const [typed, setText] = useState(value.join(', '));
+    const split = (line: string) => line.split(',').map(l => l.trim()).filter(Boolean);
+    // After an undo the list no longer matches what was typed
+    const text = split(typed).join() === value.join() ? typed : value.join(', ');
     return (
         <label className="field">Landmarks, from left to right
-            <input value={text} placeholder="Pier, open sea, lighthouse" onChange={e => { setText(e.target.value); onChange(e.target.value.split(',').map(l => l.trim()).filter(Boolean)); }} />
+            <input value={text} placeholder="Pier, open sea, lighthouse" onChange={e => { setText(e.target.value); onChange(split(e.target.value)); }} />
         </label>
     );
 };
@@ -27,7 +30,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
     const signedIn = (work: () => void) => () => account ? work() : signIn();
 
     const change = (kind: 'cast' | 'places', id: string, over: Partial<CastMember & Place>) =>
-        session.update(s => kind === 'cast' ? { ...s, cast: replaceIn(s.cast, id, over) } : { ...s, places: replaceIn(s.places, id, over) });
+        session.edit(s => kind === 'cast' ? { ...s, cast: replaceIn(s.cast, id, over) } : { ...s, places: replaceIn(s.places, id, over) });
 
     const drawnArt = (item: CastMember | Place, what: string) => {
         const making = busy.has(`sheet:${item.id}`);
@@ -50,7 +53,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                     {item.sheet && <button type="button" className="btn keep" aria-pressed={item.kept} onClick={() => change(kind, item.id, { kept: !item.kept })}>{item.kept ? 'Kept' : 'Keep'}</button>}
                     <button type="button" className="btn" disabled={making || item.kept} onClick={signedIn(() => { void drawSheet(session, kind, item.id, providers); })}>{item.sheet ? 'Redraw' : 'Draw'}</button>
                     {item.previous && !item.kept && <button type="button" className="btn" disabled={making} onClick={() => change(kind, item.id, newSheet(item, item.previous!.file, item.previous!.fromPhoto))}>Use the other drawing</button>}
-                    <Confirm className="link" label="Remove" question={`Remove ${item.name || 'this'} from the story?`} confirm="Remove" onConfirm={() => session.update(s => kind === 'cast' ? removeMember(s, item.id) : removePlace(s, item.id))} />
+                    <Confirm className="link" label="Remove" question={`Remove ${item.name || 'this'} from the story?`} confirm="Remove" onConfirm={() => session.edit(s => kind === 'cast' ? removeMember(s, item.id) : removePlace(s, item.id))} />
                 </div>
             </>
         );
@@ -84,13 +87,13 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                             </label>
                             <label className="check"><input type="checkbox" checked={c.under18} onChange={e => {
                                 const under18 = e.target.checked;
-                                session.update(s => ({ ...s, minors: under18 && s.photos.length ? true : s.minors, cast: replaceIn<CastMember>(s.cast, c.id, { under18 }) }));
+                                session.edit(s => ({ ...s, minors: under18 && s.photos.length ? true : s.minors, cast: replaceIn<CastMember>(s.cast, c.id, { under18 }) }));
                             }} /><span>This is a child</span></label>
                             {drawnButtons('cast', c)}
                         </div>
                     </section>
                 ))}
-                <button type="button" className="add" onClick={() => session.update(s => ({ ...s, cast: [...s.cast, newMember()] }))}>Add a person or animal</button>
+                <button type="button" className="add" onClick={() => session.edit(s => ({ ...s, cast: [...s.cast, newMember()] }))}>Add a person or animal</button>
             </div>
             <Characters session={session} view={view} account={account} />
             {story.places.map((p, i) => (
@@ -108,11 +111,11 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                     </div>
                 </section>
             ))}
-            <div><button type="button" className="btn" onClick={() => session.update(s => ({ ...s, places: [...s.places, newPlace()] }))}>Add a place</button></div>
+            <div><button type="button" className="btn" onClick={() => session.edit(s => ({ ...s, places: [...s.places, newPlace()] }))}>Add a place</button></div>
 
             <section className="card stack">
                 <h2>The story</h2>
-                <label className="field">What happens?<textarea rows={3} maxLength={4000} value={story.premise} onChange={e => session.update(s => ({ ...s, premise: e.target.value }))} /></label>
+                <label className="field">What happens?<textarea rows={3} maxLength={4000} value={story.premise} onChange={e => session.edit(s => ({ ...s, premise: e.target.value }))} /></label>
                 <StoryOptions session={session} view={view} withStyle />
                 <Problem error={errors.plan} signIn={signIn} />
                 <div className="buttons">

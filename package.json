@@ -20,11 +20,11 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@fontsource-variable/anybody": "^5.3.1",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource/bowlby-one": "^5.3.1",
     "@fontsource/comic-neue": "^5.3.1",
     "@google/genai": "^1.27.0",
-    "@splinetool/react-spline": "^4.1.0",
-    "@splinetool/runtime": "^1.12.98",
     "@stripe/react-stripe-js": "^6.6.0",
     "@stripe/stripe-js": "^9.8.0",
     "@types/cors": "^2.8.19",

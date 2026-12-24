@@ -7,11 +7,11 @@ import { Characters } from './Characters';
 import { ComicCard, useComics } from './comics';
 import { applyIdea, Idea, IDEAS, SAMPLE } from './ideas';
 import { findCast, minorsAllowed, suggestCast } from './make';
-import { styleArt, StoryOptions, StyleGallery } from './Options';
+import { StoryOptions, StylePicker } from './Options';
 import { Problem } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
 import type { Session } from './session';
-import { picturesNeeded } from './story';
+import { MOODS, PANEL_COUNTS, picturesNeeded } from './story';
 import type { Step } from './types';
 
 const picturePrice = (providers: Providers | null): number => {
@@ -41,11 +41,10 @@ interface Props {
     begin: (step: Step) => void;
     open: (id: string) => void;
     signIn: () => void;
-    showSample: () => void;
     showAll: () => void;
 }
 
-export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, signIn, showSample, showAll }) => {
+export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, signIn, showAll }) => {
     const view = useSyncExternalStore(draft.subscribe, draft.getView);
     const { story, busy, errors } = view;
     const { note, picker } = usePhotoPicker(draft, story);
@@ -60,7 +59,7 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
     const usePhotos = photos.length > 0 && !mustDescribe;
     const hasCast = story.cast.length > 0;
     const recent = (items || []).filter(i => i.id !== draft.id).slice(0, 4);
-    const pictures = picturesNeeded(story);
+    const pictures = picturesNeeded(story), price = picturePrice(providers);
     const missing = !story.premise.trim() && !photos.length ? 'Write a line or add a photo to start.'
         : usePhotos && story.minors === null ? 'Say whether anyone in the photos is under 18.' : '';
 
@@ -78,68 +77,81 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
         top.current?.querySelector('textarea')?.focus({ preventScroll: true });
     };
 
+    const set = (change: Partial<typeof story>) => draft.update(s => ({ ...s, ...change }));
+
     return (
-        <main ref={top}>
-            <h1 className="display small">Make a comic</h1>
-            <section className="card flush maker" aria-label="New comic">
-                <div className="maker-words">
+        <main ref={top} className="desk">
+            <div className="work">
+                <section className="stack maker" aria-label="New comic">
+                    <h1 className="display">New comic</h1>
                     <label className="field">What happens in it?
-                        <textarea rows={4} maxLength={4000} value={story.premise} placeholder={SAMPLE.premise} onChange={e => draft.update(s => ({ ...s, premise: e.target.value }))} />
+                        <textarea rows={3} maxLength={4000} value={story.premise} placeholder={SAMPLE.premise} onChange={e => set({ premise: e.target.value })} />
                     </label>
                     {hasCast && <p className="with"><span>With {story.cast.map(c => c.name || 'someone').join(', ')}{story.places[0]?.name && `, at ${story.places[0].name}`}.</span>
-                        <button type="button" className="link" onClick={() => draft.update(s => ({ ...s, title: '', cast: [], places: [] }))}>Choose someone else</button></p>}
+                        <button type="button" className="link" onClick={() => set({ title: '', cast: [], places: [] })}>Choose someone else</button></p>}
+                    <div className="lengths" role="group" aria-label="Length">
+                        {PANEL_COUNTS.map(n => (
+                            <button key={n} type="button" aria-pressed={story.panelCount === n} onClick={() => set({ panelCount: n })}>
+                                <PageIcon panels={n} /><span><strong>{n} panels</strong><span>{picturesNeeded({ ...story, panelCount: n }) * price} tokens</span></span>
+                            </button>
+                        ))}
+                        {picker(story.photos.length ? 'Add more photos' : 'Add photos', 'photo-drop')}
+                    </div>
                     <PhotoTray session={draft} photos={story.photos} />
                     {note && <p className="notice" role="status">{note}</p>}
-                    <div className="buttons">{picker(story.photos.length ? 'Add more photos' : 'Add photos', '')}<span className="quiet">Of the people and places, if you have them.</span></div>
-                    <Characters session={draft} view={view} account={account} />
                     {story.photos.length > 0 && <Under18 session={draft} minors={story.minors} />}
                     {mustDescribe && photos.length > 0 && <p className="notice">None of the connected AI services may see photos of children yet, so your photos stay on this device and the cast is made from your words.</p>}
-                </div>
-                <figure className="maker-look">
-                    <img src={styleArt(story.artStyle)} alt={`A sample panel in the style ${story.artStyle}`} width="640" height="480" />
-                    <figcaption>{story.artStyle}</figcaption>
-                </figure>
-                <div className="maker-options">
-                    <StoryOptions session={draft} view={view}>
+                </section>
+
+                {recent.length > 0 && (
+                    <section className="stack">
+                        <div className="heading"><h2>Open a comic</h2><button type="button" className="link" onClick={showAll}>All my comics</button></div>
+                        <ul className="comics">{recent.map(c => <ComicCard key={c.id} comic={c} open={open} />)}</ul>
+                    </section>
+                )}
+                <Characters session={draft} view={view} account={account} />
+                <section className="stack">
+                    <div className="heading"><h2>Start from an idea</h2><p className="quiet">Each one fills in the story, the cast, the place and the style. Change anything.</p></div>
+                    <div className="ideas">
+                        {IDEAS.map(idea => (
+                            <button key={idea.id} type="button" className="idea" onClick={() => take(idea)}>
+                                <img src={idea.art} alt={idea.alt} width="640" height="480" loading="lazy" />
+                                <strong>{idea.title}</strong><span>{idea.genre}</span>
+                            </button>
+                        ))}
+                    </div>
+                </section>
+            </div>
+            <aside className="settings" aria-label="Look of the new comic">
+                <div className="settings-body">
+                    <h2>Picture style</h2>
+                    <StylePicker value={story.artStyle} onPick={artStyle => set({ artStyle })} />
+                    <fieldset className="choice"><legend>Mood</legend>
+                        <div className="chips">{MOODS.map(mood => <button key={mood} type="button" className="chip" aria-pressed={story.mood === mood} onClick={() => set({ mood: story.mood === mood ? '' : mood })}>{mood}</button>)}</div>
+                    </fieldset>
+                    <StoryOptions session={draft} view={view} dashboard>
                         <Service job="image" label="Drawn by" providers={providers} changed={() => redraw(n => n + 1)} />
                         <Service job="text" label="Written by" providers={providers} changed={() => redraw(n => n + 1)} />
                     </StoryOptions>
                 </div>
-                <div className="maker-go">
+                <div className="settings-foot start">
                     <Problem error={errors.read} signIn={signIn} />
+                    <p className="cost"><span>About {pictures} pictures</span><strong>{pictures * price} tokens</strong></p>
                     <button type="button" className="btn main big" disabled={!!missing || reading} onClick={() => { void start(); }}>{reading ? 'Looking through your photos' : 'Start the comic'}</button>
-                    <span role="status">{missing || `About ${pictures} pictures, ${pictures * picturePrice(providers)} tokens. You approve the cast before anything else is drawn.`}{!missing && !account && ' You’ll sign in first, and this draft stays here.'}</span>
+                    <p className="quiet" role="status">{missing || (account ? 'You approve the cast before anything else is drawn.' : 'You’ll sign in first, and this draft stays here.')}</p>
                 </div>
-            </section>
-
-            {recent.length > 0 && (
-                <section className="stack">
-                    <div className="heading"><h2>Carry on with</h2><button type="button" className="link" onClick={showAll}>All my comics</button></div>
-                    <ul className="comics">{recent.map(c => <ComicCard key={c.id} comic={c} open={open} />)}</ul>
-                </section>
-            )}
-
-            <section className="stack">
-                <div className="heading"><h2>Pick a picture style</h2><p className="quiet">The same scene, drawn by the app in each style.</p></div>
-                <StyleGallery value={story.artStyle} onPick={artStyle => draft.update(s => ({ ...s, artStyle }))} />
-            </section>
-
-            <section className="stack">
-                <div className="heading"><h2>Start from an idea</h2><p className="quiet">Each one fills in the story, the cast, the place and the style. Change anything.</p></div>
-                <div className="ideas">
-                    {IDEAS.map(idea => (
-                        <button key={idea.id} type="button" className="idea" onClick={() => take(idea)}>
-                            <img src={idea.art} alt={idea.alt} width="640" height="480" loading="lazy" />
-                            <strong>{idea.title}</strong><span>{idea.genre}</span>
-                        </button>
-                    ))}
-                </div>
-            </section>
-
-            <section className="card flush sample">
-                <img src={SAMPLE.art} alt={SAMPLE.alt} loading="lazy" />
-                <div className="card-body"><h2>Read one first</h2><p>“{SAMPLE.title}” is a short comic made here, start to finish.</p><div><button type="button" className="btn" onClick={showSample}>Read the sample comic</button></div></div>
-            </section>
+            </aside>
         </main>
+    );
+};
+
+/** A page, or two for the longer comics, split into panels */
+const PageIcon: React.FC<{ panels: number }> = ({ panels }) => {
+    const rows = panels > 12 ? panels / 4 : [1, 2, 2, 1].slice(0, panels === 4 ? 3 : 4).map(n => panels === 4 || panels === 6 ? n : panels / 4);
+    const each = Array.isArray(rows) ? rows : Array<number>(rows).fill(4), h = 60 / each.length;
+    return (
+        <svg aria-hidden="true" width="46" height="62" viewBox="0 0 46 62" fill="none" stroke="currentColor" strokeWidth="1.5">
+            {each.flatMap((n, r) => Array.from({ length: n }, (_, i) => <rect key={`${r}-${i}`} x={1 + i * 45 / n} y={1 + r * h} width={45 / n - 2.5} height={h - 2.5} />))}
+        </svg>
     );
 };

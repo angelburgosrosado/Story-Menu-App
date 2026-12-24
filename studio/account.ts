@@ -18,7 +18,9 @@ export const useAccount = (): Account | null | undefined => {
             last = user?.id ?? null;
             if (user) remember(user); else localStorage.removeItem(RECORD);
             setUser(last);
-            setAccount(user ? { id: user.id, name: user.displayName || user.email || 'Your account', tokens: user.tokenBalance, plan: user.tier } : null);
+            const now = user ? { id: user.id, name: user.displayName || user.email || 'Your account', tokens: user.tokenBalance, plan: user.tier } : null;
+            // The balance is asked for often. The same answer is not a change, so nothing that waits for one runs again.
+            setAccount(before => JSON.stringify(before) === JSON.stringify(now) ? before : now);
         });
     }, []);
     return account;

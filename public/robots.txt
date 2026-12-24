@@ -26,4 +26,4 @@ Allow: /
 User-agent: Applebot-Extended
 Allow: /
 
-Sitemap: https://story.menu/sitemap.xml
+Sitemap: https://www.story.menu/sitemap.xml

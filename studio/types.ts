@@ -1,6 +1,6 @@
 /** What a photo comic is made of. The same shape is kept in the browser and in the account. */
 
-import type { Box, Heads, Words } from './lettering';
+import type { Box, Heads, Held, Spot, Words } from './lettering';
 
 export type Shot = 'wide' | 'full' | 'medium' | 'close-up' | 'over-the-shoulder' | 'high-angle' | 'low-angle';
 export type Side = 'left' | 'center' | 'right';
@@ -45,7 +45,10 @@ export interface Panel {
     characters: { id: string; side: Side }[];
     action: string;
     caption: string;
-    dialogue: { characterId: string; text: string }[];
+    /** `at` is where the person put the bubble. Without it the app finds a place. */
+    dialogue: { characterId: string; text: string; at?: Spot }[];
+    captionAt?: Spot;
+    held?: Held;
     picture: string | null;
     previous: SetAside | null;
     /** The plan the picture was drawn from, to notice later changes */
@@ -112,6 +115,8 @@ export interface PublicPanel {
     narration: string | null;
     description: string;
     caption: string;
+    captionAt?: Spot;
+    held?: Held;
     dialogue: Words['dialogue'];
     heads: Heads;
 }

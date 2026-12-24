@@ -8,7 +8,7 @@ import { comicPages, titleOnPage } from './pages';
 import { PanelSettings, Tools } from './PanelSettings';
 import { Problem, ScreenProps } from './parts';
 import { Sketch } from './Sketch';
-import { changePanel, COVERS, coversOf, describePlan, isCover, letteringOf, newPicture, planChanged } from './story';
+import { changePanel, COVERS, coversOf, describePlan, isCover, letteringOf, newPicture, placeByHand, planChanged } from './story';
 import type { CoverKind, Panel } from './types';
 
 const ZOOMS = [50, 75, 100, 125, 150, 200];
@@ -93,11 +93,11 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
                         ) : <>
                             {page === 0 && titleOnPage(story) && <p className="page-title" dir="auto">{story.title}</p>}
                             <ComicPage panels={pages[page]} render={(p: Panel) => (
-                                <button type="button" className={`comic-panel ${p.picture ? '' : 'pencil'}`} aria-pressed={p.id === panel.id} aria-label={`${name(p)}. ${describePlan(story, p)}`} onClick={() => setPicked(p.id)}>
-                                    {art(p)}
-                                    {words && <Lettering words={letteringOf(p)} />}
+                                <div className="panel-slot">
+                                    <button type="button" className={`comic-panel ${p.picture ? '' : 'pencil'}`} aria-pressed={p.id === panel.id} aria-label={`${name(p)}. ${describePlan(story, p)}`} onClick={() => setPicked(p.id)}>{art(p)}</button>
+                                    {words && <Lettering words={letteringOf(p)} hands={{ active: p.id === panel.id, pick: () => setPicked(p.id), place: moved => { setPicked(p.id); session.edit(s => changePanel(s, p.id, now => placeByHand(now, moved))); } }} />}
                                     {tag(p) && <span className="tag">{tag(p)}</span>}
-                                </button>
+                                </div>
                             )} />
                             {asks && <div className="crossroads"><h2 dir="auto">{story.choice!.question}</h2><button type="button" className="link" onClick={() => go('board')}>Change the question or the answers</button></div>}
                         </>}
@@ -112,7 +112,7 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
                     <h2 className="display small">{name(panel)}</h2>
                     <p>{panel.kept ? `Kept ${cover ? 'covers' : 'panels'} are never redrawn. Press Kept to unlock it.` : drawing(panel) ? (cover ? 'Drawing from the cast and the place.' : 'Drawing from the cast, the place and the panel before it.')
                         : planChanged(story, panel) ? 'The plan, the cast or the place changed after this was drawn. Redraw it to match.' : panel.picture ? `Happy with it? Keep it, or redraw only this ${cover ? 'cover' : 'panel'}.` : cover ? 'Covers are optional. Each one is one more picture.' : 'Still a pencil plan.'}</p>
-                    <PanelSettings session={session} story={story} panel={panel} cover={cover} />
+                    <PanelSettings session={session} story={story} panel={panel} cover={cover} onPage />
                 </div>
                 <div className="settings-foot">
                     <Problem error={errors[`panel:${panel.id}`]} signIn={signIn} />

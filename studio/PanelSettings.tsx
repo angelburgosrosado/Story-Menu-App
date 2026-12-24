@@ -5,7 +5,7 @@ import { Icon, IconName } from './Icon';
 import { Confirm } from './parts';
 import type { Session } from './session';
 import { Sketch } from './Sketch';
-import { addPanelAfter, canDelete, changePanel, movePanel, placeCharacter, SHOTS, SIDE_NAMES, SIDES, TIMES } from './story';
+import { addPanelAfter, canDelete, changePanel, isPlacedByHand, movePanel, placeByApp, placeCharacter, SHOTS, SIDE_NAMES, SIDES, TIMES } from './story';
 import type { Panel, Shot, Side, Story, Time } from './types';
 
 const focus = (id: string) => requestAnimationFrame(() => {
@@ -40,7 +40,7 @@ export const Tools: React.FC<{ session: Session; story: Story; panel: Panel; cov
     );
 };
 
-export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Panel; cover?: 'front' | 'back' | null }> = ({ session, story, panel, cover }) => {
+export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Panel; cover?: 'front' | 'back' | null; onPage?: boolean }> = ({ session, story, panel, cover, onPage }) => {
     const change = (over: Partial<Panel>) => session.edit(s => changePanel(s, panel.id, p => ({ ...p, ...over })));
     const setLine = (i: number, over: Partial<Panel['dialogue'][number]>) => change({ dialogue: panel.dialogue.map((d, n) => n === i ? { ...d, ...over } : d) });
     const speakers = story.cast.filter(c => panel.characters.some(p => p.id === c.id));
@@ -100,6 +100,8 @@ export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Pa
                     {!speakers.length ? <p className="quiet">Put someone in the panel to give them a line.</p>
                         : panel.dialogue.length < MAX_LINES && <button type="button" className="btn" onClick={() => { change({ dialogue: [...panel.dialogue, { characterId: speakers[0].id, text: '' }] }); focus(`line-${panel.dialogue.length}`); }}>Add speech</button>}
                 </fieldset>
+                {onPage && (isPlacedByHand(panel) ? <div className="by-hand"><p className="quiet">You placed the words in this panel by hand.</p><button type="button" className="btn" onClick={() => session.edit(s => changePanel(s, panel.id, placeByApp))}>Place them for me</button></div>
+                    : (panel.caption.trim() || panel.dialogue.some(d => d.text.trim())) && <p className="quiet">Drag a bubble or a caption on the page to move it.</p>)}
             </>}
             <p className="quiet">Words sit on top of the art, so changing them never costs a redraw.</p>
             {!cover && canDelete(story, panel) && <Confirm key={panel.id} className="link" label="Delete this panel" question={`Delete this panel${panel.picture ? ' and its drawing' : ''}?`} confirm="Delete" onConfirm={() => session.edit(s => ({ ...s, panels: s.panels.filter(p => p.id !== panel.id) }))} />}

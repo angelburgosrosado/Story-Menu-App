@@ -91048,13 +91048,16 @@ var letteringOf = (panel, { caption, dialogue } = panel) => {
   const { ratio, found } = headsOf(panel);
   return {
     caption,
+    ...panel.captionAt && { captionAt: panel.captionAt },
+    ...panel.held && isPlacedByHand(panel) && { held: panel.held },
     dialogue: dialogue.map((d) => {
       const head = found.findIndex((f) => f.who === d.characterId);
-      return { side: panel.characters.find((c) => c.id === d.characterId)?.side || "center", text: d.text, ...head >= 0 && { head } };
+      return { side: panel.characters.find((c) => c.id === d.characterId)?.side || "center", text: d.text, ...head >= 0 && { head }, ...d.at && { at: d.at } };
     }),
     heads: { ...ratio && { ratio }, boxes: found.map(({ x, y, w, h }) => ({ x, y, w, h })) }
   };
 };
+var isPlacedByHand = (panel) => !!panel.captionAt || panel.dialogue.some((d) => d.at);
 var titleOf = (story) => story.readIn !== story.language && story.translations?.[story.readIn]?.title || story.title;
 var spokenWords = (story, panel) => {
   const { caption, dialogue } = wordsOf(story, panel);
@@ -91068,9 +91071,11 @@ var publicCover = (story, kind) => {
   return { picture: clip(cover.picture, 64), description: clip(cover.action, 1e3), line: clip(wordsOf(story, { ...cover, dialogue: list2(cover.dialogue) }).caption, 600) };
 };
 var publicLettering = (panel, spoken) => {
-  const { dialogue, heads } = letteringOf({ ...panel, ...panel.heads && { heads: { ...panel.heads, found: list2(panel.heads.found).slice(0, 12) } } }, { caption: "", dialogue: spoken });
+  const { dialogue, heads, captionAt, held } = letteringOf({ ...panel, ...panel.heads && { heads: { ...panel.heads, found: list2(panel.heads.found).slice(0, 12) } } }, { caption: "", dialogue: spoken });
   const share = (value) => Math.max(0, Math.min(1, Number(value) || 0));
-  return { dialogue, heads: { ...heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }, boxes: heads.boxes.map((b) => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
+  const size = (value, low, high) => Math.max(low, Math.min(high, Number(value) || low));
+  const spot = (at) => ({ x: share(at.x), y: share(at.y), wide: Math.max(0.2, share(at.wide)) });
+  return { ...captionAt && { captionAt: spot(captionAt) }, ...held && { held: { width: size(held.width, 100, 5e3), size: size(held.size, 5, 100), letters: size(held.letters, 0.7, 1) } }, dialogue: dialogue.map((d) => d.at ? { ...d, at: spot(d.at) } : d), heads: { ...heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }, boxes: heads.boxes.map((b) => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
 };
 var publicStory = (story) => {
   const { panels, choice } = readable(story);

@@ -90317,7 +90317,7 @@ var ROLES = {
   style: () => "an example of the art style only. Do not copy what it shows"
 };
 var DRAWN_BESIDE_FACE = (name) => `character sheet of ${name || "a character"}, the only guide to their build, clothes and how they are drawn`;
-var KEEP_FACE = "Draw the exact people in the close-up photos, so a friend would know them at once. Keep each real face: the shape of the head and jaw, the hairline, the size and shape of nose, eyes, eyebrows, ears and mouth, wrinkles, freckles, moles, scars, facial hair and glasses. Only the drawing technique changes. Do not make anyone younger, slimmer, smoother or more regular.";
+var KEEP_FACE = "Draw the exact people in the close-up photos, so a friend would know them at once. Keep each real face: the shape of the head and jaw, the hairline, the size and shape of nose, eyes, eyebrows, ears and mouth, how full the face is, facial hair and glasses. Draw a mole, scar, freckle or wrinkle only where the photo clearly shows one, and add none. Only the drawing technique changes. Do not make anyone younger, older, slimmer or more regular.";
 var isDrawingRequest = (body) => !!body.panel || Array.isArray(body.references) || DRAWING_TYPES.includes(body.type);
 var drawingRequest = (body) => {
   const type = body.type ?? "panel";
@@ -90340,7 +90340,7 @@ var drawingRequest = (body) => {
   if (!isSheet ? !words(panel?.action) && !scene : !scene && !references.length) throw bad("Say what to draw.");
   const lines = [`ART STYLE: ${words(body.artStyle, 300) || "comic book illustration"}.`];
   if (type === "character-sheet") {
-    lines.push(`Draw a character sheet of one character on a plain background: full body from the front, full body from the side, and a close-up of the face. Same face, hair or fur, and clothes in all three.`);
+    lines.push(`Draw a character sheet of one character on a plain background: full body from the front, full body from the side, and a close-up of the face. Same face, hair or fur, and clothes in all three. A person is always fully dressed: where the photo shows no clothes, give them a plain T-shirt and jeans.`);
   } else if (type === "place-sheet") {
     lines.push("Draw this place as a wide, empty scene with nobody in it, so every fixed thing and where it stands is easy to see.");
     const place = places[0];

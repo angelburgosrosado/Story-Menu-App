@@ -1,6 +1,6 @@
 /** The rules of a story, with no screen, storage or network in them. */
 import type { Heads, Words } from './lettering';
-import type { CastMember, CoverKind, Covers, Head, Panel, Path, Photo, Place, PublicCover, PublicPanel, PublicStory, ReaderChoice, SetAside, Shot, Side, Step, Story, Time } from './types';
+import type { Area, CastMember, CoverKind, Covers, Head, Panel, Path, Photo, Place, PublicCover, PublicPanel, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -176,7 +176,8 @@ export const applyReading = (story: Story, reading: any, sent: Photo[]): Story =
         ...story,
         // The person's own "yes" is never turned into a "no" by a guess
         minors: story.minors || people.some(p => p.looksUnder18),
-        cast: [...story.cast.filter(c => c.reused), ...people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos) }))],
+        cast: [...story.cast.filter(c => c.reused), ...people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos),
+            seen: ((p.seen || []) as any[]).flatMap(s => ids([s.photo]).map(photo => ({ ...s, photo }))) }))],
         places: ((reading.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks, photos: ids(p.photos) })),
         photos: story.photos.map(photo => {
             const at = sent.findIndex(s => s.id === photo.id);
@@ -350,6 +351,19 @@ export const ratioOf = (panels: Panel[], id: string): AspectRatio => isCover(id)
 
 export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel' | 'style'; id?: string; name?: string; file: string; fromPhoto: boolean }
 
+/** Where someone's face shows best, largest first */
+export const bestFaces = (member: CastMember, count: number): Sighting[] =>
+    [...member.seen || []].sort((a, b) => b.head.w * b.head.h - a.head.w * a.head.h).slice(0, count);
+/** The same area with some room around it, kept inside the picture. The room makes up for a box that is slightly off. */
+export const withRoom = ({ x, y, w, h }: Area, room: number): Area => {
+    const [left, top] = [Math.max(0, x - w * room), Math.max(0, y - h * room)];
+    return { x: left, y: top, w: Math.min(1, x + w * (1 + room)) - left, h: Math.min(1, y + h * (1 + room)) - top };
+};
+/** Whose real face goes along with a panel. Only people whose sheet came from a photo, as far as there is room beside the other references. */
+export const facesFor = (story: Story, panel: Panel): { member: CastMember; face: Sighting }[] =>
+    panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet && m.fromPhoto)
+        .flatMap(member => bestFaces(member, 1).map(face => ({ member, face }))).slice(0, MAX_REFERENCES - referencesFor(story, panel).length);
+
 /** What a panel or cover is drawn from: who is in it, where it is, and the last finished panel in the same place */
 export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const at = story.panels.findIndex(p => p.id === panel.id);
@@ -455,7 +469,7 @@ export const spokenWords = (story: Story, panel: Panel): string => {
 export const forAccount = (s: Story): Story => ({
     ...mapPanels(s, p => ({ ...p, previous: null })),
     photos: [],
-    cast: s.cast.map(c => ({ ...c, photos: [], previous: null })),
+    cast: s.cast.map(({ seen: _, ...c }) => ({ ...c, photos: [], previous: null })),
     places: s.places.map(p => ({ ...p, photos: [], previous: null })),
 });
 
@@ -467,7 +481,7 @@ export const withDeviceParts = (saved: Story, local: Story | undefined): Story =
     return {
         ...saved,
         photos: local.photos,
-        cast: keep(saved.cast, local.cast, o => ({ photos: o.photos, previous: o.previous })),
+        cast: keep(saved.cast, local.cast, o => ({ photos: o.photos, previous: o.previous, ...(o.seen && { seen: o.seen }) })),
         places: keep(saved.places, local.places, o => ({ photos: o.photos, previous: o.previous })),
         panels: keep(saved.panels, local.panels, o => ({ previous: o.previous })),
         ...(saved.covers && local.covers && { covers: {

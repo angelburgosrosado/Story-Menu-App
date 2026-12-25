@@ -79,6 +79,27 @@ describe('drawing', () => {
         expect(S.referencesFor(s, s.panels[2]).map(r => r.file)).toEqual(['nora-sheet', 'dog-sheet', 'beach-sheet', 'pic-1']);
         expect(S.referencesFor(s, s.panels[0]).map(r => r.role)).toEqual(['character', 'character', 'place']);
     });
+    const seen = [{ photo: 'photo-1', head: { x: 0.5, y: 0.2, w: 0.1, h: 0.1 }, body: { x: 0.4, y: 0.2, w: 0.3, h: 0.7 } }, { photo: 'photo-2', head: { x: 0, y: 0, w: 0.3, h: 0.4 }, body: { x: 0, y: 0, w: 1, h: 1 } }];
+    it('sends the largest real face of people drawn from photos, and nobody else', () => {
+        const s = story();
+        s.cast = [{ ...s.cast[0], seen }, { ...s.cast[1], seen }];
+        expect(S.facesFor(s, s.panels[1]).map(f => [f.member.id, f.face.photo])).toEqual([['nora', 'photo-2']]);
+        expect(S.facesFor(story(), s.panels[1])).toEqual([]);
+        const crowd = Array.from({ length: 8 }, (_, i) => S.newMember({ id: `c${i}`, sheet: `s${i}`, fromPhoto: true, seen }));
+        const full = story({ cast: crowd });
+        full.panels = [{ ...full.panels[1], characters: crowd.map(c => ({ id: c.id, side: 'left' as const })) }];
+        expect(S.facesFor(full, full.panels[0])).toEqual([]);
+    });
+    it('leaves room around a face without leaving the photo', () => {
+        expect(S.withRoom({ x: 0, y: 0.4, w: 0.2, h: 0.2 }, 0.5)).toEqual({ x: 0, y: expect.closeTo(0.3), w: expect.closeTo(0.3), h: expect.closeTo(0.4) });
+    });
+    it('keeps where faces are in the photos off the account, and puts it back here', () => {
+        const s = story();
+        s.cast[0] = { ...s.cast[0], seen };
+        const saved = S.forAccount(s);
+        expect(JSON.stringify(saved)).not.toContain('photo-2');
+        expect(S.withDeviceParts(saved, s).cast[0].seen).toEqual(seen);
+    });
     it('never sends more than nine references', () => {
         const cast = Array.from({ length: 12 }, (_, i) => S.newMember({ id: `c${i}`, sheet: `s${i}` }));
         const s = story({ cast });

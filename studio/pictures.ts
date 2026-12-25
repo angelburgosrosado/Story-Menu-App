@@ -1,4 +1,5 @@
 /** Photos, drawings and sound, turned into the sizes and formats the app sends and keeps. */
+import type { Area } from './types';
 
 export const toDataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -73,6 +74,24 @@ export const shrink = async (source: Blob, longest: number, quality = 0.88, cutF
     }
 };
 
+/** A close-up of one area. Small ones are enlarged, because drawing services overlook faces that are only a few pixels wide. */
+export const cutOut = async (source: Blob, { x, y, w, h }: Area, longest: number): Promise<Blob> => {
+    const picture = await createImageBitmap(source);
+    try {
+        const [width, height] = [Math.max(1, w * picture.width), Math.max(1, h * picture.height)];
+        const scale = longest / Math.max(width, height);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const ctx = canvas.getContext('2d')!;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(picture, x * picture.width, y * picture.height, width, height, 0, 0, canvas.width, canvas.height);
+        const out = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+        if (!out) throw new Error('The picture could not be read.');
+        return out;
+    } finally { picture.close(); }
+};
+
 export const sizeOf = async (picture: Blob): Promise<{ width: number; height: number }> => {
     const bitmap = await createImageBitmap(picture), { width, height } = bitmap;
     bitmap.close();
@@ -87,7 +106,8 @@ export const readPhoto = async (file: File): Promise<Blob> => {
         const out = await convert({ blob: file, toType: 'image/jpeg', quality: 0.9 });
         source = Array.isArray(out) ? out[0] : out;
     }
-    return shrink(source, 1600);
+    // Large enough that a face further away still has some detail
+    return shrink(source, 2400);
 };
 
 export const fromDataUrl = (url: string): Blob => {

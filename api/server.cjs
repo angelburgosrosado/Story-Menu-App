@@ -43090,6 +43090,8 @@ function createBillingRouter({ requireAccount, getSetting }) {
       line_items: [{ price: await priceAtStripe(stripe, item), quantity: 1 }],
       metadata: { item: item.id },
       integration_identifier: "story_menu_qhzvtkwm",
+      // Stripe turns this on for some accounts by itself. It costs 3.5% more and refuses products without a tax code.
+      managed_payments: { enabled: false },
       success_url: returnTo(req, "paid={CHECKOUT_SESSION_ID}"),
       cancel_url: returnTo(req, "paid=no")
     });

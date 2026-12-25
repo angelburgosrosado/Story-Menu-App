@@ -205,6 +205,7 @@ describe('paying', () => {
         const session = await checkout(ana, 'pack_small');
         expect(session).toMatchObject({ mode: 'payment', success_url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/\?paid=\{CHECKOUT_SESSION_ID\}$/) });
         expect(stripe.prices[session.line_items[0].price]).toMatchObject({ unit_amount: 500, currency: 'usd', product: 'story_menu_pack_small' });
+        expect(session.managed_payments).toEqual({ enabled: false });
         expect(stripe.prices[session.line_items[0].price].recurring).toBeUndefined();
         await checkout(ana, 'pack_small');
         expect(Object.values(stripe.prices)).toHaveLength(1);

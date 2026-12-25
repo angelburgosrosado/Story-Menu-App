@@ -76,6 +76,7 @@ export const photoRequest = (body: any): { request: TextRequest & { schema: any 
             prompt: `These are ${photos.length} photos, numbered 1 to ${photos.length} in order. They will become a comic.
 List each different person once, even when they are in several photos. Decide by face, hair and build, not by clothing. Do not name anyone or guess who they are.
 Pets and other animals that matter in a photo count as people.
+Every person needs a full set of everyday clothes in their description, with colors. When a photo shows little or no clothing, leave that out and write a plain T-shirt and jeans instead.
 List each different place once, with the fixed things in it from left to right.
 Give one line for every photo.
 Measure boxes from the top left corner of that photo. 0 is the left or top edge, and 1000 is the right or bottom edge.
@@ -310,7 +311,7 @@ const ROLES: Record<string, (name: string) => string> = {
 
 const DRAWN_BESIDE_FACE = (name: string) => `character sheet of ${name || 'a character'}, the only guide to their build, clothes and how they are drawn`;
 /** Without this, faces drift toward someone younger and more ordinary */
-const KEEP_FACE = 'Draw the exact people in the close-up photos, so a friend would know them at once. Keep each real face: the shape of the head and jaw, the hairline, the size and shape of nose, eyes, eyebrows, ears and mouth, how full the face is, facial hair and glasses. Draw a mole, scar, freckle or wrinkle only where the photo clearly shows one, and add none. Only the drawing technique changes. Do not make anyone younger, older, slimmer or more regular.';
+const KEEP_FACE = 'Use the close-up photos for the faces only. Clothes come from the descriptions and character sheets, never from the photos, and expression, gaze and pose come from the action. Draw the exact people in the close-up photos, so a friend would know them at once. Keep each real face: the shape of the head and jaw, the hairline, the size and shape of nose, eyes, eyebrows, ears and mouth, how full the face is, facial hair and glasses. Draw a mole, scar, freckle or wrinkle only where the photo clearly shows one, and add none. Only the drawing technique changes. Do not make anyone younger, older, slimmer or more regular.';
 
 /** Older screens describe a page with a `beat`; the photo-to-comic screens send a panel, a sheet or ordered references. */
 export const isDrawingRequest = (body: any): boolean => !!body.panel || Array.isArray(body.references) || DRAWING_TYPES.includes(body.type);

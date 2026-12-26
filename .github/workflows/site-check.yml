@@ -1,0 +1,49 @@
+# Looks at the live site from outside, for when the site is too broken to send its own alerts (alerts.ts).
+# Opens an issue assigned to the owner, which GitHub emails, and closes it when the site is back.
+name: Is the site up?
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency: site-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      SITE: https://www.story.menu
+      TITLE: The site is not working
+    steps:
+      - name: Open the site
+        run: |
+          problem() {
+            page=$(curl -sSL --max-time 30 -w '\n%{http_code}' "$SITE/") || { echo "The homepage did not answer."; return; }
+            [ "$(tail -n1 <<<"$page")" = 200 ] || { echo "The homepage answered with error $(tail -n1 <<<"$page")."; return; }
+            script=$(grep -oE '/assets/[^"]+\.js' <<<"$page" | head -n1)
+            [ -n "$script" ] || { echo "The homepage came without its program."; return; }
+            curl -sSf --max-time 30 -o /dev/null "$SITE$script" || { echo "The homepage's program did not load."; return; }
+            state=$(curl -sS --max-time 30 "$SITE/api/db-status") || { echo "The server did not answer."; return; }
+            grep -q '"connected":true' <<<"$state" || echo "The server or its database is not working, so nobody can sign in, save or pay."
+          }
+          # A short hiccup is not worth an email
+          for try in 1 2 3; do
+            found=$(problem)
+            [ -z "$found" ] && break
+            echo "Try $try: $found"
+            [ "$try" = 3 ] || sleep 45
+          done
+          open=$(gh issue list --state open --author 'app/github-actions' --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n1)
+          if [ -n "$found" ] && [ -z "$open" ]; then
+            gh issue create --title "$TITLE" --assignee "$OWNER" --body "@$OWNER $found Checked three times at $(date -u '+%H:%M UTC'). This closes by itself when $SITE works again."
+          elif [ -z "$found" ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment "$SITE works again."
+          fi

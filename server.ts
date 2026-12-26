@@ -64,6 +64,9 @@ import { generalLimiter, aiGenerationLimiter, pictureCheckLimiter, authLimiter, 
 import { securityHeaders, validate, validateImageUpload, geminiSuggestSchema } from './middleware/security';
 import { logger } from './middleware/logger';
 import { errorTracker } from './middleware/errorTracker';
+import { watchAnswers } from './middleware/watchAnswers';
+import { reportProblem } from './alerts';
+import { adminNumbersRouter, createVisitRouter } from './routes/numbers';
 import { requireRole } from './middleware/rbac';
 import { jobQueue } from './middleware/jobQueue';
 import { enqueueGenerationJob, getGenerationJobStatus, startGenerationWorker, closeGenerationQueue, GenerationJobData } from './jobs/queue';
@@ -660,6 +663,7 @@ async function configureApp(app: express.Express): Promise<express.Express> {
 
     // Task 1.8: Structured request logging
     app.use(logger.requestMiddleware);
+    app.use('/api/', watchAnswers);
 
     
     /** The admin behind an admin-password session, or null. */
@@ -796,6 +800,8 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     app.use('/api/admin', requireAdmin, adminModerationRouter);
     app.use('/api/admin', requireAdmin, adminSystemRouter);
     app.use('/api/admin', requireAdmin, adminAnalyticsRouter);
+    app.use('/api/admin', requireAdmin, adminNumbersRouter);
+    app.use('/api', createVisitRouter(isAdminCaller));
     app.use('/api/admin', requireAdmin, adminCharactersRouter);
 
     // Bridge: pass memoryDb to extracted routers
@@ -1081,6 +1087,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
         req.charged = undefined;
         try { return req.refunded = await refundTokens(charged.email, charged.tokens); } catch (e: any) {
             console.error(`[ai] ${charged.tokens} tokens were not given back to ${charged.email}:`, e.message);
+            await reportProblem({ what: 'Someone did not get their tokens back after a failed request', where: `${req.method} ${req.path}` });
             return false;
         }
     };
@@ -2924,6 +2931,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
     // SaaS Analytics stats
 
+
+    // Without this, an address nobody serves would get the page below, which on Vercel is an error
+    app.use('/api', (_req, res) => { res.status(404).json({ error: 'There is nothing at this address.' }); });
 
     // Setup Vite middleware / client delivery
     if (!isProductionMode) {

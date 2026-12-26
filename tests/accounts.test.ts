@@ -164,8 +164,7 @@ describe('sending photos', () => {
         const photo = { fileName: 'me.jpg', mimeType: 'image/jpeg', previewUrl: 'data:image/jpeg;base64,AAAA' };
         for (const who of [{}, ana]) {
             for (const path of ['/api/reference-images', '/api/assets/upload-url']) {
-                const { headers } = await call('POST', path, who, photo);
-                expect(headers.get('content-type'), path).not.toContain('json'); // no such address: only the page itself answers
+                expect((await call('POST', path, who, photo)).status, path).toBe(404);
             }
         }
         expect((await sql('SELECT 1 FROM reference_images')).rowCount).toBe(0);
@@ -432,6 +431,7 @@ describe('admin screens', () => {
         expect(made.status, JSON.stringify(made.body)).toBe(200);
         const list = (await call('GET', `/api/admin/${path}`, boss)).body;
         const id = made.body.id ?? list.at(-1).id;
+        if (path === 'plans') return expect((await call('DELETE', `/api/admin/plans/${id}`, boss)).status).toBe(200); // plans are not edited, only added and removed
         const changed = await call('PUT', `/api/admin/${path}/${id}`, boss, list.find((item: any) => String(item.id) === String(id)));
         expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     });

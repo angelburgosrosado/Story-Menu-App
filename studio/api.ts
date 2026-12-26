@@ -9,7 +9,7 @@ export class ApiError extends Error {
 
 const FALLBACK: Record<number, string> = {
     401: 'Sign in to use the AI services.',
-    402: 'You’re out of tokens. Add more in your account to keep going.',
+    402: 'You’re out of tokens. Get more to keep going.',
     413: 'That was too large to send. Try fewer or smaller photos.',
     429: 'That was a lot of requests at once. Wait a minute and try again.',
 };
@@ -24,10 +24,10 @@ const request = async (path: string, init: RequestInit = {}): Promise<Response> 
     if (res.ok) return res;
     const body = await res.json().catch(() => ({}));
     const message = FALLBACK[res.status] && res.status !== 429 ? FALLBACK[res.status] : body.error || FALLBACK[res.status];
-    throw new ApiError(message || 'Something went wrong on our side. Please try again.', res.status, body.code || String(res.status), body);
+    throw new ApiError((message || 'Something went wrong on our side. Please try again.') + (body.refunded ? ' Your tokens were given back.' : ''), res.status, body.code || String(res.status), body);
 };
-const send = async (method: string, path: string, body?: unknown): Promise<any> =>
-    (await request(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })).json();
+export const send = async (method: string, path: string, body?: unknown): Promise<any> =>
+    (await request(path, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })).json();
 
 // ── AI services ─────────────────────────────────────────────────────────────
 

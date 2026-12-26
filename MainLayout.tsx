@@ -10,10 +10,15 @@ import { PrivacyPolicy, TermsOfService, CookiePolicy, DMCA } from './LegalPages'
 import { WritersJournalDashboard } from './WritersJournalDashboard';
 import { KidStoryDashboard } from './KidStoryDashboard';
 import { SiteShell } from './SiteShell';
+import { PricingPage } from './PricingPage';
+import { cameBack } from './studio/billing';
 
-type View = 'home' | 'studio' | 'classic' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'forgot' | 'reset';
+type View = 'home' | 'pricing' | 'studio' | 'classic' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'forgot' | 'reset';
 
 const Studio = React.lazy(() => import('./studio/Studio').then(m => ({ default: m.Studio })));
+
+const PRICING = '/pricing';
+const atPricing = () => window.location.pathname.replace(/\/+$/, '') === PRICING;
 
 /** Read the active app skin from localStorage (mirrors Setup.tsx / Account.tsx logic). */
 const getActiveSkin = (): 'comic' | 'kid-story' => {
@@ -32,10 +37,10 @@ const getActiveSkin = (): 'comic' | 'kid-story' => {
 };
 
 // Chooses the screen. Pages outside the Studio share the bar and footer in SiteShell.
-// The new Studio is the 'studio' view. The earlier one (StudioComponent) stays in 'classic' for older comics, plans and billing.
+// The new Studio is the 'studio' view. The earlier one (StudioComponent) stays in 'classic' for older comics.
 export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNode }) => {
     const { t, i18n } = useTranslation();
-    const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || 'home') as View);
+    const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || (cameBack ? 'studio' : atPricing() ? 'pricing' : 'home')) as View);
     const [forgotEmail, setForgotEmail] = useState('');
     const [passwordChanged, setPasswordChanged] = useState(false);
     const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(getActiveSkin);
@@ -65,7 +70,12 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
         return () => window.removeEventListener('navigate-home', goHome);
     }, []);
 
-    const go = (view: string) => { setCurrentView(view as View); window.scrollTo(0, 0); };
+    const go = (view: string) => {
+        setCurrentView(view as View);
+        window.scrollTo(0, 0);
+        // The price page has an address of its own, to send to someone
+        if ((view === 'pricing') !== atPricing()) window.history.replaceState(window.history.state, '', view === 'pricing' ? PRICING : '/');
+    };
     const signedIn = !!localStorage.getItem('infinite_heroes_creator');
 
     return (
@@ -87,6 +97,7 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
             ) : (
                 <SiteShell view={currentView} signedIn={signedIn} go={go}>
                     {currentView === 'home' && <Home signedIn={signedIn} onNavigate={go} />}
+                    {currentView === 'pricing' && <PricingPage signedIn={signedIn} onNavigate={go} />}
                     {currentView === 'signup' && <SignupPage onSuccess={() => go('studio')} onSwitchToLogin={() => go('login')} />}
                     {currentView === 'login' && <LoginPage onSuccess={() => go('studio')} onSwitchToSignup={() => go('signup')}
                         onForgotPassword={email => { setForgotEmail(email); setPasswordChanged(false); go('forgot'); }}

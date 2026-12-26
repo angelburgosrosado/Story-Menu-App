@@ -7,9 +7,14 @@ export type Side = 'left' | 'center' | 'right';
 export type Time = 'day' | 'evening' | 'night';
 
 /** A drawing set aside by a redraw, so it can be brought back */
-export interface SetAside { file: string; fromPhoto: boolean; drawnFrom: string | null }
+export interface SetAside { file: string; fromPhoto: boolean; drawnFrom: string | null; madeFrom?: MadeFrom }
 
-export interface Photo { id: string; label: string; on: boolean }
+/** What a drawing goes back to: ids of photos, and of people whose drawing it was made from. `child` says a photo of someone under 18 was among them.
+    Missing for drawings made before the app remembered this. */
+export interface MadeFrom { ids: string[]; child: boolean }
+
+/** `adults` is what is known about this photo: everyone in it is 18 or over, or someone is not. Missing means the answer for the whole story counts. */
+export interface Photo { id: string; label: string; on: boolean; adults?: boolean }
 
 /** An area of a picture, as shares of its width and height */
 export interface Area { x: number; y: number; w: number; h: number }
@@ -27,10 +32,11 @@ interface Drawn {
     previous: SetAside | null;
     /** The sheet was drawn from a real photo, not from words alone */
     fromPhoto: boolean;
+    madeFrom?: MadeFrom;
     kept: boolean;
 }
 /** Where someone from an earlier comic came from, and the drawing that shows how they look */
-export interface Reused { id: string; title: string; file: string; artStyle: string; fromPhoto: boolean }
+export interface Reused { id: string; title: string; file: string; artStyle: string; fromPhoto: boolean; madeFrom?: MadeFrom }
 export interface CastMember extends Drawn {
     under18: boolean;
     reused?: Reused;
@@ -64,6 +70,7 @@ export interface Panel {
     /** The plan the picture was drawn from, to notice later changes */
     drawnFrom: string | null;
     fromPhoto: boolean;
+    madeFrom?: MadeFrom;
     kept: boolean;
     /** Where the heads are in one picture. Ignored once another picture takes its place. */
     heads?: { picture: string; ratio: number; found: Head[] };
@@ -89,7 +96,7 @@ export interface Story {
     id: string;
     title: string;
     premise: string;
-    /** Is anyone in the photos under 18? null until the person answers. */
+    /** Is anyone in the photos under 18? null until the person answers, and again when photos are added after a no. */
     minors: boolean | null;
     /** Language the story is written in, and the one it is read in */
     language: string;

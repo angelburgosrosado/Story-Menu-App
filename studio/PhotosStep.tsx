@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { findCast, minorsAllowed } from './make';
 import { Problem, ScreenProps } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
-import { MAX_PHOTOS } from './story';
+import { MAX_PHOTOS, maySend, needsAnswer } from './story';
 
 /** Slides from a photo, through the pencil plan, to the finished panel */
 const Hero: React.FC = () => {
@@ -32,9 +32,9 @@ export const PhotosStep: React.FC<ScreenProps> = ({ session, view, account, prov
 
     const find = async () => {
         if (!account) return signIn();
-        if (await findCast(session)) go('cast');
+        if (await findCast(session, providers)) go('cast');
     };
-    const mustDescribe = !!story.minors && !!providers && !minorsAllowed(providers, 'text');
+    const mustDescribe = on.length > 0 && !needsAnswer(story) && !!providers && !minorsAllowed(providers, 'text') && !on.some(p => maySend(story, p.id));
 
     return (
         <main>
@@ -48,7 +48,7 @@ export const PhotosStep: React.FC<ScreenProps> = ({ session, view, account, prov
             </div>
             <section className="card stack">
                 <h2>{story.photos.length ? 'Photos in this story' : 'Your story'}</h2>
-                <PhotoTray session={session} photos={story.photos} />
+                <PhotoTray session={session} story={story} />
                 {note && <p className="notice" role="status">{note}</p>}
                 {story.photos.length > 0 && story.photos.length < MAX_PHOTOS && <div>{picker('Add more photos', '')}</div>}
                 <div className="pair">
@@ -56,14 +56,14 @@ export const PhotosStep: React.FC<ScreenProps> = ({ session, view, account, prov
                         <textarea rows={3} maxLength={4000} value={story.premise} placeholder="Nora and her dog find a bottle on the beach. There is a map inside."
                             onChange={e => session.update(s => ({ ...s, premise: e.target.value }))} />
                     </label>
-                    <Under18 session={session} minors={story.minors} />
+                    <Under18 session={session} story={story} />
                 </div>
-                {mustDescribe && on.length > 0 && (
-                    <div className="notice"><p>None of the connected AI services may see photos of children yet. Describe the cast and places in words, and your photos stay on this device.</p></div>
+                {mustDescribe && (
+                    <div className="notice"><p>Someone in every photo is under 18, so your photos stay on this device. Describe the cast and places in words, or tick the photos where everyone is 18 or over.</p></div>
                 )}
                 <Problem error={errors.read} signIn={signIn} />
                 <div className="buttons">
-                    {!mustDescribe && <button type="button" className="btn main" disabled={!on.length || story.minors === null || reading} onClick={find}>
+                    {!mustDescribe && <button type="button" className="btn main" disabled={!on.length || needsAnswer(story) || reading} onClick={find}>
                         {reading ? 'Looking through your photos' : story.cast.length ? 'Find the cast and places again' : 'Find the cast and places'}
                     </button>}
                     <button type="button" className={`btn ${mustDescribe ? 'main' : ''}`} onClick={() => go('cast')}>{story.cast.length ? 'Back to the cast' : 'Describe them myself'}</button>

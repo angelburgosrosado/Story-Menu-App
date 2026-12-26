@@ -4,10 +4,10 @@ import { comicFile } from './comics';
 import { cutOut, fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
 import type { Session } from './session';
 import {
-    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, isCover, linesToTranslate, MAX_PHOTOS, missingForPlan, needsDrawing, newPicture, newSheet, numberLines,
+    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, fromChildPhoto, isCover, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newPicture, newSheet, numberLines,
     planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, withRoom,
 } from './story';
-import type { Area, CastMember, Panel, Place, Story } from './types';
+import type { Area, CastMember, MadeFrom, Panel, Place, Story } from './types';
 
 const LONGEST_SENT = 1024;
 const languageName = (code: string) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;
@@ -23,13 +23,15 @@ const closeUp = async (session: Session, photo: string, area: Area, room: number
     const blob = await session.photo(photo);
     return blob && toDataUrl(await cutOut(blob, withRoom(area, room), CLOSE_UP));
 };
+type SentPhoto = { role: 'face' | 'photo'; photo: string; image: string };
 /** Photos of someone for their sheet: their face, large, and the rest of them without the people around them. Whole photos when it is not known where they are. */
-const photosOf = async (session: Session, item: CastMember | Place): Promise<{ role: 'face' | 'photo'; image: string }[]> => {
-    const seen = 'seen' in item ? bestFaces(item, 2) : [];
+const photosOf = async (session: Session, given: CastMember | Place, may: (photo: string) => boolean): Promise<SentPhoto[]> => {
+    const item = { ...given, photos: given.photos.filter(may), seen: 'seen' in given ? given.seen?.filter(s => may(s.photo)) : undefined };
+    const seen = bestFaces(item as CastMember, 2);
     const cuts = seen.flatMap(s => [{ role: 'face' as const, photo: s.photo, area: s.head, room: 0.35 }, ...(s.body.h > s.head.h ? [{ role: 'photo' as const, photo: s.photo, area: s.body, room: 0.05 }] : [])]);
-    const images = cuts.length ? await Promise.all(cuts.map(async c => ({ role: c.role, image: await closeUp(session, c.photo, c.area, c.room) })))
-        : await Promise.all(item.photos.slice(0, 3).map(async p => ({ role: 'photo' as const, image: await sendable(session.photo, p) })));
-    return images.filter((i): i is { role: 'face' | 'photo'; image: string } => !!i.image);
+    const images = cuts.length ? await Promise.all(cuts.map(async c => ({ role: c.role, photo: c.photo, image: await closeUp(session, c.photo, c.area, c.room) })))
+        : await Promise.all(item.photos.slice(0, 3).map(async p => ({ role: 'photo' as const, photo: p, image: await sendable(session.photo, p) })));
+    return images.filter((i): i is SentPhoto => !!i.image);
 };
 
 const keepDrawing = async (session: Session, dataUrl: string): Promise<string> =>
@@ -42,17 +44,26 @@ export const minorsAllowed = (providers: api.Providers | null, job: api.Job): bo
     return (chosen ? ready.filter(p => p.id === chosen) : ready).some(p => p.minorsPhotos?.allowed);
 };
 
-export const findCast = (session: Session) => session.run('read', async () => {
+export const findCast = (session: Session, providers: api.Providers | null) => session.run('read', async () => {
     const { story } = session;
-    const chosen = story.photos.filter(p => p.on).slice(0, MAX_PHOTOS);
-    need(chosen.length ? null : 'Add at least one photo.');
-    need(story.minors === null ? 'Say whether anyone in the photos is under 18.' : null);
+    const picked = story.photos.filter(p => p.on).slice(0, MAX_PHOTOS);
+    need(picked.length ? null : 'Add at least one photo.');
+    need(needsAnswer(story) ? 'Say whether anyone in the photos is under 18.' : null);
+    // A photo with a child in it stays here, and the others are still read
+    const chosen = minorsAllowed(providers, 'text') ? picked : picked.filter(p => maySend(story, p.id));
+    need(chosen.length ? null : 'Someone in every photo is under 18, so none of them can be sent. Describe the cast in words instead.');
     const pictures = await Promise.all(chosen.map(p => sendable(session.photo, p.id)));
     const sent = chosen.filter((_, i) => pictures[i]);
     need(sent.length ? null : 'These photos are on another device. Add them again here.');
-    const reading = await api.readPhotos({ photos: pictures.filter(Boolean), containsMinors: story.minors, language: languageName(story.language) });
+    const reading = await api.readPhotos({ photos: pictures.filter(Boolean), containsMinors: sent.some(p => !maySend(story, p.id)), language: languageName(story.language) });
     session.update(s => applyReading(s, reading, sent));
 });
+
+/** Who can be seen in one photo that may be sent, for giving it to someone in the cast */
+export const lookAtPhoto = async (photo: Blob, language: string): Promise<any[]> => {
+    const reading = await api.readPhotos({ photos: [await toDataUrl(await shrink(photo, LONGEST_SENT, 0.85))], containsMinors: false, language: languageName(language) });
+    return reading.people || [];
+};
 
 const safetyFor = (people: CastMember[]) => childNote(people.filter(p => p.under18).map(p => p.name || 'This person'));
 
@@ -69,27 +80,29 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
     const { story } = session;
     const item = (story[kind] as (CastMember | Place)[]).find(x => x.id === id);
     if (!item) return;
-    need(item.description.trim() || item.photos.length ? null : 'Describe it first.');
-    // Photos are left out, and the words used instead, when no service may see them
-    const mayUsePhotos = !story.minors || minorsAllowed(providers, 'image');
-    const photos = mayUsePhotos ? await photosOf(session, item) : [];
+    // Photos with a child in them are left out, and the words used instead, when no service may see them
+    const minorsOk = minorsAllowed(providers, 'image');
+    const photos = await photosOf(session, item, photo => minorsOk || maySend(story, photo));
+    need(item.description.trim() || photos.length ? null : 'Describe it first.');
     const cast = kind === 'cast' ? [item as CastMember] : [];
-    // Someone from an earlier comic is redrawn from how they looked there
-    const reused = cast[0]?.reused;
-    const lookIsChild = !!reused?.fromPhoto && (!!story.minors || cast[0].under18);
-    const look = reused && (!lookIsChild || minorsAllowed(providers, 'image')) ? await sendable(session.file, reused.file) : null;
+    // Someone from an earlier comic is redrawn from how they looked there, unless they were given a photo here
+    const reused = photos.length ? undefined : cast[0]?.reused;
+    const lookIsChild = !!reused?.fromPhoto && (fromChildPhoto(story, reused) || cast[0].under18);
+    const look = reused && (!lookIsChild || minorsOk) ? await sendable(session.file, reused.file) : null;
     const fromPhoto = photos.length > 0 || (!!look && reused!.fromPhoto);
+    const child = lookIsChild && !!look || photos.some(p => !maySend(story, p.photo));
+    const madeFrom = fromPhoto ? { ids: [...new Set([...cast.map(c => c.id), ...photos.map(p => p.photo)])], child } : undefined;
     const url = await api.drawPicture({
         type: kind === 'cast' ? 'character-sheet' : 'place-sheet',
         artStyle: artDirection(story), aspectRatio: '4:3',
         ...(kind === 'places' && { places: [{ id, name: item.name, description: item.description, landmarks: (item as Place).landmarks }] }),
         prompt: kind === 'cast' ? [`CHARACTER: ${item.name}. ${item.description}`,
             look && 'Redraw the same character from the reference, now in the art style above. Where the words here differ from the reference, follow the words.', safetyFor(cast)].filter(Boolean).join('\n') : `Name of the place: ${item.name}.`,
-        ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(photo => ({ ...photo, id, name: item.name }))] }),
-        containsMinors: lookIsChild && !!look || photos.length > 0 && !!story.minors,
+        ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(({ role, image }) => ({ role, image, id, name: item.name }))] }),
+        containsMinors: child,
     });
     const sheet = await keepDrawing(session, url);
-    const change = <T extends CastMember | Place>(items: T[]) => items.map(x => x.id === id ? newSheet(x, sheet, fromPhoto) : x);
+    const change = <T extends CastMember | Place>(items: T[]) => items.map(x => x.id === id ? newSheet(x, sheet, fromPhoto, madeFrom) : x);
     session.update(s => kind === 'cast' ? { ...s, cast: change(s.cast) } : { ...s, places: change(s.places) });
 });
 
@@ -121,18 +134,25 @@ export const planStory = (session: Session) => session.run('plan', async () => {
 });
 
 /** Draws a panel, or a cover with the id front or back */
-export const drawPanel = (session: Session, id: string) => session.run(`panel:${id}`, async () => {
+export const drawPanel = (session: Session, id: string, providers: api.Providers | null) => session.run(`panel:${id}`, async () => {
     const { story } = session;
     const panel = findPanel(story, id);
     if (!panel || panel.kept) return;
     need(panel.action.trim() ? null : isCover(id) ? 'Say what the picture shows first.' : 'Say what the picture shows in the storyboard first.');
     const plan = planOf(story, panel);
-    const images = await Promise.all(referencesFor(story, panel).map(async ({ file, ...ref }) => ({ ...ref, image: await sendable(session.file, file) })));
+    // Drawings made from a photo of a child are left out as well when the service may not see such photos
+    const minorsOk = minorsAllowed(providers, 'image');
+    const images = await Promise.all(referencesFor(story, panel).filter(ref => minorsOk || !fromChildPhoto(story, ref))
+        .map(async ({ file, ...ref }) => ({ ...ref, image: await sendable(session.file, file) })));
     // The sheet is already a copy, so the real faces go along too. They stay on the device they were added on, and are left out elsewhere.
-    const faces = await Promise.all(facesFor(story, panel).map(async ({ member, face }) =>
-        ({ role: 'face' as const, id: member.id, name: member.name, fromPhoto: true, image: await closeUp(session, face.photo, face.head, 0.35) })));
+    const faces = await Promise.all(facesFor(story, panel, minorsOk).map(async ({ member, face }) =>
+        ({ role: 'face' as const, id: member.id, name: member.name, fromPhoto: true, madeFrom: { ids: [member.id, face.photo], child: !maySend(story, face.photo) }, image: await closeUp(session, face.photo, face.head, 0.35) })));
     const references = [...images, ...faces].filter(r => r.image);
-    const fromPhoto = references.some(r => r.fromPhoto);
+    const real = references.filter(r => r.fromPhoto);
+    const fromPhoto = real.length > 0;
+    const child = real.some(r => fromChildPhoto(story, r));
+    // Older drawings don't say which photos they were made from, so it could be any of them
+    const madeFrom: MadeFrom | undefined = fromPhoto ? { ids: [...new Set(real.flatMap(r => r.madeFrom?.ids || [...(r.id ? [r.id] : []), ...story.photos.map(p => p.id)]))], child } : undefined;
     const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
     const url = await api.drawPicture({
         type: isCover(id) ? `${id}-cover` : 'panel', artStyle: artDirection(story), aspectRatio: ratioOf(story.panels, id),
@@ -140,23 +160,24 @@ export const drawPanel = (session: Session, id: string) => session.run(`panel:${
         cast: people.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         prompt: safetyFor(people),
-        references: references.map(({ fromPhoto: _, ...ref }) => ref),
-        containsMinors: fromPhoto && (!!story.minors || people.some(p => p.under18)),
+        references: references.map(({ fromPhoto: _, madeFrom: __, ...ref }) => ref),
+        containsMinors: child,
     });
     const picture = await keepDrawing(session, url);
-    session.update(s => changePanel(s, id, p => newPicture(p, picture, fromPhoto, plan)));
+    session.update(s => changePanel(s, id, p => newPicture(p, picture, fromPhoto, plan, madeFrom)));
     void findHeads(session);
 });
 
 const looking = new WeakMap<Session, Map<string, Promise<void>>>();
-const lookFor = async (session: Session, { id, picture, fromPhoto, characters }: Panel) => {
+const lookFor = async (session: Session, panel: Panel) => {
+    const { id, picture, characters } = panel;
     const [{ story }, file] = [session, await session.file(picture!)];
     if (!file) return;
     const { width, height } = await sizeOf(file);
     const people = story.cast.filter(m => characters.some(c => c.id === m.id));
     const { heads } = await api.findHeads({
         image: await toDataUrl(await shrink(file, LONGEST_SENT, 0.85)), cast: people.map(({ id, name, description }) => ({ id, name, description })),
-        containsMinors: fromPhoto && (!!story.minors || people.some(p => p.under18)),
+        containsMinors: fromChildPhoto(story, panel),
     });
     if (!Array.isArray(heads)) return;
     session.update(s => changePanel(s, id, p => p.picture === picture ? { ...p, heads: { picture: picture!, ratio: width / height, found: heads } } : p));
@@ -175,11 +196,11 @@ const stopping = new WeakSet<Session>();
 /** Finishes the panel being drawn, then stops */
 export const stopDrawing = (session: Session) => { stopping.add(session); };
 /** Draws every pencil panel in order, so each one can follow the panel before it */
-export const drawRest = (session: Session) => session.run('rest', async () => {
+export const drawRest = (session: Session, providers: api.Providers | null) => session.run('rest', async () => {
     stopping.delete(session);
     for (const { id, picture } of session.story.panels) {
         if (picture) continue;
-        if (stopping.has(session) || !await drawPanel(session, id)) return;
+        if (stopping.has(session) || !await drawPanel(session, id, providers)) return;
     }
 });
 

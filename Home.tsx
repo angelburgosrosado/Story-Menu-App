@@ -30,7 +30,7 @@ const FACTS = [
     ['Share it your way', 'Send a reading link, download a PDF, or have a narrator read it aloud in an AI voice.'],
     ['Read it in another language', 'Write in one of 16 languages, then translate the words without drawing anything again.'],
     ['Choose who writes and draws', 'Story.Menu works with several AI services, OpenAI, Claude and FLUX among them. Pick one for each job, or leave it on automatic.'],
-    ['Your photos stay yours', 'Original photos stay on your device. Only the ones you pick are sent to the AI service that reads or draws them. If you say someone in them is under 18, the photos aren’t sent, and your words are used instead.'],
+    ['Your photos stay yours', 'Original photos stay on your device. Only the ones you pick are sent to the AI service that reads or draws them. A photo you say has someone under 18 in it isn’t sent, and your words are used instead.'],
 ];
 
 export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => void }> = ({ signedIn, onNavigate }) => {

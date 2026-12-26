@@ -8,7 +8,7 @@ import { listStories } from './localStore';
 import { reuseCharacter } from './make';
 import { Problem } from './parts';
 import { getUser, Session, SessionView } from './session';
-import { CastSource, Character, collectCharacters, hasCharacter } from './story';
+import { CastSource, castSource, Character, collectCharacters, hasCharacter } from './story';
 
 const FIRST = 12;
 
@@ -19,7 +19,7 @@ const useCharacters = (account: Account | null, except: string): Character[] => 
         let gone = false;
         void (async () => {
             const here: CastSource[] = (await listStories(getUser()).catch(() => []))
-                .map(({ id, story, updatedAt }) => ({ id, title: story.title, artStyle: story.artStyle, minors: story.minors, cast: story.cast, updatedAt }));
+                .map(({ story, updatedAt }) => castSource(story, updatedAt));
             const saved = signedInAs ? await cloud.cast().catch(() => []) : [];
             if (!gone) setCharacters(collectCharacters([...here, ...saved].filter(s => s.id !== except)));
         })();

@@ -259,7 +259,7 @@ export const CookiePolicy = () => {
     );
 };
 
-// Follows 17 U.S.C. § 512(c) and (g). The agent's postal address still has to be added to section 2. The details there must match the Copyright Office's directory.
+// Follows 17 U.S.C. § 512(c) and (g). The agent's details in section 2 must match the Copyright Office's directory.
 export const DMCA = () => {
     return (
         <LegalPageLayout title="Copyright and DMCA Policy" lastUpdated={UPDATED}>
@@ -271,7 +271,7 @@ export const DMCA = () => {
 
             <h2>2. Where to send a notice</h2>
             <p>Send notices and counter-notices in writing to our Copyright Agent:</p>
-            <p>Angel Burgos, Founder (Copyright Agent)<br />AB Global Consulting LLC, doing business as Story.Menu<br />Phone: <a href="tel:+18888873585">888-887-3585</a><br />Email: <Mail /></p>
+            <p>Angel Burgos, Founder (Copyright Agent)<br />AB Global Consulting LLC, doing business as Story.Menu<br />PO Box 1500, Palm Coast, FL 32137, USA<br />Phone: <a href="tel:+18888873585">888-887-3585</a><br />Email: <Mail /></p>
             <p>Please put “DMCA notice” or “DMCA counter-notice” in the subject line. Use this contact for copyright matters only; section 9 covers other problems.</p>
 
             <h2>3. What a notice must contain</h2>

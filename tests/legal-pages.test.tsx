@@ -51,6 +51,7 @@ describe('the legal pages', () => {
         const { container } = open('/dmca');
         expect([...container.querySelectorAll('ol')].map(list => list.children.length)).toEqual([6, 5]);
         expect(container.textContent).toContain('not less than 10 and not more than 14 business days');
+        expect(container.textContent).toContain('PO Box 1500, Palm Coast, FL 32137');
         expect(container.querySelector('a[href="tel:+18888873585"]')).toBeTruthy();
     });
     it('get their address from the footer, and give it up on the way home', () => {

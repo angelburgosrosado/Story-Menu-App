@@ -5,7 +5,7 @@
 import { Router, Request, Response } from 'express';
 import { getDbPool, isDatabaseConnected } from '../db';
 import crypto from 'crypto';
-import { endPlan } from './billing';
+import { deleteAccount } from './deleteAccount';
 import { hashPassword, getSettingValue, isValidUuid, resolveAIRoute } from '../admin-helpers';
 import {
     DEFAULT_CATEGORIES, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS,
@@ -116,23 +116,8 @@ router.put('/customers/:email', customerRoute('Updating the customer', async (po
 }));
 /** Removes the account, everything saved under it, and the sign-in that goes with it. */
 router.delete('/customers/:email', customerRoute('Deleting the customer', async (pool, req, res) => {
-    // Before anything is removed: if the plan cannot be ended, the account stays and the admin hears about it
-    const { rows } = await pool.query('SELECT stripe_customer_id FROM users WHERE LOWER(email) = LOWER($1)', [req.params.email]);
-    await endPlan(rows[0]?.stripe_customer_id, getSettingValue);
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
-        await client.query('DELETE FROM comics WHERE owner_email = LOWER($1)', [req.params.email]);
-        const { rowCount } = await client.query('DELETE FROM users WHERE LOWER(email) = LOWER($1)', [req.params.email]);
-        const signIn = await client.query(`SELECT to_regclass('neon_auth."user"') IS NOT NULL AS found`);
-        if (signIn.rows[0].found) await client.query('DELETE FROM neon_auth."user" WHERE LOWER(email) = LOWER($1)', [req.params.email]);
-        await client.query('COMMIT');
-        if (!rowCount) return res.status(404).json({ error: 'User not found' });
-        return res.json({ success: true, message: `Deleted ${req.params.email} and everything saved under it.` });
-    } catch (error) {
-        await client.query('ROLLBACK').catch(() => {});
-        throw error;
-    } finally { client.release(); }
+    if (!await deleteAccount(pool, String(req.params.email), getSettingValue)) return res.status(404).json({ error: 'User not found' });
+    return res.json({ success: true, message: `Deleted ${req.params.email} and everything saved under it.` });
 }));
 /** `action: 'set'` replaces the balance. Anything else adds to it, and a negative amount takes away. */
 const changeTokens = customerRoute('Updating the tokens', async (pool, req, res) => {

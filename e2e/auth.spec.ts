@@ -92,3 +92,23 @@ test('someone signed in changes their name, signs out in the Studio, and can sig
     await expect(page.getByRole('button', { name: 'Start free' }).first()).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('infinite_heroes_creator'))).toBeNull();
 });
+
+test('someone deletes their account, and nothing of it stays in the browser', async ({ page }) => {
+    await openLogin(page);
+    await page.locator('input[type="email"]').fill(EMAIL);
+    await page.locator('input[type="password"]').fill(PASSWORD);
+    await page.locator('button[type="submit"]').click();
+    await page.getByTitle('Your account').click();
+    await expect(page.getByRole('button', { name: 'Earlier comics' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Delete my account' }).click();
+    const last = page.getByRole('button', { name: 'Delete my account for good' });
+    await expect(last).toBeDisabled();
+    await page.getByLabel('Type your email address to confirm').fill(EMAIL);
+    await last.click();
+
+    await expect(page.getByText('Your account is deleted, with everything saved in it.')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('infinite_heroes_creator'))).toBeNull();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /^(sign|log) in$/i }).first()).toBeVisible();
+});

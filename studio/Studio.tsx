@@ -129,6 +129,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
 
     const signIn = () => onNavigate('login');
     const [leaving, setLeaving] = useState(false);
+    const [gone, setGone] = useState(false);
     const leave = async () => {
         setLeaving(true); setError(undefined);
         try {
@@ -163,16 +164,16 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
             </header>
             {!inComic && <nav className="menu" aria-label="Your Studio">
                 {HUBS.filter(h => account || h.id !== 'account').map(h => <button key={h.id} type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}><Icon name={h.icon} />{h.name}</button>)}
-                {account && <button type="button" className="foot-link" onClick={() => onNavigate('classic')}>Earlier comics</button>}
-                {account && <button type="button" disabled={leaving} onClick={() => { void leave(); }}><Icon name="signOut" />{leaving ? 'Signing out' : 'Sign out'}</button>}
+                {account && <button type="button" className="leave" disabled={leaving} onClick={() => { void leave(); }}><Icon name="signOut" />{leaving ? 'Signing out' : 'Sign out'}</button>}
             </nav>}
             <div className="screen">
+                {gone && !account && <div className="strip"><p className="notice" role="status">Your account is deleted, with everything saved in it.</p></div>}
                 {error && <div className="strip"><Problem error={error} /></div>}
                 {page === 'ai' ? <AiServices providers={providers} failed={providersFailed} retry={loadProviders} />
                     : page === 'plans' && account !== undefined ? <Plans account={account} signIn={signIn} />
-                    : page === 'account' && account !== undefined ? <AccountPage key={account?.id} account={account} signIn={signIn} signOut={() => { void leave(); }} showPlans={() => go('plans')} />
+                    : page === 'account' && account !== undefined ? <AccountPage key={account?.id} account={account} signIn={signIn} signOut={() => { void leave(); }} showPlans={() => go('plans')} deleted={() => setGone(true)} />
                     : page === 'sample' ? <Sample use={() => { draft?.update(s => applyIdea(s, SAMPLE)); go('start'); }} />
-                        : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} openClassic={() => onNavigate('classic')} open={open} create={() => go('start')} deleted={drop} />
+                        : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} open={open} create={() => go('start')} deleted={drop} />
                             : (page === 'people' || page === 'styles') && draft && account !== undefined ? <Shelf key={draft.id} page={page} draft={draft} account={account} done={() => go('start')} />
                                 : page === 'start' && draft && account !== undefined ? <Home key={draft.id} draft={draft} account={account} providers={providers} begin={begin} open={open} signIn={signIn} showAll={() => go('mine')} />
                                     : inComic && session && account !== undefined ? <Open key={session.id} page={page} session={session} account={account} providers={providers} go={go} signIn={signIn} keepTab={keepTab} />

@@ -712,11 +712,12 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     /** Like requireUser, for anything stored under an account: an admin-password session has none. */
     const requireAccount = (req: any, res: any, next: any) => (req.user ? next() : refuse(req, res));
 
+    // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
+    const isAdminCaller = async (req: any): Promise<boolean> => !!req.isPasswordAdmin || (!!req.user?.emailVerified && await isAdminUser(req.verifiedEmail));
     const requireAdmin = async (req: any, res: any, next: any) => {
         if (!req.verifiedEmail) return refuse(req, res);
         try {
-            // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
-            if (req.isPasswordAdmin || (req.user.emailVerified && await isAdminUser(req.verifiedEmail))) {
+            if (await isAdminCaller(req)) {
                 req.adminEmail = req.verifiedEmail;
                 return next();
             }
@@ -1126,6 +1127,16 @@ Sitemap: https://storymenu.app/sitemap.xml`
             }
         }
         next();
+    });
+
+    // The earlier Studio never asked whether someone in a photo is under 18, so it is closed. A copy of it that is still
+    // open in a browser cannot send photos either. The admin sandbox uses the same addresses.
+    app.use([...aiPaths('image'), ...aiPaths('analyze-image'), '/api/leonardo/persona'], async (req: any, res: any, next: any) => {
+        const answered = typeof req.body?.containsMinors === 'boolean' && req.baseUrl !== '/api/leonardo/persona';
+        const { imageBase64, referenceImage, heroRef, friendRef, villainRef } = req.body || {};
+        const photo = imageBase64 || referenceImage || [heroRef, friendRef, villainRef].some(ref => ref?.base64 || ref?.headBase64 || ref?.clothesBase64);
+        if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
+        return req.verifiedEmail ? res.status(410).json({ error: 'The earlier Studio is closed. Reload the page to use the new one.' }) : refuse(req, res);
     });
 
     app.get('/api/ai/providers', (req: any, res: any) => res.json(listProviders(aiContext(req))));
@@ -2164,7 +2175,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         return res.json({ imageUrl: toDataUrl(picture) });
     }));
 
-    app.use('/api', createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS }));
+    app.use('/api', createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS, getSetting: getSettingValue }));
     app.use('/api/checkout', createBillingRouter({ requireAccount, getSetting: getSettingValue }));
 
     // ─── Task 3.8: Content Auto-Moderation ──────────────────────────────
@@ -2576,8 +2587,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         }
     });
 
-    // Public / User Image Jobs, Panel & Cover Request endpoints
-    app.get('/api/image/jobs', async (req, res): Promise<any> => {
+    // Lists every account's picture jobs, for the admin dashboard
+    app.get('/api/image/jobs', requireAdmin, async (req, res): Promise<any> => {
         const { projectId } = req.query;
         if (!isDatabaseConnected()) {
             let list = memoryDb.image_generation_jobs || [];
@@ -2589,60 +2600,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             const q = projectId 
                 ? await pool.query("SELECT * FROM image_generation_jobs WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
                 : await pool.query("SELECT * FROM image_generation_jobs ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/panel-requests', async (req, res): Promise<any> => {
-        const { projectId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.panel_generation_requests || [];
-            if (projectId) list = list.filter((j: any) => j.projectId === projectId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = projectId 
-                ? await pool.query("SELECT * FROM panel_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
-                : await pool.query("SELECT * FROM panel_generation_requests ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/cover-requests', async (req, res): Promise<any> => {
-        const { projectId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.cover_generation_requests || [];
-            if (projectId) list = list.filter((j: any) => j.projectId === projectId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = projectId 
-                ? await pool.query("SELECT * FROM cover_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
-                : await pool.query("SELECT * FROM cover_generation_requests ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/assets', async (req, res): Promise<any> => {
-        const { sourceRequestId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.generated_assets || [];
-            if (sourceRequestId) list = list.filter((j: any) => j.sourceRequestId === sourceRequestId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = sourceRequestId 
-                ? await pool.query("SELECT * FROM generated_assets WHERE sourceRequestId = $1 ORDER BY createdAt DESC", [sourceRequestId])
-                : await pool.query("SELECT * FROM generated_assets ORDER BY createdAt DESC");
             return res.json(q.rows);
         } catch (e: any) {
             return res.json([]);

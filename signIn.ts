@@ -178,11 +178,26 @@ export async function changePassword(currentPassword: string, newPassword: strin
 /** What the pages remember about the person here. Their comics stay in the account, and unsent changes wait in this browser for them. */
 const REMEMBERED = ['infinite_heroes_creator', 'story_menu_tabs', 'story_menu_current_comic', 'story_menu_draft'];
 
-export async function signOut(): Promise<void> {
-    await call('/sign-out', {});
+function forget() {
     REMEMBERED.forEach(key => localStorage.removeItem(key));
     sessionStorage.removeItem('story_menu_page');
     announce(null);
+}
+
+export async function signOut(): Promise<void> {
+    await call('/sign-out', {});
+    forget();
+}
+
+/** Deletes the account and everything saved under it, for good. `email` is what the person typed to confirm. */
+export async function deleteAccount(email: string, clean: () => Promise<unknown>): Promise<void> {
+    let res: Response;
+    try {
+        res = await fetch('/api/user/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    } catch { throw new SignInError('OFFLINE', 'Could not reach Story.Menu. Check your connection and try again.'); }
+    if (!res.ok) throw new SignInError(String(res.status), (await res.json().catch(() => null))?.error || 'Your account was not deleted. Try again in a minute.');
+    await clean();
+    forget();
 }
 
 /** The key given to someone who signed in with the admin password. Kept in memory only, so closing the tab ends it. */

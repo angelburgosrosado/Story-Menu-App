@@ -42825,10 +42825,11 @@ var init_pricingIntelligence = __esm({
 });
 
 // checkoutPrices.ts
-var PLANS, PACKS, findPlan, findPack, COMIC_TOKENS;
+var FREE_TOKENS, PLANS, PACKS, findPlan, findPack, COMIC_TOKENS;
 var init_checkoutPrices = __esm({
   "checkoutPrices.ts"() {
     init_pricingIntelligence();
+    FREE_TOKENS = 100;
     PLANS = [
       { id: "starter", name: "Starter", price: 9, tokens: 800 },
       { id: "creator", name: "Creator", price: 19, tokens: 2e3 },
@@ -43035,8 +43036,15 @@ async function endPlan(customer, getSetting) {
   if (!customer) return;
   const key = await getSetting("stripe_secret_key");
   if (!key) throw new Error("Stripe is not set up, so the plan cannot be ended");
-  const stripe = new import_stripe.default(key), subscription = await subscriptionOf(stripe, customer);
-  if (subscription) await stripe.subscriptions.cancel(subscription.id);
+  const stripe = new import_stripe.default(key);
+  try {
+    for (const open of (await stripe.checkout.sessions.list({ customer, status: "open" })).data) await stripe.checkout.sessions.expire(open.id);
+    for (const plan of (await stripe.subscriptions.list({ customer, status: "all", limit: 100 })).data) {
+      if (!["canceled", "incomplete_expired"].includes(plan.status)) await stripe.subscriptions.cancel(plan.id);
+    }
+  } catch (error) {
+    if (!isMissing(error)) throw error;
+  }
 }
 async function portalSettings(stripe) {
   const { data } = await stripe.billingPortal.configurations.list({ active: true, limit: 100 });
@@ -43193,6 +43201,34 @@ var init_billing = __esm({
       return res.json({ received: true });
     };
     returnTo = (req, query) => `${String(req.headers["x-forwarded-proto"] || req.protocol).split(",")[0]}://${req.headers.host}/?${query}`;
+  }
+});
+
+// routes/deleteAccount.ts
+async function deleteAccount(pool, email, getSetting) {
+  const { rows } = await pool.query("SELECT stripe_customer_id FROM users WHERE LOWER(email) = LOWER($1)", [email]);
+  await endPlan(rows[0]?.stripe_customer_id, getSetting);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("DELETE FROM comics WHERE owner_email = LOWER($1)", [email]);
+    const { rowCount } = await client.query("DELETE FROM users WHERE LOWER(email) = LOWER($1)", [email]);
+    const signIn = await client.query(`SELECT to_regclass('neon_auth."user"') IS NOT NULL AS found`);
+    if (signIn.rows[0].found) await client.query('DELETE FROM neon_auth."user" WHERE LOWER(email) = LOWER($1)', [email]);
+    await client.query("UPDATE deletion_requests SET status = 'completed', processed_at = NOW() WHERE LOWER(email) = LOWER($1) AND status = 'pending'", [email]);
+    await client.query("COMMIT");
+    return !!rowCount;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {
+    });
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+var init_deleteAccount = __esm({
+  "routes/deleteAccount.ts"() {
+    init_billing();
   }
 });
 
@@ -43609,7 +43645,7 @@ var init_admin_users = __esm({
     import_express9 = require("express");
     init_db();
     import_crypto6 = __toESM(require("crypto"), 1);
-    init_billing();
+    init_deleteAccount();
     init_admin_helpers();
     router5 = (0, import_express9.Router)();
     memoryDb4 = {};
@@ -43702,25 +43738,8 @@ var init_admin_users = __esm({
       return res.json({ success: true, message: `Updated ${req.params.email}.` });
     }));
     router5.delete("/customers/:email", customerRoute("Deleting the customer", async (pool, req, res) => {
-      const { rows } = await pool.query("SELECT stripe_customer_id FROM users WHERE LOWER(email) = LOWER($1)", [req.params.email]);
-      await endPlan(rows[0]?.stripe_customer_id, getSettingValue);
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        await client.query("DELETE FROM comics WHERE owner_email = LOWER($1)", [req.params.email]);
-        const { rowCount } = await client.query("DELETE FROM users WHERE LOWER(email) = LOWER($1)", [req.params.email]);
-        const signIn = await client.query(`SELECT to_regclass('neon_auth."user"') IS NOT NULL AS found`);
-        if (signIn.rows[0].found) await client.query('DELETE FROM neon_auth."user" WHERE LOWER(email) = LOWER($1)', [req.params.email]);
-        await client.query("COMMIT");
-        if (!rowCount) return res.status(404).json({ error: "User not found" });
-        return res.json({ success: true, message: `Deleted ${req.params.email} and everything saved under it.` });
-      } catch (error) {
-        await client.query("ROLLBACK").catch(() => {
-        });
-        throw error;
-      } finally {
-        client.release();
-      }
+      if (!await deleteAccount(pool, String(req.params.email), getSettingValue)) return res.status(404).json({ error: "User not found" });
+      return res.json({ success: true, message: `Deleted ${req.params.email} and everything saved under it.` });
     }));
     changeTokens = customerRoute("Updating the tokens", async (pool, req, res) => {
       const amount = Number(req.body.amount);
@@ -90725,6 +90744,7 @@ init_db();
 init_store();
 
 // auth/session.ts
+init_checkoutPrices();
 init_db();
 var COOKIE_PREFIX = "__Secure-neon-auth";
 var SESSION_COOKIE = `${COOKIE_PREFIX}.session_token`;
@@ -90775,7 +90795,11 @@ async function getSessionUser(req) {
   if (!found) return null;
   let id = found.account_id;
   if (!id) {
-    await pool.query("INSERT INTO users (id, email, display_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [found.auth_id, found.email, found.name || null]);
+    await pool.query(
+      `INSERT INTO users (id, email, display_name, tokens)
+             VALUES ($1, $2::text, $3, CASE WHEN EXISTS (SELECT 1 FROM ai_usage_logs WHERE LOWER(user_email) = LOWER($2::text)) THEN 0 ELSE $4::int END) ON CONFLICT DO NOTHING`,
+      [found.auth_id, found.email, found.name || null, FREE_TOKENS]
+    );
     id = (await pool.query("SELECT id FROM users WHERE LOWER(email) = LOWER($1)", [found.email])).rows[0]?.id;
     if (!id) return null;
   }
@@ -90798,8 +90822,19 @@ var ALLOWED = {
   "/sign-in/social": "POST",
   "/sign-out": "POST",
   "/request-password-reset": "POST",
-  "/reset-password": "POST"
+  "/reset-password": "POST",
+  "/update-user": "POST",
+  "/change-password": "POST"
 };
+var NAME_LENGTH = 80;
+function bodyFor(path5, body) {
+  if (path5 === "/update-user") {
+    const name = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim() : "";
+    return name && name.length <= NAME_LENGTH ? { name } : null;
+  }
+  if (path5 === "/change-password") return { currentPassword: body.currentPassword, newPassword: body.newPassword, revokeOtherSessions: true };
+  return body;
+}
 function neonAuthUrl() {
   const configured = (process.env.NEON_AUTH_BASE_URL || "").trim().replace(/\/+$/, "");
   if (/^https:\/\//.test(configured)) return configured;
@@ -90833,6 +90868,8 @@ function createAuthProxy(fetchImpl = (input, init) => fetch(input, init)) {
     if (ALLOWED[req.path] !== req.method) return res.status(405).json({ message: "Method not allowed" });
     const host = String(req.headers["x-forwarded-host"] || req.headers.host || "");
     if (!isTrustedOrigin(req.headers.origin, host)) return res.status(403).json({ message: "This site cannot sign people in" });
+    const body = bodyFor(req.path, req.body || {});
+    if (!body) return res.status(400).json({ code: "INVALID_NAME", message: `Use a name of 1 to ${NAME_LENGTH} characters.` });
     const base = neonAuthUrl();
     if (!base) return res.status(503).json({ code: "NOT_CONFIGURED", message: "Sign-in is not set up on this server" });
     const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
@@ -90850,17 +90887,17 @@ function createAuthProxy(fetchImpl = (input, init) => fetch(input, init)) {
         headers,
         redirect: "manual",
         signal: AbortSignal.timeout(15e3),
-        body: req.method === "POST" ? JSON.stringify(req.body || {}) : void 0
+        body: req.method === "POST" ? JSON.stringify(body) : void 0
       });
       for (const cookie of answer.headers.getSetCookie()) res.append("Set-Cookie", ourCookie(cookie));
       const text4 = await answer.text();
-      let body = null;
+      let reply = null;
       try {
-        body = text4 ? JSON.parse(text4) : null;
+        reply = text4 ? JSON.parse(text4) : null;
       } catch {
-        body = { message: "Sign-in gave an unexpected answer" };
+        reply = { message: "Sign-in gave an unexpected answer" };
       }
-      return res.status(answer.status).json(withoutTokens(body));
+      return res.status(answer.status).json(withoutTokens(reply));
     } catch (error) {
       console.error("[auth] Neon Auth did not answer:", error.message);
       return res.status(502).json({ code: "UNREACHABLE", message: "Sign-in is not answering right now. Try again in a minute." });
@@ -90877,6 +90914,7 @@ var import_express3 = require("express");
 var import_crypto2 = __toESM(require("crypto"), 1);
 init_db();
 init_store();
+init_deleteAccount();
 var text2 = (value, fallback = "") => typeof value === "string" && value ? value : fallback;
 var asJson = (value) => value === void 0 || value === null ? null : typeof value === "string" ? value : JSON.stringify(value);
 var newId = (given) => typeof given === "string" && /^[\w-]{1,100}$/.test(given) ? given : import_crypto2.default.randomUUID();
@@ -90909,7 +90947,7 @@ var PERSONA_FIELDS = [
   "consentStatus"
 ];
 var PERSONA_LISTS = /* @__PURE__ */ new Set(["roleDefaults", "audience_tags", "language_tags"]);
-function createLibraryRouter({ requireUser, requireAccount, defaultPersonas }) {
+function createLibraryRouter({ requireUser, requireAccount, defaultPersonas, getSetting }) {
   const router12 = (0, import_express3.Router)();
   const handle2 = (work) => async (req, res) => {
     const db = getDbPool();
@@ -90922,8 +90960,14 @@ function createLibraryRouter({ requireUser, requireAccount, defaultPersonas }) {
     }
   };
   router12.get("/me", requireAccount, handle2(async (db, req, res) => {
-    const { rows } = await db.query("SELECT id, email, display_name, role, tier, tokens, subscription_id, payment_method, created_at FROM users WHERE id = $1", [req.user.id]);
+    const { rows } = await db.query(
+      `SELECT id, email, display_name, role, tier, tokens, subscription_id, payment_method, created_at,
+                EXISTS (SELECT 1 FROM neon_auth.account c JOIN neon_auth."user" a ON a.id = c."userId" WHERE LOWER(a.email) = LOWER(users.email) AND c.password IS NOT NULL) AS has_password
+             FROM users WHERE id = $1`,
+      [req.user.id]
+    );
     const me = rows[0];
+    if (req.user.name && req.user.name !== me.display_name) await db.query("UPDATE users SET display_name = $2 WHERE id = $1", [me.id, req.user.name]);
     res.json({
       id: me.id,
       email: me.email,
@@ -90935,7 +90979,8 @@ function createLibraryRouter({ requireUser, requireAccount, defaultPersonas }) {
       tokenBalance: me.tokens,
       subscriptionId: me.subscription_id,
       paymentMethod: me.payment_method,
-      createdAt: me.created_at
+      createdAt: me.created_at,
+      hasPassword: me.has_password
     });
   }));
   router12.get("/user/tokens", requireUser, handle2(async (db, req, res) => {
@@ -90959,6 +91004,17 @@ function createLibraryRouter({ requireUser, requireAccount, defaultPersonas }) {
   router12.post("/user/delete-request", requireAccount, handle2(async (db, req, res) => {
     await db.query("INSERT INTO deletion_requests (email, reason) VALUES ($1, $2)", [req.user.email, text2(req.body?.reason, "User requested deletion").slice(0, 2e3)]);
     res.json({ success: true, message: "Deletion request received. An admin will review within 30 days." });
+  }));
+  router12.post("/user/delete", requireAccount, handle2(async (db, req, res) => {
+    if (text2(req.body?.email).trim().toLowerCase() !== req.user.email.toLowerCase()) return res.status(400).json({ error: "That is not the email address of this account." });
+    try {
+      await deleteAccount(db, req.user.email, getSetting);
+    } catch (error) {
+      console.error("[library] Deleting an account failed:", error.message);
+      return res.status(502).json({ error: "Your account was not deleted. Please try again in a minute, or write to admin@story.menu." });
+    }
+    for (const cookie of authCookies(req.headers.cookie)) res.append("Set-Cookie", `${cookie.split("=")[0]}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`);
+    res.json({ success: true });
   }));
   router12.get("/projects", requireAccount, handle2(async (db, req, res) => {
     res.json((await db.query(`SELECT ${PROJECT_SUMMARY} FROM projects WHERE user_id = $1 OR is_global ORDER BY updated_at DESC`, [req.user.id])).rows);
@@ -92782,10 +92838,11 @@ async function configureApp(app2) {
   const refuse = (req, res) => req.identityUnavailable ? res.status(503).json({ error: "Accounts are not answering right now. Try again in a minute." }) : res.status(401).json({ error: "Authentication required" });
   const requireUser = (req, res, next) => req.verifiedEmail ? next() : refuse(req, res);
   const requireAccount = (req, res, next) => req.user ? next() : refuse(req, res);
+  const isAdminCaller = async (req) => !!req.isPasswordAdmin || !!req.user?.emailVerified && await isAdminUser(req.verifiedEmail);
   const requireAdmin = async (req, res, next) => {
     if (!req.verifiedEmail) return refuse(req, res);
     try {
-      if (req.isPasswordAdmin || req.user.emailVerified && await isAdminUser(req.verifiedEmail)) {
+      if (await isAdminCaller(req)) {
         req.adminEmail = req.verifiedEmail;
         return next();
       }
@@ -93136,6 +93193,13 @@ Sitemap: https://storymenu.app/sitemap.xml`
       }
     }
     next();
+  });
+  app2.use([...aiPaths("image"), ...aiPaths("analyze-image"), "/api/leonardo/persona"], async (req, res, next) => {
+    const answered = typeof req.body?.containsMinors === "boolean" && req.baseUrl !== "/api/leonardo/persona";
+    const { imageBase64, referenceImage, heroRef, friendRef, villainRef } = req.body || {};
+    const photo = imageBase64 || referenceImage || [heroRef, friendRef, villainRef].some((ref) => ref?.base64 || ref?.headBase64 || ref?.clothesBase64);
+    if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
+    return req.verifiedEmail ? res.status(410).json({ error: "The earlier Studio is closed. Reload the page to use the new one." }) : refuse(req, res);
   });
   app2.get("/api/ai/providers", (req, res) => res.json(listProviders(aiContext(req))));
   app2.post("/api/ai/read-photos", requireUser, aiGenerationLimiter, aiHandler("Reading the photos", async (req, res) => {
@@ -94052,7 +94116,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     const { picture } = logged(req, await drawPicture({ prompt: promptText, references, aspectRatio: "3:4" }, choice, ctx));
     return res.json({ imageUrl: toDataUrl(picture) });
   }));
-  app2.use("/api", createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS }));
+  app2.use("/api", createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS, getSetting: getSettingValue2 }));
   app2.use("/api/checkout", createBillingRouter({ requireAccount, getSetting: getSettingValue2 }));
   app2.post("/api/moderate/check", async (req, res) => {
     const { text: text4, context: context2 = "story" } = req.body;
@@ -94406,7 +94470,7 @@ ${text4}
       return res.json(DEFAULT_PROMPT_TEMPLATES);
     }
   });
-  app2.get("/api/image/jobs", async (req, res) => {
+  app2.get("/api/image/jobs", requireAdmin, async (req, res) => {
     const { projectId } = req.query;
     if (!isDatabaseConnected()) {
       let list3 = memoryDb11.image_generation_jobs || [];
@@ -94416,51 +94480,6 @@ ${text4}
     const pool = getDbPool();
     try {
       const q = projectId ? await pool.query("SELECT * FROM image_generation_jobs WHERE projectId = $1 ORDER BY createdAt DESC", [projectId]) : await pool.query("SELECT * FROM image_generation_jobs ORDER BY createdAt DESC");
-      return res.json(q.rows);
-    } catch (e) {
-      return res.json([]);
-    }
-  });
-  app2.get("/api/image/panel-requests", async (req, res) => {
-    const { projectId } = req.query;
-    if (!isDatabaseConnected()) {
-      let list3 = memoryDb11.panel_generation_requests || [];
-      if (projectId) list3 = list3.filter((j) => j.projectId === projectId);
-      return res.json(list3);
-    }
-    const pool = getDbPool();
-    try {
-      const q = projectId ? await pool.query("SELECT * FROM panel_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId]) : await pool.query("SELECT * FROM panel_generation_requests ORDER BY createdAt DESC");
-      return res.json(q.rows);
-    } catch (e) {
-      return res.json([]);
-    }
-  });
-  app2.get("/api/image/cover-requests", async (req, res) => {
-    const { projectId } = req.query;
-    if (!isDatabaseConnected()) {
-      let list3 = memoryDb11.cover_generation_requests || [];
-      if (projectId) list3 = list3.filter((j) => j.projectId === projectId);
-      return res.json(list3);
-    }
-    const pool = getDbPool();
-    try {
-      const q = projectId ? await pool.query("SELECT * FROM cover_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId]) : await pool.query("SELECT * FROM cover_generation_requests ORDER BY createdAt DESC");
-      return res.json(q.rows);
-    } catch (e) {
-      return res.json([]);
-    }
-  });
-  app2.get("/api/image/assets", async (req, res) => {
-    const { sourceRequestId } = req.query;
-    if (!isDatabaseConnected()) {
-      let list3 = memoryDb11.generated_assets || [];
-      if (sourceRequestId) list3 = list3.filter((j) => j.sourceRequestId === sourceRequestId);
-      return res.json(list3);
-    }
-    const pool = getDbPool();
-    try {
-      const q = sourceRequestId ? await pool.query("SELECT * FROM generated_assets WHERE sourceRequestId = $1 ORDER BY createdAt DESC", [sourceRequestId]) : await pool.query("SELECT * FROM generated_assets ORDER BY createdAt DESC");
       return res.json(q.rows);
     } catch (e) {
       return res.json([]);

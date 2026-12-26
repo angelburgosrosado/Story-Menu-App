@@ -81,7 +81,6 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
 }
 
 // Each part loads when it is opened, so a reading link does not download the whole Studio
-const App = React.lazy(() => import('./App'));
 const SharedReader = React.lazy(() => import('./studio/SharedReader').then(m => ({ default: m.SharedReader })));
 const readingToken = window.location.pathname.match(/^\/read\/([\w-]+)\/?$/)?.[1];
 
@@ -110,7 +109,7 @@ if (container) {
         root.render(
             <HelmetProvider>
                 <ErrorBoundary>
-                    <MainLayout StudioComponent={<App />} />
+                    <MainLayout />
                 </ErrorBoundary>
             </HelmetProvider>
         );

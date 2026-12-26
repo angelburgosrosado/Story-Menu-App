@@ -261,6 +261,10 @@ export class Session {
         await local.deleteStory(this.id);
     }
 
+    /** Stops saving anywhere, because the account it belongs to is gone */
+    discard() { clearTimeout(this.timer); this.removed = true; open.delete(this.id); }
+    belongsTo(owner: string) { return this.record.owner === owner; }
+
     // ── Files ───────────────────────────────────────────────────────────────
 
     async addFile(blob: Blob, id = newId()): Promise<string> {
@@ -311,5 +315,10 @@ export const setUser = (user: string | null) => {
 };
 /** Sends what is not in the account yet, before signing out. What can't be sent stays in this browser. */
 export const syncAll = () => Promise.all([...open.values()].map(session => session.sync()));
+/** Removes everything this account has in this browser: comics, drawings and photos */
+export const eraseHere = async (owner: string) => {
+    for (const session of [...open.values()]) if (session.belongsTo(owner)) session.discard();
+    for (const { id, owner: whose } of await local.listStories(owner)) if (whose === owner) await local.deleteStory(id);
+};
 /** Forgets open stories, so the next person on this browser cannot see them */
 export const closeAll = () => open.clear();

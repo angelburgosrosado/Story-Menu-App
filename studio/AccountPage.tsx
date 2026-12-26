@@ -1,7 +1,7 @@
-/** The account: name, password, plan and signing out */
+/** The account: name, password, plan, signing out and deleting it */
 import React, { useState } from 'react';
 import { changeName, changePassword, requestPasswordReset } from '../signIn';
-import { Account, refreshAccount } from './account';
+import { Account, deleteAccount, refreshAccount } from './account';
 
 type Said = { ok: boolean; text: string };
 /** Runs one job at a time and says how it went */
@@ -62,7 +62,39 @@ const PasswordForm: React.FC<{ account: Account }> = ({ account }) => {
     );
 };
 
-export const AccountPage: React.FC<{ account: Account | null; signIn: () => void; signOut: () => void; showPlans: () => void }> = ({ account, signIn, signOut, showPlans }) => (
+const DeleteForm: React.FC<{ account: Account; deleted: () => void }> = ({ account, deleted }) => {
+    const [asking, setAsking] = useState(false);
+    const [typed, setTyped] = useState('');
+    const { busy, said, run } = useJob();
+    const matches = typed.trim().toLowerCase() === account.email.toLowerCase();
+    if (!asking) return (
+        <section className="card stack">
+            <h2>Delete account</h2>
+            <p>Removes your account and everything saved in it, for good.</p>
+            <div className="buttons"><button type="button" className="btn" onClick={() => setAsking(true)}>Delete my account</button></div>
+        </section>
+    );
+    return (
+        <form className="card stack" onSubmit={e => { e.preventDefault(); if (matches && !busy) void run(async () => { await deleteAccount(account, typed); deleted(); }, 'Your account is deleted.'); }}>
+            <h2>Delete account</h2>
+            <p>This happens right away and can’t be undone:</p>
+            <ul className="points">
+                <li>Your comics, characters and drawings are deleted, here and in your account. Reading links stop working.</li>
+                <li>{account.tokens > 0 ? `Your ${account.tokens.toLocaleString('en-US')} tokens are` : 'Any tokens left are'} lost.</li>
+                <li>A monthly plan ends now, with no more charges. The rest of the month isn’t refunded.</li>
+            </ul>
+            <p>Save the comics you want to keep as a PDF first. We keep payment and usage records for tax, refunds and disputes.</p>
+            <label className="field">Type your email address to confirm<input type="email" autoComplete="off" autoFocus required placeholder={account.email} value={typed} onChange={e => setTyped(e.target.value)} /></label>
+            <Result said={said} />
+            <div className="buttons">
+                <button type="submit" className="btn" disabled={busy || !matches}>{busy ? 'Deleting your account' : 'Delete my account for good'}</button>
+                <button type="button" className="btn main" disabled={busy} onClick={() => { setAsking(false); setTyped(''); }}>Keep my account</button>
+            </div>
+        </form>
+    );
+};
+
+export const AccountPage: React.FC<{ account: Account | null; signIn: () => void; signOut: () => void; showPlans: () => void; deleted: () => void }> = ({ account, signIn, signOut, showPlans, deleted }) => (
     <main className="account">
         <div className="intro"><h1 className="display small">Your account</h1></div>
         {!account ? <div className="notice"><p>Sign in to see your account.</p><button type="button" className="btn" onClick={signIn}>Sign in</button></div> : <>
@@ -78,6 +110,7 @@ export const AccountPage: React.FC<{ account: Account | null; signIn: () => void
                 <p>Comics saved to your account are there when you sign in again.</p>
                 <div className="buttons"><button type="button" className="btn" onClick={signOut}>Sign out</button></div>
             </section>
+            <DeleteForm account={account} deleted={deleted} />
         </>}
     </main>
 );

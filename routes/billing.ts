@@ -200,8 +200,14 @@ export async function endPlan(customer: string, getSetting: GetSetting): Promise
     if (!customer) return;
     const key = await getSetting('stripe_secret_key');
     if (!key) throw new Error('Stripe is not set up, so the plan cannot be ended');
-    const stripe = new Stripe(key), subscription = await subscriptionOf(stripe, customer);
-    if (subscription) await stripe.subscriptions.cancel(subscription.id);
+    const stripe = new Stripe(key);
+    try {
+        // A checkout left open in another tab could still start a plan
+        for (const open of (await stripe.checkout.sessions.list({ customer, status: 'open' })).data) await stripe.checkout.sessions.expire(open.id);
+        for (const plan of (await stripe.subscriptions.list({ customer, status: 'all', limit: 100 })).data) {
+            if (!['canceled', 'incomplete_expired'].includes(plan.status)) await stripe.subscriptions.cancel(plan.id);
+        }
+    } catch (error) { if (!isMissing(error)) throw error; }
 }
 
 // ── The pages ───────────────────────────────────────────────────────────────

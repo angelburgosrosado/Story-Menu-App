@@ -47,7 +47,8 @@
 .studio .menu button:hover { background: var(--raised); color: var(--text); }
 .studio .menu button[aria-current] { background: var(--raised); color: var(--text); }
 .studio .menu button[aria-current] .icon { color: var(--yellow); }
-.studio .menu .foot-link { margin-top: auto; font-weight: 400; font-size: 15px; text-decoration: underline; }
+.studio .menu .leave { margin-top: auto; }
+.studio .points { list-style: disc; padding-left: 20px; }
 .studio .menu button:disabled { cursor: progress; }
 .studio .screen { min-width: 0; }
 
@@ -369,7 +370,7 @@
     .studio.hub .bar { position: static; }
     .studio .menu { position: static; height: auto; flex-direction: row; gap: 2px; padding: 6px 10px; overflow-x: auto; border: 0; border-bottom: 1px solid var(--well); scrollbar-width: none; }
     .studio .menu button { flex: none; }
-    .studio .menu .foot-link { margin: 0; }
+    .studio .menu .leave { margin: 0; }
     /* The line, then the settings, then everything to start from */
     .studio main.desk { display: flex; align-items: stretch; padding: 24px 0 0; }
     .studio .desk > :is(.work, .settings) { display: contents; }

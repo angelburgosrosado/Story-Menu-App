@@ -7,62 +7,23 @@ import { ForgotPasswordPage, ResetPasswordPage } from './PasswordResetPages';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { PrivacyPolicy, TermsOfService, CookiePolicy, DMCA } from './LegalPages';
-import { WritersJournalDashboard } from './WritersJournalDashboard';
-import { KidStoryDashboard } from './KidStoryDashboard';
 import { SiteShell } from './SiteShell';
 import { PricingPage } from './PricingPage';
 import { cameBack } from './studio/billing';
 
-type View = 'home' | 'pricing' | 'studio' | 'classic' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'forgot' | 'reset';
+type View = 'home' | 'pricing' | 'studio' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'forgot' | 'reset';
 
 const Studio = React.lazy(() => import('./studio/Studio').then(m => ({ default: m.Studio })));
 
 const PRICING = '/pricing';
 const atPricing = () => window.location.pathname.replace(/\/+$/, '') === PRICING;
 
-/** Read the active app skin from localStorage (mirrors Setup.tsx / Account.tsx logic). */
-const getActiveSkin = (): 'comic' | 'kid-story' => {
-    try {
-        const saved = localStorage.getItem('story_menu_skin');
-        if (saved === 'comic') return 'comic';
-        // Force overriding 'kid-story' back to 'comic' for this session so the user isn't stuck
-        if (saved === 'kid-story') {
-            localStorage.setItem('story_menu_skin', 'comic');
-            return 'comic';
-        }
-        return 'comic';
-    } catch {
-        return 'comic';
-    }
-};
-
 // Chooses the screen. Pages outside the Studio share the bar and footer in SiteShell.
-// The new Studio is the 'studio' view. The earlier one (StudioComponent) stays in 'classic' for older comics.
-export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNode }) => {
+export const MainLayout = () => {
     const { t, i18n } = useTranslation();
     const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || (cameBack ? 'studio' : atPricing() ? 'pricing' : 'home')) as View);
     const [forgotEmail, setForgotEmail] = useState('');
     const [passwordChanged, setPasswordChanged] = useState(false);
-    const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(getActiveSkin);
-
-    // Sync skin from localStorage reactively
-    useEffect(() => {
-        const syncSkin = () => setSkin(getActiveSkin());
-        window.addEventListener('storage', syncSkin);
-        const interval = setInterval(syncSkin, 800);
-        return () => {
-            window.removeEventListener('storage', syncSkin);
-            clearInterval(interval);
-        };
-    }, []);
-
-    useEffect(() => {
-        if (currentView === 'classic') {
-            document.body.classList.add('comic-theme');
-        } else {
-            document.body.classList.remove('comic-theme');
-        }
-    }, [currentView]);
 
     useEffect(() => {
         const goHome = () => go('home');
@@ -86,16 +47,7 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
                 <html lang={i18n.language || 'en'} />
             </Helmet>
             {currentView === 'studio' ? (
-                skin === 'writers-journal' ? <WritersJournalDashboard onNavigate={go} />
-                    : skin === 'kid-story' ? <KidStoryDashboard onNavigate={go} />
-                        : <Suspense fallback={null}><Studio onNavigate={go} /></Suspense>
-            ) : currentView === 'classic' ? (
-                <div className="min-h-screen bg-gray-950 text-white font-sans selection:bg-pink-500/30">
-                    <Suspense fallback={null}>
-                        {StudioComponent}
-                        <button onClick={() => go('studio')} className="fixed bottom-4 left-4 z-[200] px-4 py-3 rounded-lg border-2 font-bold" style={{ background: '#FFD21F', color: '#161A2B', borderColor: '#161A2B' }}>Back to the new Studio</button>
-                    </Suspense>
-                </div>
+                <Suspense fallback={null}><Studio onNavigate={go} /></Suspense>
             ) : (
                 <SiteShell view={currentView} signedIn={signedIn} go={go} signOut={leave}>
                     {currentView === 'home' && <Home signedIn={signedIn} onNavigate={go} />}

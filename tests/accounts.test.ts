@@ -171,7 +171,7 @@ describe('sending photos', () => {
         expect((await sql('SELECT 1 FROM reference_images')).rowCount).toBe(0);
     });
     it('for a Leonardo portrait needs an account, and costs its tokens once there is a portrait', async () => {
-        const request = { desc: 'A sailor', referenceImage: 'AAAA' };
+        const request = { desc: 'A sailor' };
         expect((await call('POST', '/api/leonardo/persona', {}, request)).status).toBe(401);
         const eve = await signIn('eve');
         const before = await balance(eve);
@@ -181,6 +181,15 @@ describe('sending photos', () => {
         expect((await call('POST', '/api/leonardo/persona', eve, request)).status).toBe(200);
         expect(await balance(eve)).toBeLessThan(before);
     }, 10000);
+    it('is refused at the addresses of the earlier Studio, which never asked about age', async () => {
+        const photo = { base64: 'AAAA' };
+        for (const [path, body] of [['/api/leonardo/persona', { referenceImage: 'AAAA' }], ...['ai', 'gemini'].flatMap(at => [[`/api/${at}/analyze-image`, { imageBase64: 'AAAA' }], [`/api/${at}/image`, { type: 'main', heroRef: photo }], [`/api/${at}/image`, { type: 'main', villainRef: photo }]])] as [string, any][]) {
+            expect((await call('POST', path, {}, body)).status, path).toBe(401);
+            const before = await balance(ana);
+            expect((await call('POST', path, ana, body)).status, path).toBe(410);
+            expect(await balance(ana)).toBe(before);
+        }
+    });
     it('gives the tokens back when a picture fails', async () => {
         const fay = await signIn('fay');
         const before = await balance(fay);
@@ -300,6 +309,45 @@ describe('paying', () => {
         expect((await call('DELETE', '/api/admin/customers/dan@example.com', boss)).status).toBe(200);
         expect(mine.status).toBe('canceled');
     });
+    it('people can delete their own account, which ends the plan and leaves nothing to sign in to', async () => {
+        const gus = await signIn('gus'), hal = await signIn('hal');
+        await call('GET', '/api/me', hal);
+        payCheckout((await checkout(gus, 'creator')).id);
+        await from('checkout.session.completed', { id: stripe.last.id });
+        const mine = planAtStripe(), open = await checkout(gus, 'pack_small');
+        await call('POST', '/api/characters', gus, { name: 'Pip', roleType: 'Hero' });
+        const comic = (name: string) => sql(`INSERT INTO comics (id, owner_email, title, story) VALUES (gen_random_uuid(), $1, 'Reef', '{}')`, [`${name}@example.com`]);
+        await comic('gus'); await comic('hal');
+        await sql(`INSERT INTO ai_usage_logs (user_email, operation) VALUES ('gus@example.com', 'image')`);
+
+        expect((await call('POST', '/api/user/delete', {}, { email: 'gus@example.com' })).status).toBe(401);
+        expect((await call('POST', '/api/user/delete', { ...gus, Origin: 'https://elsewhere.example' }, { email: 'gus@example.com' })).status).toBe(401);
+        for (const email of [undefined, '', 'hal@example.com']) expect((await call('POST', '/api/user/delete', gus, { email })).status).toBe(400);
+        expect(mine.status).toBe('active');
+
+        const done = await call('POST', '/api/user/delete', gus, { email: ' Gus@Example.com ' });
+        expect(done.status).toBe(200);
+        expect(done.headers.get('set-cookie')).toMatch(/session_token=;.*Max-Age=0/);
+        expect([mine.status, open.status]).toEqual(['canceled', 'expired']);
+        expect((await call('GET', '/api/me', gus)).status).toBe(401);
+        const left = async (name: string) => (await sql(`SELECT (SELECT count(*) FROM users WHERE email = $1) + (SELECT count(*) FROM comics WHERE owner_email = $1) + (SELECT count(*) FROM neon_auth."user" WHERE email = $1) AS n`, [`${name}@example.com`])).rows[0].n;
+        expect([Number(await left('gus')), Number(await left('hal'))]).toEqual([0, 3]);
+        expect((await sql(`SELECT 1 FROM redeemed_payments WHERE email = 'gus@example.com'`)).rowCount).toBe(1);
+        // The free tokens were already used once
+        expect(await balance(await signIn('gus'))).toBe(0);
+        expect((await call('GET', '/api/me', await signIn('gus'))).body.tokenBalance).toBe(0);
+    });
+    it('keeps the account when its plan cannot be ended', async () => {
+        const ida = await signIn('ida');
+        payCheckout((await checkout(ida, 'starter')).id);
+        await from('checkout.session.completed', { id: stripe.last.id });
+        vi.stubEnv('STRIPE_SECRET_KEY', '');
+        const answer = await call('POST', '/api/user/delete', ida, { email: 'ida@example.com' });
+        vi.unstubAllEnvs();
+        expect(answer.status).toBe(502);
+        expect(answer.body.error).toContain('was not deleted');
+        expect((await call('GET', '/api/me', ida)).body.tier).toBe('Starter');
+    });
     it('refuses a message that Stripe did not sign', async () => {
         expect((await call('POST', '/api/webhooks/stripe', { 'stripe-signature': 'no' }, { type: 'invoice.paid' })).status).toBe(400);
     });
@@ -349,6 +397,16 @@ describe('the developer API', () => {
 });
 
 describe('admin screens', () => {
+    it('are the only place that lists the picture jobs of every account', async () => {
+        await call('POST', '/api/image/generate-panel', ana, { projectId: 'p-ana', panelTitle: 'Secret reef' });
+        const jobs = '/api/image/jobs?projectId=p-ana';
+        for (const [who, status] of [[{}, 401], [ben, 403], [ana, 403]] as [any, number][]) expect((await call('GET', jobs, who)).status).toBe(status);
+        expect((await call('GET', jobs, boss)).status).toBe(200);
+        for (const list of ['panel-requests', 'cover-requests', 'assets']) for (const who of [{}, ana, boss]) {
+            // The address is gone, so it answers like any unknown one: with the site's page, never a list
+            expect(Array.isArray((await call('GET', `/api/image/${list}`, who)).body), list).toBe(false);
+        }
+    });
     it('save settings, flags, the landing page and shared characters', async () => {
         await call('POST', '/api/admin/landing', boss, { headline: 'Hi' });
         await call('POST', '/api/admin/landing', boss, { colour: 'blue' });

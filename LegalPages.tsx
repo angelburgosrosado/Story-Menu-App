@@ -28,7 +28,7 @@ const Mail = () => <a href="mailto:admin@story.menu">admin@story.menu</a>;
 export const PrivacyPolicy = () => {
     return (
         <LegalPageLayout title="Privacy Policy" lastUpdated={UPDATED}>
-            <p>Story.Menu is run by AB Global Consulting, doing business as Story.Menu (“we”). This policy says what we collect when you use www.story.menu, why, who else receives it, and what you can ask us to do. Questions go to <Mail />.</p>
+            <p>Story.Menu is run by AB Global Consulting LLC, doing business as Story.Menu (“we”). This policy says what we collect when you use www.story.menu, why, who else receives it, and what you can ask us to do. Questions go to <Mail />.</p>
 
             <h2>The short version</h2>
             <ul>
@@ -104,7 +104,7 @@ export const PrivacyPolicy = () => {
             <p>When we change this policy we change the date at the top. If a change matters, such as a new use of your photos, we will email account holders before it takes effect.</p>
 
             <h2>13. Contact</h2>
-            <p>AB Global Consulting, doing business as Story.Menu. Email: <Mail /></p>
+            <p>AB Global Consulting LLC, doing business as Story.Menu. Email: <Mail /></p>
         </LegalPageLayout>
     );
 };
@@ -112,7 +112,7 @@ export const PrivacyPolicy = () => {
 export const TermsOfService = () => {
     return (
         <LegalPageLayout title="Terms of Service" lastUpdated={UPDATED}>
-            <p>These terms are an agreement between you and AB Global Consulting, doing business as Story.Menu (“we”). They cover www.story.menu and everything in it. By creating an account or using the service, you agree to them. If you do not agree, please do not use it. Our <a href="/privacy">Privacy Policy</a> explains what happens to your information.</p>
+            <p>These terms are an agreement between you and AB Global Consulting LLC, doing business as Story.Menu (“we”). They cover www.story.menu and everything in it. By creating an account or using the service, you agree to them. If you do not agree, please do not use it. Our <a href="/privacy">Privacy Policy</a> explains what happens to your information.</p>
 
             <h2>1. Who can use Story.Menu</h2>
             <p>You must be at least 13 to have an account. If you are under 18, you need a parent or guardian’s permission, and they agree to these terms for you. Only adults can buy plans or tokens. Children under 13 can make comics together with a parent or guardian, on the adult’s account.</p>
@@ -194,7 +194,7 @@ export const TermsOfService = () => {
             <p>When we change these terms we change the date at the top. We email account holders at least 30 days before a change that matters. If you keep using the service after that, the new terms apply. If one part of these terms cannot be enforced, the rest still does. If we do not enforce something at once, we can still do so later. You may not transfer this agreement; we may transfer it to a company that takes over Story.Menu.</p>
 
             <h2>16. Contact</h2>
-            <p>AB Global Consulting, doing business as Story.Menu. Email: <Mail /></p>
+            <p>AB Global Consulting LLC, doing business as Story.Menu. Email: <Mail /></p>
         </LegalPageLayout>
     );
 };
@@ -202,7 +202,7 @@ export const TermsOfService = () => {
 export const CookiePolicy = () => {
     return (
         <LegalPageLayout title="Cookie Policy" lastUpdated={UPDATED}>
-            <p>This Cookie Policy explains how AB Global Consulting, doing business as Story.Menu (“we”), uses cookies and similar technologies on www.story.menu. It is part of our <a href="/privacy">Privacy Policy</a>, which describes the other information we handle and your rights over it.</p>
+            <p>This Cookie Policy explains how AB Global Consulting LLC, doing business as Story.Menu (“we”), uses cookies and similar technologies on www.story.menu. It is part of our <a href="/privacy">Privacy Policy</a>, which describes the other information we handle and your rights over it.</p>
 
             <h2>1. Summary</h2>
             <ul>
@@ -254,7 +254,7 @@ export const CookiePolicy = () => {
             <p>When we change this policy we change the date at the top. If a change matters, we will email account holders before it takes effect.</p>
 
             <h2>9. Contact</h2>
-            <p>AB Global Consulting, doing business as Story.Menu. Email: <Mail /></p>
+            <p>AB Global Consulting LLC, doing business as Story.Menu. Email: <Mail /></p>
         </LegalPageLayout>
     );
 };
@@ -263,7 +263,7 @@ export const CookiePolicy = () => {
 export const DMCA = () => {
     return (
         <LegalPageLayout title="Copyright and DMCA Policy" lastUpdated={UPDATED}>
-            <p>AB Global Consulting, doing business as Story.Menu (“we”), respects copyright and expects everyone who uses www.story.menu to do the same. This policy explains how to report copyright infringement under the United States Digital Millennium Copyright Act (“DMCA”), 17 U.S.C. § 512, and how to answer a report made about your work. It is part of our <a href="/terms">Terms of Service</a>.</p>
+            <p>AB Global Consulting LLC, doing business as Story.Menu (“we”), respects copyright and expects everyone who uses www.story.menu to do the same. This policy explains how to report copyright infringement under the United States Digital Millennium Copyright Act (“DMCA”), 17 U.S.C. § 512, and how to answer a report made about your work. It is part of our <a href="/terms">Terms of Service</a>.</p>
             <p>This page is general information and not legal advice. If you are not sure whether something infringes copyright, consider speaking to a lawyer before you send a notice.</p>
 
             <h2>1. What this policy covers</h2>

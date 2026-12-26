@@ -22,7 +22,7 @@ describe('the legal pages', () => {
     it.each([['/privacy', 'Privacy Policy'], ['/terms/', 'Terms of Service'], ['/cookies', 'Cookie Policy'], ['/dmca', 'Copyright and DMCA Policy']])('%s opens the page and names who runs the site', (address, title) => {
         const { container } = open(address);
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
-        expect(container.textContent).toContain('AB Global Consulting, doing business as Story.Menu');
+        expect(container.textContent).toContain('AB Global Consulting LLC, doing business as Story.Menu');
         expect(container.querySelector('a[href="mailto:admin@story.menu"]')).toBeTruthy();
         expect(container.textContent).not.toMatch(/placeholder/i);
     });

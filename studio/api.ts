@@ -48,7 +48,55 @@ export const readPhotos = (body: object) => ai('text', 'read-photos', body);
 export const suggestCast = (body: object) => ai('text', 'suggest-cast', body);
 export const planStoryboard = (body: object) => ai('text', 'storyboard', body);
 export const findHeads = (body: object): Promise<{ heads: Head[] }> => ai('text', 'find-heads', body);
-export const drawPicture = async (body: object): Promise<string> => (await ai('image', 'image', body)).imageUrl;
+
+const LOOK_EVERY = 3000, UNKNOWN_TRIES = 3, OFFLINE_TRIES = 20;
+const drawingAt = (id: string) => `/api/ai/drawings/${id}`;
+/** Waits for a drawing the server is making or keeping. Null when it does not know it, so nothing was made or paid for. The error `waiting` means it can still be collected later. */
+export const collectDrawing = async (id: string, enough = () => false): Promise<string | null> => {
+    for (let unknown = 0, offline = 0; !enough();) {
+        const found = await send('GET', drawingAt(id)).catch(e => e as Error);
+        if (!(found instanceof Error)) {
+            if (found.status === 'done') return found.imageUrl;
+            if (found.status === 'failed') throw new ApiError(found.error + (found.refunded ? ' Your tokens were given back.' : ''), 0, 'failed');
+            unknown = offline = 0;
+        } else if (found instanceof ApiError && found.status === 404) {
+            // The request may still be on its way
+            if (++unknown >= UNKNOWN_TRIES) return null;
+        } else if (++offline >= OFFLINE_TRIES || (found instanceof ApiError && found.status === 401)) {
+            throw new ApiError('The connection was lost. If this drawing was started, it will show up here once you’re back online and signed in.', 0, 'waiting');
+        }
+        await new Promise(resolve => setTimeout(resolve, LOOK_EVERY));
+    }
+    return null;
+};
+/** The server can forget a drawing once it is kept here */
+export const drawingKept = (id: string) => { void send('DELETE', drawingAt(id)).catch(() => {}); };
+
+/** Asks for a drawing. When the phone locks or the connection drops, the answer is lost but the drawing is not, so it is collected instead. */
+export const drawPicture = async (body: object, id: string): Promise<string> => {
+    if (globalThis.navigator?.onLine === false) throw new ApiError('No connection. Check your internet and try again.', 0, 'offline');
+    let settled = false, looking = false;
+    let stopWatching = () => {};
+    try {
+        return await new Promise<string>((resolve, reject) => {
+            const lost = (e: unknown) => collectDrawing(id, () => settled).then(url => url ? resolve(url) : reject(e), reject);
+            ai('image', 'image', { ...body, keepAs: id }).then(answer => resolve(answer.imageUrl), e => {
+                // Anything else is a real answer from the server
+                const real = e instanceof ApiError && e.code !== 'offline' && e.code !== 'already_started';
+                if (real) reject(e); else void lost(e instanceof ApiError ? e : new ApiError('The connection was lost. Please try again.', 0, 'offline'));
+            });
+            // Some phones never say that a request died while they were asleep
+            const back = () => {
+                if (document.visibilityState !== 'visible' || looking) return;
+                looking = true;
+                collectDrawing(id, () => settled).then(url => { looking = false; if (url) resolve(url); }, e => { looking = false; if (e.code === 'failed') reject(e); });
+            };
+            if (typeof document === 'undefined') return;
+            document.addEventListener('visibilitychange', back);
+            stopWatching = () => document.removeEventListener('visibilitychange', back);
+        });
+    } finally { settled = true; stopWatching(); }
+};
 export const speak = async (text: string): Promise<string> => (await ai('speech', 'speech', { text })).base64Audio;
 // The server fills userEmail in from the sign-in, so the right account pays
 export const translate = async (text: string, sourceLang: string, targetLang: string): Promise<string> =>

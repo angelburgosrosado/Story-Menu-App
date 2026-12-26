@@ -6,14 +6,19 @@ import { LoginPage } from './LoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from './PasswordResetPages';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
-import { PrivacyPolicy, TermsOfService, CookiePolicy, DMCA } from './LegalPages';
 import { SiteShell } from './SiteShell';
-import { PricingPage } from './PricingPage';
+import { lazyPage } from './lazyPage';
 import { cameBack } from './studio/billing';
 
 type View = 'home' | 'pricing' | 'studio' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'forgot' | 'reset';
 
-const Studio = React.lazy(() => import('./studio/Studio').then(m => ({ default: m.Studio })));
+// Downloaded when they are opened, so the homepage does not wait for them
+const Studio = lazyPage(() => import('./studio/Studio').then(m => m.Studio));
+const PricingPage = lazyPage(() => import('./PricingPage').then(m => m.PricingPage));
+const PrivacyPolicy = lazyPage(() => import('./LegalPages').then(m => m.PrivacyPolicy));
+const TermsOfService = lazyPage(() => import('./LegalPages').then(m => m.TermsOfService));
+const CookiePolicy = lazyPage(() => import('./LegalPages').then(m => m.CookiePolicy));
+const DMCA = lazyPage(() => import('./LegalPages').then(m => m.DMCA));
 
 /** Pages with an address of their own, to send to someone or to give to a service that asks for it */
 const ADDRESSED: View[] = ['pricing', 'privacy', 'terms', 'cookies', 'dmca'];
@@ -51,6 +56,8 @@ export const MainLayout = () => {
                 <Suspense fallback={null}><Studio onNavigate={go} /></Suspense>
             ) : (
                 <SiteShell view={currentView} signedIn={signedIn} go={go} signOut={leave}>
+                    {/* As tall as the screen, so the footer does not jump when the page arrives */}
+                    <Suspense fallback={<main style={{ minHeight: '100vh' }} />}>
                     {currentView === 'home' && <Home signedIn={signedIn} onNavigate={go} />}
                     {currentView === 'pricing' && <PricingPage signedIn={signedIn} onNavigate={go} />}
                     {currentView === 'signup' && <SignupPage onSuccess={() => go('studio')} onSwitchToLogin={() => go('login')} />}
@@ -63,6 +70,7 @@ export const MainLayout = () => {
                     {currentView === 'terms' && <TermsOfService />}
                     {currentView === 'cookies' && <CookiePolicy />}
                     {currentView === 'dmca' && <DMCA />}
+                    </Suspense>
                 </SiteShell>
             )}
         </>

@@ -68,8 +68,7 @@ export const PrivacyPolicy = () => {
                 <li><strong>Neon</strong> stores accounts, comics and drawings, and handles sign-in.</li>
                 <li><strong>Stripe</strong> takes payments and keeps receipts.</li>
                 <li><strong>Resend</strong> delivers our emails.</li>
-                <li><strong>Google</strong> handles Google sign-in, if you use it, and supplies fonts to our pages.</li>
-                <li><strong>Tailwind CSS</strong> is contacted by our pages to load a script for the site’s styling. Like any site your browser contacts, it receives your IP address and browser type.</li>
+                <li><strong>Google</strong> handles Google sign-in, if you use it.</li>
             </ul>
             <p>We may also share information when the law requires it, to protect someone’s safety or our rights, or with a new owner if the business is sold. In that case this policy keeps applying until you are told otherwise.</p>
 
@@ -236,7 +235,6 @@ export const CookiePolicy = () => {
             <p>If you used an earlier version of Story.Menu, your browser may still hold settings and drafts from it. Clearing the site’s data removes them.</p>
 
             <h2>5. Other companies</h2>
-            <p>Our pages load fonts from Google and a styling script from Tailwind CSS. We do not use either of them to set cookies or to measure visits. Like any website your browser contacts, they receive your IP address and browser type.</p>
             <p>If you pay, or choose to sign in with Google, you go to a page run by Stripe or Google. Those companies set their own cookies on their own websites, under their own policies: <a href="https://stripe.com/legal/cookies-policy">Stripe</a> and <a href="https://policies.google.com/technologies/cookies">Google</a>. We do not control those cookies.</p>
 
             <h2>6. Consent and tracking signals</h2>

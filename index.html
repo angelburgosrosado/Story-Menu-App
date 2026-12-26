@@ -80,14 +80,9 @@ What changed in this revision: Triggering automated build pipeline check
     }
     </script>
 
-    <!-- ═══════════════════════════════════════════════════
-         FONTS
-    ════════════════════════════════════════════════════ -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!-- Bangers for titles, Comic Neue for text -->
-    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- The two lettering fonts start downloading before the scripts have run, so the words do not change shape on arrival -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/comic-neue/files/comic-neue-latin-700-normal.woff2" />
     <style>
       :root {
         /* 2:3 Aspect Ratio: 500w / 750h. Matches classic comic book ratio. 

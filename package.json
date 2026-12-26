@@ -22,6 +22,7 @@
     "@fontsource-variable/anybody": "^5.3.1",
     "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/outfit": "^6.0.0",
     "@fontsource/bowlby-one": "^5.3.1",
     "@fontsource/comic-neue": "^5.3.1",
     "@google/genai": "^1.27.0",
@@ -47,6 +48,7 @@
     "react-i18next": "^17.0.8",
     "recharts": "^3.3.0",
     "stripe": "^23.4.0",
+    "tailwindcss": "3.4.17",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"
   },

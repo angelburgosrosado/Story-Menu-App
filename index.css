@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap');
-/* index.css */
+/* index.css: loaded by every page. Tailwind is built from tailwind.config.js, so nothing is fetched from its website. */
+@config "./tailwind.config.js";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,7 +7,7 @@
 /* Core Styling & Custom Fonts */
 
 body {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Outfit Variable', sans-serif;
   background-color: #030712; /* Tailwind gray-950 equivalent */
   color: #f3f4f6;
   margin: 0;

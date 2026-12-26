@@ -36,13 +36,13 @@ export const PrivacyPolicy = () => {
                 <li>One of those companies, Black Forest Labs, may use what it receives to train its AI.</li>
                 <li>When you tell the Studio that someone in your photos is under 18, those photos are not sent to any AI company.</li>
                 <li>We do not show ads, and we do not sell your personal information for money.</li>
-                <li>You can ask for a copy of your information, or have your account deleted, by writing to us.</li>
+                <li>You can delete your account in the Studio at any time, and ask us for a copy of your information.</li>
             </ul>
 
             <h2>1. What we collect</h2>
             <p><strong>Your account.</strong> Your name, email address and password. The password is stored only in a scrambled form. If you sign in with Google, Google gives us your name, email address and profile picture.</p>
             <p><strong>Your comics.</strong> When you are signed in, we store your story ideas, the names and descriptions of characters and places, storyboards, words, translations, drawings and narration.</p>
-            <p><strong>Your photos.</strong> The Studio keeps original photos in your browser, on the device you added them on. It does not save them to your account. Drawings made from a photo are saved to your account, along with written descriptions of the people in it, such as their hair, build and clothes. The earlier Studio, which you can still open for older comics, works differently: photos you add to a character there are saved to your account.</p>
+            <p><strong>Your photos.</strong> The Studio keeps original photos in your browser, on the device you added them on. It does not save them to your account. Drawings made from a photo are saved to your account, along with written descriptions of the people in it, such as their hair, build and clothes.</p>
             <p><strong>Payments.</strong> Stripe collects your card details on its own pages. We never see your full card number. We keep your plan, your token balance, Stripe’s customer and payment numbers, and the dates and amounts of tokens you bought.</p>
             <p><strong>How you use the AI features.</strong> For each request we record your email address, the kind of job, the AI model, its size and cost, and the time.</p>
             <p><strong>Technical information.</strong> Our servers and hosting company handle your IP address, browser type, the pages and features requested, and errors. We use this to run the site, limit abuse and fix problems.</p>
@@ -57,7 +57,6 @@ export const PrivacyPolicy = () => {
                 <li><strong>OpenAI</strong> reads photos, writes, translates, finds where to place speech bubbles and reads aloud. It can also draw. It says it does not train on what apps like ours send, and keeps it for up to 30 days to check for abuse. It can keep pictures flagged as child sexual abuse material longer.</li>
                 <li><strong>Black Forest Labs</strong> (FLUX) draws the pictures unless you pick another service. It receives descriptions, drawings and the photos used for a character or place. Its terms let it keep and use what it receives, and the pictures it makes, <strong>to train and improve its AI, with no end date</strong>. We cannot take that back for you afterwards. To avoid it, choose OpenAI for drawing before you draw.</li>
                 <li><strong>Anthropic</strong> (Claude) can read photos and write if you pick it. It says it deletes what it receives within 30 days, except where its safety rules or the law require longer.</li>
-                <li><strong>Google</strong> receives your content only if you enter your own Google AI key in the earlier Studio. Your own agreement with Google then applies.</li>
             </ul>
 
             <h2>4. Faces in photos</h2>
@@ -70,7 +69,7 @@ export const PrivacyPolicy = () => {
                 <li><strong>Stripe</strong> takes payments and keeps receipts.</li>
                 <li><strong>Resend</strong> delivers our emails.</li>
                 <li><strong>Google</strong> handles Google sign-in, if you use it, and supplies fonts to our pages.</li>
-                <li><strong>Tailwind CSS and SendPut</strong> are contacted by our pages to load scripts for the site’s styling and for search engines. The earlier Studio also loads sample pictures from <strong>Unsplash</strong>. Like any site your browser contacts, they receive your IP address and browser type.</li>
+                <li><strong>Tailwind CSS</strong> is contacted by our pages to load a script for the site’s styling. Like any site your browser contacts, it receives your IP address and browser type.</li>
             </ul>
             <p>We may also share information when the law requires it, to protect someone’s safety or our rights, or with a new owner if the business is sold. In that case this policy keeps applying until you are told otherwise.</p>
 
@@ -79,22 +78,22 @@ export const PrivacyPolicy = () => {
 
             <h2>7. Children</h2>
             <p>Accounts are for people aged 13 and over. We do not knowingly collect personal information from children under 13. A parent or guardian can use their own account to make a comic with a child. If you think a child under 13 has an account, write to <Mail /> and we will delete it.</p>
-            <p>Before reading photos, the Studio asks whether anyone in them is under 18. If you say yes, the photos are not sent to an AI company, and the drawings are made from your written description instead. The earlier Studio does not ask, so do not add photos of anyone under 18 there. A parent or guardian can ask us to show or delete what we hold about their child.</p>
+            <p>Before reading photos, the Studio asks whether anyone in them is under 18. If you say yes, the photos are not sent to an AI company, and the drawings are made from your written description instead. A parent or guardian can ask us to show or delete what we hold about their child.</p>
 
             <h2>8. What is kept in your browser</h2>
             <p>We use one kind of cookie, to keep you signed in. Your browser’s own storage also holds your comics and photos on this device, your open tabs, your choice of AI services, and your name, email address and token balance while you are signed in. A copy of our pages is kept so the site can open without a connection.</p>
-            <p>Signing out does not remove comics and photos from the browser. On a shared device, delete them in the Studio or clear this site’s data in the browser settings. Clearing it also removes any photo or comic that is not saved to your account.</p>
+            <p>Signing out does not remove comics and photos from the browser. Deleting your account removes them from the browser you delete it in. On a shared device, delete them in the Studio or clear this site’s data in the browser settings. Clearing it also removes any photo or comic that is not saved to your account.</p>
 
             <h2>9. How long we keep it</h2>
             <ul>
                 <li><strong>Comics and drawings</strong> stay until you delete them or your account. Drawings a comic no longer uses are cleared from time to time.</li>
-                <li><strong>Your account</strong> stays until you ask us to delete it.</li>
-                <li><strong>Payment and usage records</strong> can stay after the account is deleted, for as long as we need them for tax, accounting, refunds and disputes.</li>
+                <li><strong>Your account</strong> stays until you delete it.</li>
+                <li><strong>Payment and usage records</strong> can stay after the account is deleted, for as long as we need them for tax, accounting, refunds and disputes. They include your email address, and we also use them to give free tokens only once per person.</li>
                 <li><strong>Backups and logs</strong> at our hosting companies can hold deleted information for a short time longer.</li>
             </ul>
 
             <h2>10. Your choices and rights</h2>
-            <p>You can change your name and delete comics yourself. To get a copy of your information, correct it, or delete your account, write to <Mail /> from the address on your account. We may ask you to confirm it is you. We answer within 30 days, wherever you live, and we will not treat you worse for asking. Someone you authorize can write on your behalf. If we say no, you can reply and ask us to look again.</p>
+            <p>You can change your name, delete comics and delete your account yourself. To delete your account, open “Account” in the Studio and choose “Delete my account”. This happens right away and cannot be undone. To get a copy of your information, correct it, or have us delete the account for you, write to <Mail /> from the address on your account. We may ask you to confirm it is you. We answer within 30 days, wherever you live, and we will not treat you worse for asking. Someone you authorize can write on your behalf. If we say no, you can reply and ask us to look again.</p>
             <p>If you appear in someone else’s comic and did not agree to it, write to us with the link and we will look into it.</p>
             <p><strong>In the European Economic Area, the United Kingdom and Switzerland,</strong> you can also object to or limit how we use your information, take back a consent, and complain to your data protection authority. We use your information to provide the service you asked for, because you agreed (such as when you choose photos for the AI to read), for our legitimate interest in keeping the service safe and working, and to meet legal duties.</p>
 
@@ -128,7 +127,7 @@ export const TermsOfService = () => {
             <ul>
                 <li>you made what you add, or have permission to use it;</li>
                 <li>everyone who can be recognized in a photo or description has agreed to be sent to these AI services and drawn in your comic, and you have a record of that, such as a message from them;</li>
-                <li>you answer truthfully when the Studio asks whether anyone in the photos is under 18, and you do not add photos of anyone under 18 in the earlier Studio.</li>
+                <li>you answer truthfully when the Studio asks whether anyone in the photos is under 18.</li>
             </ul>
 
             <h2>4. What the AI makes</h2>
@@ -176,7 +175,7 @@ export const TermsOfService = () => {
             </ul>
 
             <h2>10. Ending your account</h2>
-            <p>You can stop at any time. To have your account deleted, write to <Mail />. This also ends your plan and removes your comics and any tokens left, so download what you want to keep first. We may remove content, or suspend or close an account, if you break these terms, put others at risk, or the law requires it. Where we can, we will tell you why, and you can ask us to look again.</p>
+            <p>You can stop at any time. To delete your account, open “Account” in the Studio and choose “Delete my account”, or write to <Mail />. This also ends your plan right away, without a refund for the rest of the month, and removes your comics and any tokens left, so download what you want to keep first. We may remove content, or suspend or close an account, if you break these terms, put others at risk, or the law requires it. Where we can, we will tell you why, and you can ask us to look again.</p>
 
             <h2>11. The service itself</h2>
             <p>The site, its design and its code belong to us or to those who license them to us. We may change or stop features, and AI services we depend on may change too. If we close Story.Menu, we will give you notice where we can, so that you can download your comics. Keep your own copies of work that matters to you.</p>
@@ -189,7 +188,7 @@ export const TermsOfService = () => {
             <p>If someone makes a claim against us because of content you added or shared, or because you broke these terms, you agree to cover the reasonable costs that result, as far as the law allows.</p>
 
             <h2>14. Disagreements</h2>
-            <p>Please write to us first, and give us 30 days to sort it out. These terms follow the laws of the US state where AB Global Consulting is based, and its courts decide disputes. If you are a consumer, you keep the protections and the courts that the law where you live gives you.</p>
+            <p>Please write to us first, and give us 30 days to sort it out. These terms follow the laws of the State of Florida, USA, and the state and federal courts in Florida decide disputes. If you are a consumer, you keep the protections and the courts that the law where you live gives you.</p>
 
             <h2>15. Changes and other points</h2>
             <p>When we change these terms we change the date at the top. We email account holders at least 30 days before a change that matters. If you keep using the service after that, the new terms apply. If one part of these terms cannot be enforced, the rest still does. If we do not enforce something at once, we can still do so later. You may not transfer this agreement; we may transfer it to a company that takes over Story.Menu.</p>

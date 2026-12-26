@@ -13,7 +13,7 @@ import { SignupPage } from '../SignupPage';
 const open = (address: string) => {
     window.history.replaceState(null, '', address);
     window.scrollTo = vi.fn() as any;
-    return render(<HelmetProvider><MainLayout StudioComponent={null} /></HelmetProvider>);
+    return render(<HelmetProvider><MainLayout {...({ StudioComponent: null } as any)} /></HelmetProvider>);
 };
 afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
 
@@ -27,6 +27,16 @@ describe('the legal pages', () => {
     });
     it('quotes the free tokens a new account really gets', () => {
         expect(open('/terms').container.textContent).toContain(`New accounts get ${FREE_TOKENS} free tokens`);
+    });
+    it('describe the app as it is now, under Florida law', () => {
+        const privacy = open('/privacy').container.textContent;
+        cleanup();
+        const terms = open('/terms').container.textContent;
+        for (const text of [privacy, terms]) {
+            expect(text).toContain('choose “Delete my account”');
+            expect(text).not.toMatch(/earlier Studio|SendPut/);
+        }
+        expect(terms).toContain('laws of the State of Florida');
     });
     it('get their address from the footer, and give it up on the way home', () => {
         open('/');

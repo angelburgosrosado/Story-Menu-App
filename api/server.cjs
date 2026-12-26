@@ -12585,8 +12585,8 @@ function parseGlob(pattern) {
   return [...patterns].map((p) => path2.posix.normalize(`./${p}`).replace(/(^|\/)\*\*$/, "$&/*").split("/").map((part) => part === "**" ? part : nameRegExp(part)));
 }
 function nameRegExp(glob) {
-  const escape2 = (text4) => text4.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-  const [first, ...rest] = glob.split(/\*+/).map((text4) => text4.replace(/\[([!^]?)([^\]]+)\]|./gsu, (char, not, set) => set ? `[${not && "^"}${escape2(set)}]` : char === "?" ? "." : escape2(char)));
+  const escape3 = (text4) => text4.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const [first, ...rest] = glob.split(/\*+/).map((text4) => text4.replace(/\[([!^]?)([^\]]+)\]|./gsu, (char, not, set) => set ? `[${not && "^"}${escape3(set)}]` : char === "?" ? "." : escape3(char)));
   const stars = rest.map((text4, i) => i < rest.length - 1 ? `(?=(.*?${text4}))\\${i + 1}` : `.*${text4}`);
   const start = /^[*?[]/.test(glob) ? "^(?!\\.)" : "^";
   const flags2 = ["darwin", "win32"].includes(process.platform) ? "isu" : "su";
@@ -91527,6 +91527,74 @@ var publicStory = (story) => {
   };
 };
 
+// routes/readingPage.ts
+var previewPicture = (story) => story.front?.picture || story.panels[0]?.picture;
+var escape2 = (text4) => text4.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+var oneLine2 = (text4, max) => {
+  const letters = [...text4.replace(/\s+/g, " ").trim()];
+  return letters.length > max ? `${letters.slice(0, max - 1).join("").trimEnd()}\u2026` : letters.join("");
+};
+var withTags = (html, remove, tags) => remove.reduce((page, tag) => page.replace(tag, ""), html).replace(/<\/head>/i, (end) => `${tags.join("\n")}
+${end}`);
+var ROBOTS = /<meta\s[^>]*name="robots"[^>]*>/gi;
+var CANONICAL = /<link\s[^>]*rel="canonical"[^>]*>/gi;
+var NO_INDEX = '<meta name="robots" content="noindex" />';
+var ABOUT_THE_SITE = [/<title>[^<]*<\/title>/gi, /<meta\s[^>]*(?:name|property)="(?:description|keywords|og:[^"]*|twitter:[^"]*)"[^>]*>/gi];
+var comicTags = (story, site, token) => {
+  const title = oneLine2(story.title, 120) || "A comic";
+  const words2 = oneLine2(story.front?.line || "", 200) || oneLine2(story.panels.find((p) => p.caption.trim())?.caption || "", 200) || "Read this comic on Story.Menu.";
+  const file = previewPicture(story);
+  const picture = file ? `${site}/api/stories/shared/${token}/preview.jpg?v=${encodeURIComponent(file)}` : `${site}/og-image.jpg`;
+  const meta = (kind, values) => Object.entries(values).map(([name, value]) => `<meta ${kind}="${name}" content="${escape2(value)}" />`);
+  return [
+    `<title>${escape2(`${title} | Story.Menu`)}</title>`,
+    ...meta("name", { description: words2 }),
+    ...meta("property", {
+      "og:type": "website",
+      "og:site_name": "Story.Menu",
+      "og:title": title,
+      "og:description": words2,
+      "og:url": `${site}/read/${token}`,
+      "og:image": picture,
+      "og:image:type": "image/jpeg",
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": title
+    }),
+    ...meta("name", { "twitter:card": "summary_large_image", "twitter:title": title, "twitter:description": words2, "twitter:image": picture })
+  ];
+};
+var createReadingPage = ({ getPool, readPage, patience = 4e3 }) => async (req, res, next) => {
+  const html = readPage();
+  if (!html) return next();
+  const token = String(req.params.token);
+  let story = null, timer;
+  try {
+    const db = getPool();
+    const late = new Promise((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("the database took too long")), patience);
+    });
+    const comic = db && await Promise.race([findShared(db, token), late]);
+    if (comic) story = publicStory(comic.story);
+  } catch (e) {
+    console.error("[reading page] opened without a preview:", e.message);
+  } finally {
+    clearTimeout(timer);
+  }
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "www.story.menu");
+  const site = `${req.headers["x-forwarded-proto"] === "https" ? "https" : req.protocol}://${host}`;
+  res.set("Cache-Control", "private, no-store").type("html");
+  return res.send(withTags(html, [ROBOTS, CANONICAL, ...story ? ABOUT_THE_SITE : []], [NO_INDEX, ...story ? comicTags(story, site, token) : []]));
+};
+var previewImage = async (drawing) => {
+  const { default: sharp } = await import("sharp");
+  const [width, height] = [1200, 630];
+  const read = (bytes) => sharp(bytes, { limitInputPixels: 5e7 });
+  const whole = await read(drawing).resize(width, height, { fit: "inside" }).flatten({ background: "#ffffff" }).toBuffer({ resolveWithObject: true });
+  const behind = await read(drawing).resize(120, 63, { fit: "cover" }).flatten({ background: "#ffffff" }).blur(4).modulate({ brightness: 0.7 }).png().toBuffer();
+  return read(behind).resize(width, height).composite([{ input: whole.data, left: Math.round((width - whole.info.width) / 2), top: Math.round((height - whole.info.height) / 2) }]).jpeg({ quality: 82 }).toBuffer();
+};
+
 // routes/stories.ts
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var FILE_ID = /^[\w-]{1,64}$/;
@@ -91568,6 +91636,7 @@ var publicFileIds = (story) => {
   const { panels, front, back } = publicStory(story);
   return new Set([...panels.flatMap((p) => [p.picture, p.narration]), front?.picture, back?.picture].filter(Boolean));
 };
+var findShared = async (db, token) => TOKEN.test(token) ? (await db.query("SELECT id, story FROM comics WHERE share_token = $1", [token])).rows[0] : void 0;
 var createStoriesRouter = ({ getPool, requireUser }) => {
   const router12 = (0, import_express5.Router)();
   let tablesReady = null;
@@ -91598,7 +91667,6 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
     res.set("X-Content-Type-Options", "nosniff");
     return res.send(Buffer.from(file.bytes));
   };
-  const findShared = async (db, token) => TOKEN.test(token) ? (await db.query("SELECT id, story FROM comics WHERE share_token = $1", [token])).rows[0] : void 0;
   router12.get("/shared/:token", withDb(async (db, req, res) => {
     res.set("X-Robots-Tag", "noindex");
     const comic = await findShared(db, req.params.token);
@@ -91610,6 +91678,20 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
     if (!comic || !publicFileIds(comic.story).has(req.params.fileId)) return notFound(res);
     const { rows } = await db.query("SELECT mime_type, bytes FROM comic_files WHERE comic_id = $1 AND id = $2", [comic.id, req.params.fileId]);
     return sendFile(res, rows[0]);
+  }));
+  router12.get("/shared/:token/preview.jpg", withDb(async (db, req, res) => {
+    res.set("X-Robots-Tag", "noindex");
+    const comic = await findShared(db, req.params.token);
+    const picture = comic && previewPicture(publicStory(comic.story));
+    if (!picture) return notFound(res);
+    const { rows: [file] } = await db.query("SELECT mime_type, bytes FROM comic_files WHERE comic_id = $1 AND id = $2", [comic.id, picture]);
+    if (!file) return notFound(res);
+    try {
+      return sendFile(res, { mime_type: "image/jpeg", bytes: await previewImage(Buffer.from(file.bytes)) });
+    } catch (e) {
+      console.error("[comics] preview picture sent as drawn:", e.message);
+      return sendFile(res, file);
+    }
   }));
   router12.use(requireUser);
   router12.param("id", (_req, res, next, id) => isUuid(id) ? next() : notFound(res));
@@ -95082,6 +95164,15 @@ ${text4}
     }
     return res.json(DEFAULT_CATEGORIES.filter((c) => c.is_active !== false));
   });
+  const builtPage = [import_path110.default.join(_dirname, "page.html"), import_path110.default.join(process.cwd(), "api", "page.html"), import_path110.default.join(process.cwd(), "dist", "index.html")];
+  let page = null;
+  const readPage = () => {
+    if (!isProductionMode) return null;
+    const file = page === null && builtPage.find((candidate) => import_fs2.default.existsSync(candidate));
+    if (file) page = import_fs2.default.readFileSync(file, "utf8");
+    return page;
+  };
+  app2.get("/read/:token", createReadingPage({ getPool: () => getDbPool(), readPage }));
   if (!isProductionMode) {
     console.info("\u{1F6E0}\uFE0F [Setup] Server starting in DEVELOPMENT Mode. Initializing Vite dev server middleware...");
     try {

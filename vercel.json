@@ -4,12 +4,16 @@
   "framework": "vite",
   "functions": {
     "api/index.ts": {
-      "includeFiles": "api/server.cjs"
+      "includeFiles": "api/{server.cjs,page.html}"
     }
   },
   "rewrites": [
     {
       "source": "/api/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/read/:token",
       "destination": "/api"
     },
     {

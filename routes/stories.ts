@@ -6,8 +6,9 @@
 import { Router, RequestHandler } from 'express';
 import crypto from 'crypto';
 import { publicStory } from '../studio/story';
+import { previewImage, previewPicture } from './readingPage';
 
-interface Queryable { query: (sql: string, params?: any[]) => Promise<{ rows: any[]; rowCount: number | null }> }
+export interface Queryable { query: (sql: string, params?: any[]) => Promise<{ rows: any[]; rowCount: number | null }> }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FILE_ID = /^[\w-]{1,64}$/;
@@ -55,6 +56,10 @@ const publicFileIds = (story: any) => {
     return new Set([...panels.flatMap(p => [p.picture, p.narration]), front?.picture, back?.picture].filter(Boolean));
 };
 
+/** The comic behind a reading link, while that link is on */
+export const findShared = async (db: Queryable, token: string): Promise<{ id: string; story: any } | undefined> =>
+    TOKEN.test(token) ? (await db.query('SELECT id, story FROM comics WHERE share_token = $1', [token])).rows[0] : undefined;
+
 export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Queryable | null; requireUser: RequestHandler }): Router => {
     const router = Router();
     let tablesReady: Promise<unknown> | null = null;
@@ -92,9 +97,6 @@ export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Q
 
     // ── Reading link (no sign-in) ───────────────────────────────────────────
 
-    const findShared = async (db: Queryable, token: string) =>
-        TOKEN.test(token) ? (await db.query('SELECT id, story FROM comics WHERE share_token = $1', [token])).rows[0] : undefined;
-
     router.get('/shared/:token', withDb(async (db, req, res) => {
         res.set('X-Robots-Tag', 'noindex');
         const comic = await findShared(db, req.params.token);
@@ -107,6 +109,22 @@ export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Q
         if (!comic || !publicFileIds(comic.story).has(req.params.fileId)) return notFound(res);
         const { rows } = await db.query('SELECT mime_type, bytes FROM comic_files WHERE comic_id = $1 AND id = $2', [comic.id, req.params.fileId]);
         return sendFile(res, rows[0]);
+    }));
+
+    /** The picture chat apps and social sites show with the link */
+    router.get('/shared/:token/preview.jpg', withDb(async (db, req, res) => {
+        res.set('X-Robots-Tag', 'noindex');
+        const comic = await findShared(db, req.params.token);
+        const picture = comic && previewPicture(publicStory(comic.story));
+        if (!picture) return notFound(res);
+        const { rows: [file] } = await db.query('SELECT mime_type, bytes FROM comic_files WHERE comic_id = $1 AND id = $2', [comic.id, picture]);
+        if (!file) return notFound(res);
+        try {
+            return sendFile(res, { mime_type: 'image/jpeg', bytes: await previewImage(Buffer.from(file.bytes)) });
+        } catch (e: any) {
+            console.error('[comics] preview picture sent as drawn:', e.message);
+            return sendFile(res, file);
+        }
     }));
 
     // ── The owner's comics ──────────────────────────────────────────────────

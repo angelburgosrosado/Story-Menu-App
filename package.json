@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "mkdir -p tmp && TMPDIR=./tmp tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --target=node20 --outfile=dist/server.cjs --format=cjs --external:express --external:stripe --external:cors --external:pg --external:pg-native --external:@google/genai && cp dist/server.cjs api/server.cjs",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --target=node20 --outfile=dist/server.cjs --format=cjs --external:express --external:stripe --external:cors --external:pg --external:pg-native --external:@google/genai --external:sharp && cp dist/server.cjs api/server.cjs && cp dist/index.html api/page.html",
     "start": "node dist/server.cjs",
     "validate:deploy": "npm run build && node validate-deployment.cjs",
     "test": "vitest",
@@ -46,6 +46,7 @@
     "react-helmet-async": "^3.0.0",
     "react-i18next": "^17.0.8",
     "recharts": "^3.3.0",
+    "sharp": "^0.35.6",
     "stripe": "^23.4.0",
     "typescript": "~5.8.2",
     "vite": "^6.2.0"

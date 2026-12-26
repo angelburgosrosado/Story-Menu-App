@@ -11,6 +11,7 @@ import { countToday } from './db/store';
 const EMAILS_PER_DAY = 5;
 /** Anyone can send a browser report, so those can never use up the whole allowance */
 const BROWSER_EMAILS_PER_DAY = 2;
+/** Counted apart for the server and for browsers, so that made-up browser reports cannot crowd out the server's own */
 const PROBLEMS_PER_DAY = 200;
 const KEPT_FOR = '90 days';
 
@@ -67,7 +68,7 @@ export async function reportProblem(problem: Problem): Promise<void> {
         if (!pool) return;
         const { rows: [noted] } = await pool.query(
             `INSERT INTO problems AS p (day, what, place, from_browser)
-             SELECT $1::date, $2, $3, $4 WHERE (SELECT COUNT(*) FROM problems WHERE day = $1::date) < ${PROBLEMS_PER_DAY}
+             SELECT $1::date, $2, $3, $4 WHERE (SELECT COUNT(*) FROM problems WHERE day = $1::date AND from_browser = $4) < ${PROBLEMS_PER_DAY}
                 OR EXISTS (SELECT 1 FROM problems WHERE day = $1::date AND what = $2 AND place = $3 AND from_browser = $4)
              ON CONFLICT (day, what, place, from_browser) DO UPDATE SET times = p.times + 1, last_at = NOW() RETURNING id, times, emailed_at`,
             [day, what, where, fromBrowser]);

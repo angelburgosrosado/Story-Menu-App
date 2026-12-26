@@ -91,6 +91,14 @@ describe('when something breaks', () => {
         expect((await problems()).filter(p => p.emailed_at)).toHaveLength(5);
         expect(await problems()).toHaveLength(11);
     });
+    it('cannot be hidden by a flood of made-up browser reports', async () => {
+        await sql(`INSERT INTO problems (day, what, place, from_browser) SELECT (NOW() AT TIME ZONE 'UTC')::date, 'Junk ' || n, 'Page /', TRUE FROM generate_series(1, 200) n`);
+        await call('POST', '/api/problem', BROWSER, { what: 'One more', page: '/', crashed: true });
+        expect(await problems()).toHaveLength(200);
+        await reportProblem({ what: 'Payments are down', where: 'here' });
+        expect(emails.map(e => e.subject)).toEqual(['Story.Menu problem: Payments are down']);
+        expect((await numbers()).problems[0].what).toBe('Payments are down');
+    });
     it('emails one problem once, also when it happens many times at the same moment', async () => {
         await Promise.all(Array.from({ length: 8 }, () => reportProblem({ what: 'Broken', where: 'here' })));
         expect(emails).toHaveLength(1);

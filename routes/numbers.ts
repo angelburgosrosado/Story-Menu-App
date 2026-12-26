@@ -58,7 +58,7 @@ adminNumbersRouter.get('/numbers', async (req, res): Promise<any> => {
                 LEFT JOIN (${perDay('redeemed_payments', 'created_at', 'reversed_at IS NULL')}) p ON p.day = d.day
                 ORDER BY d.day`),
             pool.query(`SELECT substr(what, 6) AS page, SUM(total)::int AS views FROM daily_counts WHERE what LIKE 'page:%' AND day >= ${since} GROUP BY 1 ORDER BY 2 DESC`),
-            pool.query(`SELECT id, what, place, from_browser, times, first_at, last_at, emailed_at FROM problems WHERE last_at > NOW() - INTERVAL '30 days' ORDER BY last_at DESC LIMIT 50`),
+            pool.query(`SELECT id, what, place, from_browser, times, first_at, last_at, emailed_at FROM problems WHERE last_at > NOW() - INTERVAL '30 days' ORDER BY from_browser, last_at DESC LIMIT 50`),
             pool.query(`SELECT to_char(MIN(day), 'YYYY-MM-DD') AS day FROM daily_counts WHERE what = 'visits'`),
         ]);
         return res.json({

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Characters } from './Characters';
 import { StoredPicture } from './ComicPage';
+import { GivePhoto } from './GivePhoto';
 import { drawSheet, drawSheets, minorsAllowed, planStory, suggestCast } from './make';
 import { StoryOptions } from './Options';
 import { Confirm, Problem, ScreenProps } from './parts';
-import { inOldStyle, missingForPlan, needsDrawing, newMember, newPlace, newSheet, removeMember, removePlace, replaceIn } from './story';
-import type { CastMember, Place } from './types';
+import { childInPhoto, fromChildPhoto, inOldStyle, markChild, maySend, missingForPlan, needsDrawing, newMember, newPlace, newSheet, photoWaiting, removeMember, removePlace, replaceIn } from './story';
+import type { CastMember, Photo, Place } from './types';
 
 /** Landmarks are typed as one line, so commas can be typed freely */
 const Landmarks: React.FC<{ value: string[]; onChange: (landmarks: string[]) => void }> = ({ value, onChange }) => {
@@ -29,6 +30,9 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
     const missing = missingForPlan(story);
     const signedIn = (work: () => void) => () => account ? work() : signIn();
 
+    const childrenOk = !providers || minorsAllowed(providers, 'image');
+    const held = (item: CastMember | Place) => childrenOk ? [] : item.photos.filter(id => !maySend(story, id));
+
     const change = (kind: 'cast' | 'places', id: string, over: Partial<CastMember & Place>) =>
         session.edit(s => kind === 'cast' ? { ...s, cast: replaceIn(s.cast, id, over) } : { ...s, places: replaceIn(s.places, id, over) });
 
@@ -45,14 +49,24 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
     };
     const drawnButtons = (kind: 'cast' | 'places', item: CastMember | Place) => {
         const making = busy.has(`sheet:${item.id}`) || drawing;
+        const child = 'under18' in item && item.under18;
+        const stays = held(item), unsure = stays.filter(id => !childInPhoto(story, id));
+        const name = item.name || (kind === 'cast' ? 'This character' : 'This place');
         return (
             <>
+                {!child && stays.length > 0 && stays.length === item.photos.length && (unsure.length
+                    ? <div className="notice"><p>{name} is drawn from your words, because someone in {stays.length > 1 ? 'these photos' : 'this photo'} may be under 18.</p>
+                        <button type="button" className="btn" onClick={() => session.update(s => ({ ...s, photos: unsure.reduce((photos, id) => replaceIn<Photo>(photos, id, { adults: true }), s.photos) }))}>Everyone in {unsure.length > 1 ? 'them' : 'it'} is 18 or over</button></div>
+                    : <p className="notice">{name} is drawn from your words, because there is a child in the same photo. Add a photo with only adults in it to draw from that.</p>)}
+                {!childrenOk && item.sheet && fromChildPhoto(story, item) ? <p className="notice">This drawing was made from a photo of a child, so panels can’t use it. Redraw to make one from your words.</p>
+                    : photoWaiting(story, item) && !item.kept && <p className="notice">Redraw to use the new photo.</p>}
+                {!child && <GivePhoto session={session} story={story} kind={kind} item={item} disabled={making || item.kept} signedIn={!!account} signIn={signIn} />}
                 {inOldStyle(story, item) && !item.kept && <p className="notice">This is how {item.name || 'this character'} looked in {(item as CastMember).reused!.artStyle.toLowerCase()}. Redraw to match this comic’s style.</p>}
                 <Problem error={errors[`sheet:${item.id}`]} signIn={signIn} />
                 <div className="buttons end">
                     {item.sheet && <button type="button" className="btn keep" aria-pressed={item.kept} onClick={() => change(kind, item.id, { kept: !item.kept })}>{item.kept ? 'Kept' : 'Keep'}</button>}
                     <button type="button" className="btn" disabled={making || item.kept} onClick={signedIn(() => { void drawSheet(session, kind, item.id, providers); })}>{item.sheet ? 'Redraw' : 'Draw'}</button>
-                    {item.previous && !item.kept && <button type="button" className="btn" disabled={making} onClick={() => change(kind, item.id, newSheet(item, item.previous!.file, item.previous!.fromPhoto))}>Use the other drawing</button>}
+                    {item.previous && !item.kept && <button type="button" className="btn" disabled={making} onClick={() => change(kind, item.id, newSheet(item, item.previous!.file, item.previous!.fromPhoto, item.previous!.madeFrom))}>Use the other drawing</button>}
                     <Confirm className="link" label="Remove" question={`Remove ${item.name || 'this'} from the story?`} confirm="Remove" onConfirm={() => session.edit(s => kind === 'cast' ? removeMember(s, item.id) : removePlace(s, item.id))} />
                 </div>
             </>
@@ -66,8 +80,8 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                 <h1 className="display small">Check who and where</h1>
                 <p>These drawings are the reference for every panel. Keep the ones that look right, and each new panel is drawn from them.</p>
             </div>
-            {!!story.minors && all.some(x => x.photos.length) && !!providers && !minorsAllowed(providers, 'image') && (
-                <div className="notice"><p>Photos of children aren’t sent to the drawing service. It draws from your words instead, so describe hair, clothes and colors.</p></div>
+            {story.cast.some(c => c.under18 && held(c).length) && (
+                <div className="notice"><p>Photos with children in them aren’t sent to the drawing service. It draws children from your words instead, so describe hair, clothes and colors.</p></div>
             )}
             {(!story.cast.length || !story.places.length) && !story.panels.length && !!story.premise.trim() && (
                 <section className="card stack">
@@ -87,7 +101,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                             </label>
                             <label className="check"><input type="checkbox" checked={c.under18} onChange={e => {
                                 const under18 = e.target.checked;
-                                session.edit(s => ({ ...s, minors: under18 && s.photos.length ? true : s.minors, cast: replaceIn<CastMember>(s.cast, c.id, { under18 }) }));
+                                session.edit(s => markChild(s, c.id, under18));
                             }} /><span>This is a child</span></label>
                             {drawnButtons('cast', c)}
                         </div>

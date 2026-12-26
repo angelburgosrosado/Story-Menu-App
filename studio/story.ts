@@ -1,6 +1,6 @@
 /** The rules of a story, with no screen, storage or network in them. */
 import type { Heads, Spot, Words } from './lettering';
-import type { Area, CastMember, CoverKind, Covers, Head, Panel, Path, Photo, Place, PublicCover, PublicPanel, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, Time } from './types';
+import type { Area, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicCover, PublicPanel, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, Time } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -74,6 +74,55 @@ export const isEmpty = (s: Story) => !s.photos.length && !s.premise.trim() && !s
 export const replaceIn = <T extends { id: string }>(items: T[], id: string, change: Partial<NoInfer<T>>): T[] =>
     items.map(item => item.id === id ? { ...item, ...change } : item);
 
+// ── Photos of children ──────────────────────────────────────────────────────
+// A photo with anyone under 18 in it is held back whole, whoever else is in it. When in doubt, it is held back.
+
+const hasPhoto = (c: CastMember, id: string) => c.photos.includes(id) || !!c.seen?.some(s => s.photo === id);
+/** Someone in the cast who is under 18 is in this photo, whatever else was said about it */
+export const childInPhoto = (s: Story, id: string): boolean => s.cast.some(c => c.under18 && hasPhoto(c, id));
+const isHeld = (s: Story, photo: Photo): boolean => !(photo.adults ?? s.minors === false) || childInPhoto(s, photo.id);
+/** May any AI service see this photo? Only when everyone in it is known to be 18 or over. */
+export const maySend = (s: Story, id: string): boolean => s.photos.some(p => p.id === id && !isHeld(s, p));
+export const heldPhotos = (s: Story): Photo[] => s.photos.filter(p => isHeld(s, p));
+/** Some photos still need an answer about who is in them */
+export const needsAnswer = (s: Story): boolean => s.minors === null && s.photos.some(p => p.on && p.adults === undefined);
+
+/** Changing a no to a yes asks about every photo again */
+export const answerMinors = (s: Story, minors: boolean): Story => s.minors === minors ? s
+    : { ...s, minors, photos: s.minors === null && minors ? s.photos : s.photos.map(({ adults: _, ...p }) => p) };
+/** A no was about the photos that were there, so a new one is asked about again */
+export const addPhoto = (s: Story, photo: Photo): Story => s.minors === false && photo.adults === undefined
+    ? { ...s, minors: null, photos: [...s.photos.map(p => ({ ...p, adults: !isHeld(s, p) })), photo] }
+    : { ...s, minors: s.minors === null && [...s.photos, photo].every(p => p.adults) ? false : s.minors, photos: [...s.photos, photo] };
+/** What is known about each photo on its own, so that an answer given on another device doesn't reach these */
+const settlePhotos = (s: Story): Photo[] => s.photos.map(p => s.minors === null && p.adults === undefined ? p : { ...p, adults: !isHeld(s, p) });
+/** Someone under 18 turned out to be in these photos. What is known about the others stays. */
+export const holdBack = (s: Story, ids: string[]): Story =>
+    ({ ...s, minors: true, photos: s.photos.map(p => ({ ...p, adults: !ids.includes(p.id) && !isHeld(s, p) })) });
+export const markChild = (s: Story, id: string, under18: boolean): Story => {
+    const photos = s.photos.filter(p => s.cast.some(c => c.id === id && hasPhoto(c, p.id))).map(p => p.id);
+    return { ...(under18 && photos.length ? holdBack(s, photos) : s), cast: replaceIn<CastMember>(s.cast, id, { under18 }) };
+};
+
+/** Does a drawing go back to a photo of someone under 18? Asked again each time, because answers can change after it was drawn. */
+export const fromChildPhoto = (s: Story, drawing: { fromPhoto: boolean; madeFrom?: MadeFrom }): boolean => {
+    if (!drawing.fromPhoto) return false;
+    const { madeFrom } = drawing;
+    if (!madeFrom) return !!s.minors || s.cast.some(c => c.under18 && (c.fromPhoto || c.photos.length > 0));
+    return madeFrom.child || madeFrom.ids.some(id => s.cast.some(c => c.id === id && c.under18) || s.photos.some(p => p.id === id && isHeld(s, p)));
+};
+type Drawing = { fromPhoto: boolean; madeFrom?: MadeFrom };
+/** What leaves this device about where a drawing came from: whether a child was in the photos, and never which photos */
+const withoutPhotos = <T extends Drawing>(s: Story, drawing: T): T =>
+    drawing.madeFrom ? { ...drawing, madeFrom: { ids: drawing.madeFrom.ids.filter(id => s.cast.some(c => c.id === id)), child: fromChildPhoto(s, drawing) } } : drawing;
+/** Writes down which drawings go back to a child before the photo or the person that says so is gone */
+const settle = (s: Story): Story => {
+    const one = <T extends Drawing>(d: T): T => d.madeFrom && !d.madeFrom.child && fromChildPhoto(s, d) ? { ...d, madeFrom: { ...d.madeFrom, child: true } } : d;
+    const all = <T extends Drawing & { previous: SetAside | null }>(d: T): T => ({ ...one(d), previous: d.previous && one(d.previous) });
+    return { ...mapPanels(s, all), cast: s.cast.map(c => ({ ...all(c), ...(c.reused && { reused: one(c.reused) }) })), places: s.places.map(all) };
+};
+export const removePhoto = (s: Story, id: string): Story => ({ ...settle(s), photos: s.photos.filter(p => p.id !== id) });
+
 // ── Covers ──────────────────────────────────────────────────────────────────
 
 export const COVERS: Record<CoverKind, string> = { front: 'Front cover', back: 'Back cover' };
@@ -138,6 +187,9 @@ export const choiceWords = (s: Story): ReaderChoice | null => {
 
 /** What is known about one of someone's comics when looking for its characters */
 export interface CastSource { id: string; title: string; artStyle: string; minors: boolean | null; updatedAt: number; cast: CastMember[] }
+/** One of this device's comics as a source. Which photos were of children is worked out here, while they are at hand. */
+export const castSource = (story: Story, updatedAt: number): CastSource =>
+    ({ id: story.id, title: story.title, artStyle: story.artStyle, minors: story.minors, updatedAt, cast: (story.cast || []).map(c => withoutPhotos(story, c)) });
 export interface Character { key: string; comic: string; title: string; artStyle: string; minors: boolean; member: CastMember }
 
 const originOf = (c: CastMember) => c.reused?.id || c.id;
@@ -153,13 +205,11 @@ export const collectCharacters = (sources: CastSource[]): Character[] => {
 export const hasCharacter = (s: Story, key: string): boolean => s.cast.some(c => originOf(c) === key);
 
 /** Adds someone from an earlier comic, with their drawing already copied into this one as `file` */
-export const addCharacter = (s: Story, { key, title, artStyle, minors, member }: Character, file: string): Story => hasCharacter(s, key) ? s : {
-    ...s,
-    minors: member.fromPhoto && (minors || member.under18) ? true : s.minors,
-    cast: [...s.cast, newMember({
-        name: member.name, description: member.description, under18: member.under18, sheet: file, fromPhoto: member.fromPhoto,
-        reused: { id: key, title, file, artStyle, fromPhoto: member.fromPhoto },
-    })],
+export const addCharacter = (s: Story, { key, title, artStyle, minors, member }: Character, file: string): Story => {
+    if (hasCharacter(s, key)) return s;
+    const id = newId();
+    const look = { fromPhoto: member.fromPhoto, ...(member.fromPhoto && { madeFrom: { ids: [id], child: member.under18 || (member.madeFrom ? member.madeFrom.child : minors) } }) };
+    return { ...s, cast: [...s.cast, newMember({ id, name: member.name, description: member.description, under18: member.under18, sheet: file, ...look, reused: { id: key, title, file, artStyle, ...look } })] };
 };
 /** Someone still shown the way they were drawn in an earlier comic, in another style than this one */
 export const inOldStyle = (s: Story, item: CastMember | Place): boolean =>
@@ -172,18 +222,35 @@ export const needsDrawing = (s: Story, item: CastMember | Place): boolean => !it
 export const applyReading = (story: Story, reading: any, sent: Photo[]): Story => {
     const ids = (numbers: number[]) => numbers.map(n => sent[n - 1]?.id).filter(Boolean);
     const people = (reading.people || []) as any[];
+    const children = people.filter(p => p.looksUnder18).map(p => ids([...(p.photos || []), ...((p.seen || []) as any[]).map(s => s.photo)]));
+    // A guess can hold photos back, but never let go of one. A child who can't be placed holds back everything that was read.
+    const before = settle(story);
+    const known = children.length ? holdBack(before, children.some(c => !c.length) ? sent.map(p => p.id) : children.flat()) : before;
     return {
-        ...story,
-        // The person's own "yes" is never turned into a "no" by a guess
-        minors: story.minors || people.some(p => p.looksUnder18),
-        cast: [...story.cast.filter(c => c.reused), ...people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos),
+        ...known,
+        cast: [...known.cast.filter(c => c.reused), ...people.map(p => newMember({ description: p.description, under18: !!p.looksUnder18, photos: ids(p.photos),
             seen: ((p.seen || []) as any[]).flatMap(s => ids([s.photo]).map(photo => ({ ...s, photo }))) }))],
         places: ((reading.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks, photos: ids(p.photos) })),
-        photos: story.photos.map(photo => {
+        photos: known.photos.map(photo => {
             const at = sent.findIndex(s => s.id === photo.id);
             return at < 0 ? photo : { ...photo, label: reading.photos?.[at]?.summary || photo.label };
         }),
     };
+};
+
+/** Gives someone, or a place, a photo that was added for them. It takes the place of the photos they had. `person` is who they are in it, when that is known. */
+export const attachPhoto = (story: Story, kind: 'cast' | 'places', id: string, photo: Photo, person?: any): Story => {
+    const s = addPhoto(story, photo);
+    if (kind === 'places') return { ...s, places: replaceIn<Place>(s.places, id, { photos: [photo.id] }) };
+    return { ...s, cast: s.cast.map(c => c.id !== id ? c : {
+        ...c, photos: [photo.id], description: c.description.trim() ? c.description : person?.description || '',
+        seen: ((person?.seen || []) as any[]).map(({ head, body }) => ({ photo: photo.id, head, body })),
+    }) };
+};
+/** There is a photo the drawing was not made from yet */
+export const photoWaiting = (s: Story, item: CastMember | Place): boolean => {
+    const usable = item.photos.filter(id => maySend(s, id));
+    return !!item.sheet && usable.length > 0 && !(item.madeFrom ? usable.some(id => item.madeFrom!.ids.includes(id)) : item.fromPhoto);
 };
 
 /** Turns cast and places suggested from the idea into ones that can be edited and drawn. What the person added meanwhile stays.
@@ -270,14 +337,14 @@ export const addPanelAfter = (panels: Panel[], id: string): { panels: Panel[]; a
 };
 
 /** Puts a new drawing in place and sets the old one aside */
-export const newSheet = <T extends CastMember | Place>(item: T, sheet: string, fromPhoto: boolean): T =>
-    ({ ...item, sheet, fromPhoto, kept: false, previous: item.sheet ? { file: item.sheet, fromPhoto: item.fromPhoto, drawnFrom: null } : null });
-export const newPicture = (panel: Panel, picture: string, fromPhoto: boolean, drawnFrom: string | null): Panel =>
-    ({ ...panel, picture, fromPhoto, drawnFrom, kept: false, previous: panel.picture ? { file: panel.picture, fromPhoto: panel.fromPhoto, drawnFrom: panel.drawnFrom } : null });
+export const newSheet = <T extends CastMember | Place>(item: T, sheet: string, fromPhoto: boolean, madeFrom?: MadeFrom): T =>
+    ({ ...item, sheet, fromPhoto, madeFrom, kept: false, previous: item.sheet ? { file: item.sheet, fromPhoto: item.fromPhoto, drawnFrom: null, ...(item.madeFrom && { madeFrom: item.madeFrom }) } : null });
+export const newPicture = (panel: Panel, picture: string, fromPhoto: boolean, drawnFrom: string | null, madeFrom?: MadeFrom): Panel =>
+    ({ ...panel, picture, fromPhoto, madeFrom, drawnFrom, kept: false, previous: panel.picture ? { file: panel.picture, fromPhoto: panel.fromPhoto, drawnFrom: panel.drawnFrom, ...(panel.madeFrom && { madeFrom: panel.madeFrom }) } : null });
 
 /** Takes a person or place out of the story without leaving panels that point at nothing */
 export const removeMember = (s: Story, id: string): Story => ({
-    ...mapPanels(s, p => placeCharacter(p, id, null)), cast: s.cast.filter(c => c.id !== id),
+    ...mapPanels(settle(s), p => placeCharacter(p, id, null)), cast: settle(s).cast.filter(c => c.id !== id),
 });
 export const removePlace = (s: Story, id: string): Story => {
     const places = s.places.filter(p => p.id !== id);
@@ -349,7 +416,7 @@ export const pageRows = <T extends { shot: string }>(panels: T[]): { panels: { p
 export const ratioOf = (panels: Panel[], id: string): AspectRatio => isCover(id) ? '3:4'
     : pageRows(panels.filter(p => p.path === panels.find(x => x.id === id)?.path)).find(row => row.panels.some(p => p.panel.id === id))?.ratio || '4:3';
 
-export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel' | 'style'; id?: string; name?: string; file: string; fromPhoto: boolean }
+export interface ReferencePlan { role: 'character' | 'place' | 'previous-panel' | 'style'; id?: string; name?: string; file: string; fromPhoto: boolean; madeFrom?: MadeFrom }
 
 /** Where someone's face shows best, largest first */
 export const bestFaces = (member: CastMember, count: number): Sighting[] =>
@@ -359,10 +426,11 @@ export const withRoom = ({ x, y, w, h }: Area, room: number): Area => {
     const [left, top] = [Math.max(0, x - w * room), Math.max(0, y - h * room)];
     return { x: left, y: top, w: Math.min(1, x + w * (1 + room)) - left, h: Math.min(1, y + h * (1 + room)) - top };
 };
-/** Whose real face goes along with a panel. Only people whose sheet came from a photo, as far as there is room beside the other references. */
-export const facesFor = (story: Story, panel: Panel): { member: CastMember; face: Sighting }[] =>
+/** Whose real face goes along with a panel. Only people whose sheet came from a photo, as far as there is room beside the other references.
+    `minorsOk` says the drawing service is approved for photos of children. */
+export const facesFor = (story: Story, panel: Panel, minorsOk = false): { member: CastMember; face: Sighting }[] =>
     panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet && m.fromPhoto)
-        .flatMap(member => bestFaces(member, 1).map(face => ({ member, face }))).slice(0, MAX_REFERENCES - referencesFor(story, panel).length);
+        .flatMap(member => bestFaces({ ...member, seen: member.seen?.filter(s => minorsOk || maySend(story, s.photo)) }, 1).map(face => ({ member, face }))).slice(0, MAX_REFERENCES - referencesFor(story, panel).length);
 
 /** What a panel or cover is drawn from: who is in it, where it is, and the last finished panel in the same place */
 export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
@@ -372,13 +440,13 @@ export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const front = panel.id === 'back' && coversOf(story).front;
     const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
     const scene: ReferencePlan[] = [
-        ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto }] : []),
-        ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto }] : []),
+        ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto, madeFrom: place.madeFrom }] : []),
+        ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto, madeFrom: before.madeFrom }] : []),
         // Both covers belong together
-        ...(front && front.picture ? [{ role: 'style' as const, file: front.picture, fromPhoto: front.fromPhoto }] : []),
+        ...(front && front.picture ? [{ role: 'style' as const, file: front.picture, fromPhoto: front.fromPhoto, madeFrom: front.madeFrom }] : []),
     ];
     return [
-        ...cast.slice(0, MAX_REFERENCES - scene.length).map(m => ({ role: 'character' as const, id: m.id, name: m.name, file: m.sheet!, fromPhoto: m.fromPhoto })),
+        ...cast.slice(0, MAX_REFERENCES - scene.length).map(m => ({ role: 'character' as const, id: m.id, name: m.name, file: m.sheet!, fromPhoto: m.fromPhoto, madeFrom: m.madeFrom })),
         ...scene,
     ];
 };
@@ -475,25 +543,32 @@ export const spokenWords = (story: Story, panel: Panel): string => {
 
 /** Photos and set-aside drawings stay on the device that added them */
 export const forAccount = (s: Story): Story => ({
-    ...mapPanels(s, p => ({ ...p, previous: null })),
+    ...mapPanels(s, p => ({ ...withoutPhotos(s, p), previous: null })),
     photos: [],
-    cast: s.cast.map(({ seen: _, ...c }) => ({ ...c, photos: [], previous: null })),
-    places: s.places.map(p => ({ ...p, photos: [], previous: null })),
+    cast: s.cast.map(c => { const { seen: _, ...rest } = withoutPhotos(s, c); return { ...rest, photos: [], previous: null }; }),
+    places: s.places.map(p => ({ ...withoutPhotos(s, p), photos: [], previous: null })),
 });
 
 /** Puts this device's photos and set-aside drawings back into a story that came from the account */
 export const withDeviceParts = (saved: Story, local: Story | undefined): Story => {
     if (!local) return saved;
+    const photos = local.minors === saved.minors ? local.photos : settlePhotos(local);
+    // The account does not know which photos a drawing was made from
+    const made = <T extends { madeFrom?: MadeFrom }>(old: T, now: T | undefined, same: boolean) => same && old.madeFrom ? { madeFrom: { ids: old.madeFrom.ids, child: old.madeFrom.child || !!now?.madeFrom?.child } } : {};
+    const savedPanel = (id: string) => saved.panels.find(p => p.id === id), savedItem = (id: string) => [...saved.cast, ...saved.places].find(x => x.id === id);
+    const sheet = (o: CastMember | Place) => made<CastMember | Place>(o, savedItem(o.id), savedItem(o.id)?.sheet === o.sheet);
+    const cover = (kind: CoverKind) => made(local.covers![kind], saved.covers![kind], local.covers![kind].picture === saved.covers![kind].picture);
+    const picture = (o: Panel) => made(o, savedPanel(o.id), savedPanel(o.id)?.picture === o.picture);
     const keep = <T extends { id: string; previous: SetAside | null }>(items: T[], old: T[], parts: (o: T) => Partial<T>) =>
         items.map(item => { const o = old.find(x => x.id === item.id); return o ? { ...item, ...parts(o) } : item; });
     return {
-        ...saved,
-        photos: local.photos,
-        cast: keep(saved.cast, local.cast, o => ({ photos: o.photos, previous: o.previous, ...(o.seen && { seen: o.seen }) })),
-        places: keep(saved.places, local.places, o => ({ photos: o.photos, previous: o.previous })),
-        panels: keep(saved.panels, local.panels, o => ({ previous: o.previous })),
+        ...saved, photos,
+        minors: saved.minors === false && local.minors !== false && photos.some(p => p.adults === undefined) ? null : saved.minors,
+        cast: keep(saved.cast, local.cast, o => ({ photos: o.photos, previous: o.previous, ...(o.seen && { seen: o.seen }), ...sheet(o) })),
+        places: keep(saved.places, local.places, o => ({ photos: o.photos, previous: o.previous, ...sheet(o) })),
+        panels: keep(saved.panels, local.panels, o => ({ previous: o.previous, ...picture(o) })),
         ...(saved.covers && local.covers && { covers: {
-            front: { ...saved.covers.front, previous: local.covers.front.previous }, back: { ...saved.covers.back, previous: local.covers.back.previous },
+            front: { ...saved.covers.front, previous: local.covers.front.previous, ...cover('front') }, back: { ...saved.covers.back, previous: local.covers.back.previous, ...cover('back') },
         } }),
     };
 };
@@ -502,15 +577,15 @@ export const withDeviceParts = (saved: Story, local: Story | undefined): Story =
 export const withDrawings = (earlier: Story, now: Story): Story => {
     const keep = <T extends { id: string }>(items: T[], latest: T[], parts: (x: T) => Partial<T>) =>
         items.map(item => { const x = latest.find(l => l.id === item.id); return x ? { ...item, ...parts(x) } : item; });
-    const sheet = ({ sheet, previous, fromPhoto, kept }: CastMember | Place) => ({ sheet, previous, fromPhoto, kept });
-    const art = ({ picture, previous, drawnFrom, fromPhoto, kept, narration, heads }: Panel) => ({ picture, previous, drawnFrom, fromPhoto, kept, narration, heads });
+    const sheet = ({ sheet, previous, fromPhoto, madeFrom, kept, photos }: CastMember | Place) => ({ sheet, previous, fromPhoto, madeFrom, kept, photos });
+    const art = ({ picture, previous, drawnFrom, fromPhoto, madeFrom, kept, narration, heads }: Panel) => ({ picture, previous, drawnFrom, fromPhoto, madeFrom, kept, narration, heads });
     const covers = earlier.covers && now.covers ? { front: { ...earlier.covers.front, ...art(now.covers.front) }, back: { ...earlier.covers.back, ...art(now.covers.back) } }
         : now.covers?.front.picture || now.covers?.back.picture ? now.covers : earlier.covers;
     return {
         ...earlier, photos: now.photos, translations: now.translations, readIn: now.readIn, readAloud: now.readAloud,
         // A "yes" about children is never undone by accident
-        minors: now.minors || earlier.minors,
-        cast: keep<CastMember>(earlier.cast, now.cast, sheet), places: keep<Place>(earlier.places, now.places, sheet), panels: keep(earlier.panels, now.panels, art), covers,
+        minors: now.minors,
+        cast: keep<CastMember>(earlier.cast, now.cast, c => ({ ...sheet(c), seen: c.seen })), places: keep<Place>(earlier.places, now.places, sheet), panels: keep(earlier.panels, now.panels, art), covers,
     };
 };
 

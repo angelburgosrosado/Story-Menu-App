@@ -34,7 +34,7 @@ export const PrivacyPolicy = () => {
             <ul>
                 <li>In the Studio, your original photos stay in your browser. The photos you choose to use are sent to AI companies that read and draw them.</li>
                 <li>One of those companies, Black Forest Labs, may use what it receives to train its AI.</li>
-                <li>When you tell the Studio that someone in your photos is under 18, those photos are not sent to any AI company.</li>
+                <li>When you tell the Studio that someone in a photo is under 18, that photo is not sent to any AI company, even if there are adults in it too.</li>
                 <li>We do not show ads, and we do not sell your personal information for money.</li>
                 <li>You can delete your account in the Studio at any time, and ask us for a copy of your information.</li>
             </ul>
@@ -78,7 +78,7 @@ export const PrivacyPolicy = () => {
 
             <h2>7. Children</h2>
             <p>Accounts are for people aged 13 and over. We do not knowingly collect personal information from children under 13. A parent or guardian can use their own account to make a comic with a child. If you think a child under 13 has an account, write to <Mail /> and we will delete it.</p>
-            <p>Before reading photos, the Studio asks whether anyone in them is under 18. If you say yes, the photos are not sent to an AI company, and the drawings are made from your written description instead. A parent or guardian can ask us to show or delete what we hold about their child.</p>
+            <p>Before reading photos, the Studio asks whether anyone in them is under 18. If you say yes, a photo is only sent to an AI company after you confirm that everyone in it is 18 or over. The other photos are not sent, and the people in them are drawn from your written description instead. A parent or guardian can ask us to show or delete what we hold about their child.</p>
 
             <h2>8. What is kept in your browser</h2>
             <p>We use one kind of cookie, to keep you signed in. Your browser’s own storage also holds your comics and photos on this device, your open tabs, your choice of AI services, and your name, email address and token balance while you are signed in. A copy of our pages is kept so the site can open without a connection.</p>

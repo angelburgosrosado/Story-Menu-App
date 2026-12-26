@@ -11,7 +11,7 @@ import { StoryOptions, StylePicker } from './Options';
 import { Problem } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
 import type { Session } from './session';
-import { MOODS, PANEL_COUNTS, picturesNeeded } from './story';
+import { maySend, MOODS, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
 import type { Step } from './types';
 
 const picturePrice = (providers: Providers | null): number => {
@@ -55,19 +55,19 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
 
     const photos = story.photos.filter(p => p.on);
     const reading = busy.has('read');
-    const mustDescribe = !!story.minors && !!providers && !minorsAllowed(providers, 'text');
+    const mustDescribe = photos.length > 0 && !needsAnswer(story) && !!providers && !minorsAllowed(providers, 'text') && !photos.some(p => maySend(story, p.id));
     const usePhotos = photos.length > 0 && !mustDescribe;
     const hasCast = story.cast.length > 0;
     const recent = (items || []).filter(i => i.id !== draft.id).slice(0, 4);
     const pictures = picturesNeeded(story), price = picturePrice(providers);
     const missing = !story.premise.trim() && !photos.length ? 'Write a line or add a photo to start.'
-        : usePhotos && story.minors === null ? 'Say whether anyone in the photos is under 18.' : '';
+        : usePhotos && needsAnswer(story) ? 'Say whether anyone in the photos is under 18.' : '';
 
     const start = async () => {
         // Ready-made ideas already know who and where, so nothing has to be asked of an AI service yet
         if (!usePhotos && hasCast && story.places.length) return begin('cast');
         if (!account) return signIn();
-        if (usePhotos) { if (await findCast(draft)) begin('cast'); return; }
+        if (usePhotos) { if (await findCast(draft, providers)) begin('cast'); return; }
         begin('cast');
         if (story.premise.trim()) void suggestCast(draft);
     };
@@ -97,10 +97,10 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                         ))}
                         {picker(story.photos.length ? 'Add more photos' : 'Add photos', 'photo-drop')}
                     </div>
-                    <PhotoTray session={draft} photos={story.photos} />
+                    <PhotoTray session={draft} story={story} />
                     {note && <p className="notice" role="status">{note}</p>}
-                    {story.photos.length > 0 && <Under18 session={draft} minors={story.minors} />}
-                    {mustDescribe && photos.length > 0 && <p className="notice">None of the connected AI services may see photos of children yet, so your photos stay on this device and the cast is made from your words.</p>}
+                    {story.photos.length > 0 && <Under18 session={draft} story={story} />}
+                    {mustDescribe && <p className="notice">Someone in every photo is under 18, so your photos stay on this device and the cast is made from your words.</p>}
                 </section>
 
                 {recent.length > 0 && (

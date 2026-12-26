@@ -22,7 +22,8 @@ describe('characters from earlier comics', () => {
         const added = S.addCharacter({ ...S.newStory(), minors: false }, character, 'copy');
         expect(added.cast[0]).toMatchObject({ name: 'Mia', sheet: 'copy', under18: true, fromPhoto: true, photos: [] });
         expect(added.cast[0].id).not.toBe('mia');
-        expect(added.minors).toBe(true);
+        expect(added.minors).toBe(false);
+        expect(S.fromChildPhoto(added, added.cast[0])).toBe(true);
         expect(S.addCharacter(added, character, 'again')).toBe(added);
         expect(S.accountFiles(added)).toEqual(['copy']);
     });

@@ -81,7 +81,7 @@ describe('drawing', () => {
     });
     const seen = [{ photo: 'photo-1', head: { x: 0.5, y: 0.2, w: 0.1, h: 0.1 }, body: { x: 0.4, y: 0.2, w: 0.3, h: 0.7 } }, { photo: 'photo-2', head: { x: 0, y: 0, w: 0.3, h: 0.4 }, body: { x: 0, y: 0, w: 1, h: 1 } }];
     it('sends the largest real face of people drawn from photos, and nobody else', () => {
-        const s = story();
+        const s = story({ minors: false, photos: ['photo-1', 'photo-2'].map(id => ({ id, label: '', on: true })) });
         s.cast = [{ ...s.cast[0], seen }, { ...s.cast[1], seen }];
         expect(S.facesFor(s, s.panels[1]).map(f => [f.member.id, f.face.photo])).toEqual([['nora', 'photo-2']]);
         expect(S.facesFor(story(), s.panels[1])).toEqual([]);

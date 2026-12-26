@@ -3,17 +3,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ComicPage, Lettering, StoredPicture } from './ComicPage';
 import { CoverWords } from './Covers';
 import { Icon } from './Icon';
-import { drawPanel, drawRest, findHeads, stopDrawing } from './make';
+import { drawPanel, drawRest, findHeads, minorsAllowed, stopDrawing } from './make';
 import { comicPages, titleOnPage } from './pages';
 import { PanelSettings, Tools } from './PanelSettings';
 import { Problem, ScreenProps } from './parts';
 import { Sketch } from './Sketch';
-import { changePanel, COVERS, coversOf, describePlan, isCover, letteringOf, newPicture, placeByHand, planChanged } from './story';
+import { changePanel, COVERS, coversOf, describePlan, fromChildPhoto, isCover, letteringOf, newPicture, placeByHand, planChanged } from './story';
 import type { CoverKind, Panel } from './types';
 
 const ZOOMS = [50, 75, 100, 125, 150, 200];
 
-export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, signIn }) => {
+export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, providers, go, signIn }) => {
     const { story, busy, errors } = view;
     const next = story.panels.findIndex(p => !p.picture);
     const [picked, setPicked] = useState('');
@@ -42,10 +42,13 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
     const anyDrawing = [...story.panels, covers.front, covers.back].some(drawing), rest = busy.has('rest');
     const left = story.panels.filter(p => !p.picture).length;
     const change = (over: Partial<Panel>) => session.update(s => changePanel(s, panel.id, p => ({ ...p, ...over })));
-    const draw = (id: string) => { if (!account) return signIn(); setPicked(id); void drawPanel(session, id); };
+    const draw = (id: string) => { if (!account) return signIn(); setPicked(id); void drawPanel(session, id, providers); };
     const failed = story.panels.findIndex(p => errors[`panel:${p.id}`]);
     const step = (by: -1 | 1) => setZoom(z => ZOOMS[ZOOMS.indexOf(z) + by] || z);
     const name = (p: Panel) => isCover(p.id) ? COVERS[p.id] : `Panel ${story.panels.indexOf(p) + 1}`;
+
+    // Their drawing goes back to a photo of a child, so it is not sent along
+    const unseen = providers && !minorsAllowed(providers, 'image') ? story.cast.filter(m => m.sheet && panel.characters.some(c => c.id === m.id) && fromChildPhoto(story, m)) : [];
 
     const art = (p: Panel) => p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" />;
     const tag = (p: Panel) => drawing(p) ? 'Drawing' : planChanged(story, p) ? 'Plan changed' : p.kept ? 'Kept' : '';
@@ -77,7 +80,7 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
                     <button type="button" className="btn" aria-pressed={words} onClick={() => setWords(!words)}><Icon name="bubble" />Words</button>
                     {rest ? <button type="button" className="btn main" disabled={stopping} onClick={() => { stopDrawing(session); setStopping(true); }}>{stopping ? 'Stopping after this panel' : 'Stop after this panel'}</button>
                         : next >= 0 ? <>
-                            {left > 1 && <button type="button" className="btn" disabled={anyDrawing} onClick={() => { if (!account) return signIn(); setStopping(false); void drawRest(session); }}>Draw all {left}</button>}
+                            {left > 1 && <button type="button" className="btn" disabled={anyDrawing} onClick={() => { if (!account) return signIn(); setStopping(false); void drawRest(session, providers); }}>Draw all {left}</button>}
                             <button type="button" className="btn main" disabled={anyDrawing} onClick={() => draw(story.panels[next].id)}>Draw panel {next + 1}</button>
                         </> : !anyDrawing && <button type="button" className="btn main" onClick={() => go('share')}>Finish the comic</button>}
                 </div>
@@ -115,8 +118,9 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, go, si
                     <PanelSettings session={session} story={story} panel={panel} cover={cover} onPage />
                 </div>
                 <div className="settings-foot">
+                    {unseen.length > 0 && <div className="notice"><p>{unseen.map(m => m.name || 'Someone').join(' and ')} will be drawn from words only, because the reference drawing was made from a photo of a child. Redraw it in the cast first, so every panel matches.</p><button type="button" className="btn" onClick={() => go('cast')}>Open the cast</button></div>}
                     <Problem error={errors[`panel:${panel.id}`]} signIn={signIn} />
-                    {panel.previous && !panel.kept && <button type="button" className="btn wide" disabled={drawing(panel)} onClick={() => { const { file, fromPhoto, drawnFrom } = panel.previous!; change(newPicture(panel, file, fromPhoto, drawnFrom)); }}>Use the other drawing</button>}
+                    {panel.previous && !panel.kept && <button type="button" className="btn wide" disabled={drawing(panel)} onClick={() => { const { file, fromPhoto, drawnFrom, madeFrom } = panel.previous!; change(newPicture(panel, file, fromPhoto, drawnFrom, madeFrom)); }}>Use the other drawing</button>}
                     <button type="button" className={`btn ${panel.picture ? '' : 'wide'}`} disabled={panel.kept || anyDrawing} onClick={() => draw(panel.id)}><Icon name="redraw" />{drawing(panel) ? 'Drawing' : panel.picture ? 'Redraw' : cover ? 'Draw this cover' : 'Draw this panel'}</button>
                     {panel.picture && <button type="button" className="btn keep" aria-pressed={panel.kept} disabled={drawing(panel)} onClick={() => change({ kept: !panel.kept })}>{panel.kept ? 'Kept' : 'Keep it'}</button>}
                 </div>

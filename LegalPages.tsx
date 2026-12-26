@@ -21,7 +21,7 @@ const LegalPageLayout = ({ title, lastUpdated, children }: LegalPageProps) => {
     );
 };
 
-// These two pages describe what the app really does. When a service, a price rule or what is stored changes, change them too.
+// These pages describe what the app really does. When a service, a price rule or what is stored changes, change them too.
 const UPDATED = 'December 26, 2026';
 const Mail = () => <a href="mailto:admin@story.menu">admin@story.menu</a>;
 
@@ -201,27 +201,130 @@ export const TermsOfService = () => {
 
 export const CookiePolicy = () => {
     return (
-        <LegalPageLayout title="Cookie Policy" lastUpdated="June 17, 2026">
-            <p>This Cookie Policy explains how and why we use cookies and similar technologies on Story.Menu.</p>
-            <h2>What Are Cookies?</h2>
-            <p>Cookies are small text files placed on your device to help the site provide a better user experience.</p>
-            <h2>How We Use Cookies</h2>
-            <p>We use essential cookies to maintain your session and preferences (e.g., dark/light mode, language). We may also use analytics cookies to understand how our site is used.</p>
-            <h2>Managing Cookies</h2>
-            <p>You can control and/or delete cookies as you wish through your browser settings. Disabling essential cookies may affect the functionality of the site.</p>
+        <LegalPageLayout title="Cookie Policy" lastUpdated={UPDATED}>
+            <p>This Cookie Policy explains how AB Global Consulting, doing business as Story.Menu (“we”), uses cookies and similar technologies on www.story.menu. It is part of our <a href="/privacy">Privacy Policy</a>, which describes the other information we handle and your rights over it.</p>
+
+            <h2>1. Summary</h2>
+            <ul>
+                <li>We use cookies only to sign you in and keep you signed in.</li>
+                <li>We do not use analytics, advertising, social media or tracking cookies, and we do not allow other companies to set them on our pages.</li>
+                <li>Your browser also stores your work and settings on your device, so that the Studio can function.</li>
+            </ul>
+
+            <h2>2. What these technologies are</h2>
+            <p><strong>Cookies</strong> are small text files that a website places in your browser, and that the browser sends back to that website with each request.</p>
+            <p><strong>Browser storage</strong> (known as local storage, session storage, IndexedDB and cache storage) lets a website keep information on your device. Unlike a cookie, it is not sent to us automatically. In this policy, “similar technologies” means browser storage.</p>
+
+            <h2>3. The cookies we use</h2>
+            <p>All of our cookies are strictly necessary for signing in. They are set by www.story.menu itself (first-party cookies), are sent only over encrypted connections, and cannot be read by scripts on the page. Their names begin with “__Secure-neon-auth”, after Neon, the company that handles sign-in for us. A visitor who does not sign in receives none of them.</p>
+            <ul>
+                <li><strong>Session cookie</strong> (__Secure-neon-auth.session_token). It identifies your signed-in session, so that you do not have to enter your password on every page and nobody else can open your account. It lasts for 7 days and is renewed while you keep using the service. Signing out or deleting your account ends it.</li>
+                <li><strong>Google sign-in cookies</strong> (such as __Secure-neon-auth.session_challenge). They are set only if you choose to sign in with Google. They confirm that the answer coming back from Google belongs to the request you made. They last for 10 minutes.</li>
+            </ul>
+
+            <h2>4. What is stored in your browser</h2>
+            <p>The following is kept on your device and is used only to provide the service.</p>
+            <ul>
+                <li><strong>Your comics, drawings and original photos</strong> (IndexedDB). They are kept so that work is not lost without an account or a connection. They remain until you delete the comic, delete your account in that browser, or clear the site’s data.</li>
+                <li><strong>Your account details</strong> (local storage): your name, email address, plan and token balance, so that pages can show them. They are removed when you sign out.</li>
+                <li><strong>Your place in the Studio</strong> (local and session storage): the comics open in tabs, the comic and page you were on, and your current draft. It is removed when you sign out. What is in session storage also ends when you close the browser tab.</li>
+                <li><strong>Your choice of AI services</strong> (local storage). It remains until you clear the site’s data.</li>
+                <li><strong>An idea you typed on the homepage, and the page to return to after signing in</strong> (session storage). Each is removed once it has been used, or when you close the browser tab.</li>
+                <li><strong>A copy of our own pages and files</strong> (cache storage), so that the site can open without a connection. It contains no account information and is replaced as the site is updated.</li>
+            </ul>
+            <p>If you used an earlier version of Story.Menu, your browser may still hold settings and drafts from it. Clearing the site’s data removes them.</p>
+
+            <h2>5. Other companies</h2>
+            <p>Our pages load fonts from Google and a styling script from Tailwind CSS. We do not use either of them to set cookies or to measure visits. Like any website your browser contacts, they receive your IP address and browser type.</p>
+            <p>If you pay, or choose to sign in with Google, you go to a page run by Stripe or Google. Those companies set their own cookies on their own websites, under their own policies: <a href="https://stripe.com/legal/cookies-policy">Stripe</a> and <a href="https://policies.google.com/technologies/cookies">Google</a>. We do not control those cookies.</p>
+
+            <h2>6. Consent and tracking signals</h2>
+            <p>We do not show a cookie banner, because we use these technologies only to provide the service you ask for. We do not follow you across other websites, so signals such as “Do Not Track” and Global Privacy Control do not change how the site works. If we ever want to use cookies that are not strictly necessary, we will update this policy first, and ask for your consent where the law requires it.</p>
+
+            <h2>7. How to control them</h2>
+            <p>You can view, delete and block cookies and site data in your browser’s settings, usually under “Privacy” or “Site data”. Please note:</p>
+            <ul>
+                <li>If you block our cookies, you cannot sign in.</li>
+                <li>If you delete our cookies, you are signed out in that browser.</li>
+                <li>If you clear the site’s data, <strong>any photo or comic that is not saved to your account is permanently lost.</strong></li>
+                <li>Signing out does not remove comics and photos from the browser. On a shared device, delete them in the Studio or clear the site’s data as well.</li>
+            </ul>
+
+            <h2>8. Changes</h2>
+            <p>When we change this policy we change the date at the top. If a change matters, we will email account holders before it takes effect.</p>
+
+            <h2>9. Contact</h2>
+            <p>AB Global Consulting, doing business as Story.Menu. Email: <Mail /></p>
         </LegalPageLayout>
     );
 };
 
+// Follows 17 U.S.C. § 512(c) and (g). The agent's postal address and phone number belong in section 2, matching the Copyright Office's directory.
 export const DMCA = () => {
     return (
-        <LegalPageLayout title="Copyright / DMCA Policy" lastUpdated="June 17, 2026">
-            <p>We respect the intellectual property rights of others and expect our users to do the same.</p>
-            <h2>Reporting Copyright Infringement</h2>
-            <p>If you believe that your work has been copied in a way that constitutes copyright infringement, please provide our Copyright Agent with the necessary information as required by the Digital Millennium Copyright Act (DMCA).</p>
-            <h2>Counter-Notice</h2>
-            <p>If you believe your content was removed by mistake or misidentification, you may file a counter-notice.</p>
-            <p>Contact: <Mail /></p>
+        <LegalPageLayout title="Copyright and DMCA Policy" lastUpdated={UPDATED}>
+            <p>AB Global Consulting, doing business as Story.Menu (“we”), respects copyright and expects everyone who uses www.story.menu to do the same. This policy explains how to report copyright infringement under the United States Digital Millennium Copyright Act (“DMCA”), 17 U.S.C. § 512, and how to answer a report made about your work. It is part of our <a href="/terms">Terms of Service</a>.</p>
+            <p>This page is general information and not legal advice. If you are not sure whether something infringes copyright, consider speaking to a lawyer before you send a notice.</p>
+
+            <h2>1. What this policy covers</h2>
+            <p>It covers material that people add to Story.Menu or make with it, such as photos, stories, drawings and comics shared through a reading link. Comics are private until their maker turns on a reading link, so a report will usually concern a comic that has been shared.</p>
+
+            <h2>2. Where to send a notice</h2>
+            <p>Send notices and counter-notices in writing to our Copyright Agent:</p>
+            <p>Copyright Agent<br />AB Global Consulting, doing business as Story.Menu<br />Email: <Mail /></p>
+            <p>Please put “DMCA notice” or “DMCA counter-notice” in the subject line. Use this contact for copyright matters only; section 9 covers other problems.</p>
+
+            <h2>3. What a notice must contain</h2>
+            <p>To be effective under the DMCA, your notice must include substantially all of the following:</p>
+            <ol>
+                <li>your physical or electronic signature, as the owner of the copyright or a person authorized to act for the owner. Your full name typed at the end of an email is acceptable to us as an electronic signature;</li>
+                <li>identification of the copyrighted work that you say has been infringed or, if there are several, a representative list of them;</li>
+                <li>identification of the material that you say is infringing, with enough information for us to find it. Please give the full reading link and say which pages, panels or characters are concerned;</li>
+                <li>your contact information, such as your address, telephone number and email address;</li>
+                <li>a statement that you have a good faith belief that use of the material in the manner complained of is not authorized by the copyright owner, its agent, or the law;</li>
+                <li>a statement that the information in the notice is accurate and, under penalty of perjury, that you are authorized to act on behalf of the owner of the right that is allegedly infringed.</li>
+            </ol>
+            <p>Before sending a notice, consider whether the use may be allowed by law, for example as fair use.</p>
+
+            <h2>4. What we do with a notice</h2>
+            <ul>
+                <li>When we receive a valid notice, we act expeditiously to remove the material or disable access to it.</li>
+                <li>We take reasonable steps to tell the person who shared it promptly, and explain how to send a counter-notice.</li>
+                <li>We may give that person a copy of your notice, including your name and contact information.</li>
+                <li>If your notice identifies the work and the material and tells us how to reach you, but something else is missing, we will contact you so that you can complete it. We may be unable to act on a notice that lacks those details.</li>
+            </ul>
+            <p>Removing material is not a decision that anyone has infringed copyright.</p>
+
+            <h2>5. Counter-notices</h2>
+            <p>If your material was removed or disabled and you believe this was a mistake, or that the material was misidentified, you may send our Copyright Agent a counter-notice. It must include substantially all of the following:</p>
+            <ol>
+                <li>your physical or electronic signature;</li>
+                <li>identification of the material that was removed or disabled, and the place where it appeared before, such as its reading link;</li>
+                <li>a statement, under penalty of perjury, that you have a good faith belief that the material was removed or disabled as a result of mistake or misidentification;</li>
+                <li>your name, address and telephone number;</li>
+                <li>a statement that you consent to the jurisdiction of the Federal District Court for the judicial district in which your address is located or, if your address is outside the United States, for any judicial district in which we may be found, and that you will accept service of process from the person who sent the notice or that person’s agent.</li>
+            </ol>
+
+            <h2>6. What we do with a counter-notice</h2>
+            <p>We promptly send a copy of a valid counter-notice, including your name and contact information, to the person who sent the original notice, and tell them that the material will be restored in 10 business days. We restore it not less than 10 and not more than 14 business days after we receive the counter-notice, unless our Copyright Agent is first told that the person has filed an action seeking a court order to stop the infringing activity. We may still keep material offline if it breaks our Terms of Service in another way.</p>
+
+            <h2>7. Repeat infringers</h2>
+            <p>We close, in appropriate circumstances, the accounts of people who repeatedly infringe copyright. We consider the notices received about an account, any counter-notices, and how serious the infringement was. We may also limit sharing, or close an account after a single serious case.</p>
+
+            <h2>8. False claims</h2>
+            <p>Under 17 U.S.C. § 512(f), a person who knowingly and materially misrepresents that material is infringing, or that it was removed by mistake or misidentification, may be liable for damages, including costs and attorneys’ fees. We may disregard notices that are abusive or plainly fraudulent.</p>
+
+            <h2>9. Other problems</h2>
+            <ul>
+                <li><strong>Intimate pictures shared without consent,</strong> real or made by AI: follow the steps in section 9 of our <a href="/terms">Terms of Service</a>. We remove them within 48 hours of a valid request.</li>
+                <li><strong>Trademarks, a person’s likeness, privacy, or anything else that breaks our terms:</strong> write to <Mail /> with the link and a short explanation. The DMCA process does not apply to these reports.</li>
+            </ul>
+
+            <h2>10. Your own comics</h2>
+            <p>You are responsible for having permission to use what you add, including photos, stories and characters created by someone else. Asking the AI to draw a protected character does not give you the right to use it. Section 4 of our <a href="/terms">Terms of Service</a> explains who owns what you make, and the limits of copyright in work made by AI.</p>
+
+            <h2>11. Records and changes</h2>
+            <p>We keep notices, counter-notices and what we did about them for as long as we need them to apply this policy and to meet legal duties. When we change this policy we change the date at the top.</p>
         </LegalPageLayout>
     );
 };

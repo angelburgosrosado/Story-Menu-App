@@ -7,6 +7,7 @@ import { HelmetProvider } from 'react-helmet-async';
 vi.mock('heic2any', () => ({ default: vi.fn() }));
 import '../i18n';
 import { FREE_TOKENS } from '../checkoutPrices';
+import { COOKIE_PREFIX } from '../auth/session';
 import { MainLayout } from '../MainLayout';
 import { SignupPage } from '../SignupPage';
 
@@ -18,7 +19,7 @@ const open = (address: string) => {
 afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
 
 describe('the legal pages', () => {
-    it.each([['/privacy', 'Privacy Policy'], ['/terms/', 'Terms of Service']])('%s opens the page and names who runs the site', (address, title) => {
+    it.each([['/privacy', 'Privacy Policy'], ['/terms/', 'Terms of Service'], ['/cookies', 'Cookie Policy'], ['/dmca', 'Copyright and DMCA Policy']])('%s opens the page and names who runs the site', (address, title) => {
         const { container } = open(address);
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
         expect(container.textContent).toContain('AB Global Consulting, doing business as Story.Menu');
@@ -37,6 +38,19 @@ describe('the legal pages', () => {
             expect(text).not.toMatch(/earlier Studio|SendPut/);
         }
         expect(terms).toContain('laws of the State of Florida');
+    });
+    it('agree with each other that cookies are only for signing in', () => {
+        const { container } = open('/cookies');
+        expect(container.textContent).toContain('We use cookies only to sign you in and keep you signed in');
+        expect(container.textContent).toContain(`${COOKIE_PREFIX}.session_token`);
+        expect(container.textContent).not.toMatch(/may also use analytics/);
+        cleanup();
+        expect(open('/privacy').container.textContent).toContain('one kind of cookie, to keep you signed in');
+    });
+    it('list what a copyright notice and a counter-notice need', () => {
+        const { container } = open('/dmca');
+        expect([...container.querySelectorAll('ol')].map(list => list.children.length)).toEqual([6, 5]);
+        expect(container.textContent).toContain('not less than 10 and not more than 14 business days');
     });
     it('get their address from the footer, and give it up on the way home', () => {
         open('/');

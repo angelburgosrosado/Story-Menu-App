@@ -1,7 +1,7 @@
 /** Who is signed in, for the new Studio. Keeps the record the homepage and menu read in step. */
 import { useEffect, useState } from 'react';
-import { SignedInAccount, onAccountChange } from '../signIn';
-import { closeAll, setUser } from './session';
+import { deleteAccount as deleteAtServer, SignedInAccount, onAccountChange } from '../signIn';
+import { closeAll, eraseHere, setUser, syncAll } from './session';
 
 const RECORD = 'infinite_heroes_creator';
 export interface Account { id: string; name: string; email: string; tokens: number; plan: string; hasPassword: boolean }
@@ -25,5 +25,14 @@ export const useAccount = (): Account | null | undefined => {
     }, []);
     return account;
 };
+
+/** Deletes the account, and what this browser keeps of it. Nothing may be saved to it on the way out. */
+export async function deleteAccount(account: Account, typed: string): Promise<void> {
+    setUser(null);
+    try {
+        await syncAll(); // waits for what is being sent right now
+        await deleteAtServer(typed, () => eraseHere(account.id).catch(() => undefined));
+    } catch (error) { setUser(account.id); throw error; }
+}
 
 export { refreshAccount, signOut } from '../signIn';

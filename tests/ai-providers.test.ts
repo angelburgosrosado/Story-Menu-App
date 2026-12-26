@@ -27,9 +27,9 @@ vi.mock('../middleware/rateLimit', async (original) => {
 
 vi.mock('../auth/session', async (original) => ({
     ...(await original<any>()),
-    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: `${req.headers.cookie === 'admin' ? 'boss' : 'maker'}@example.com`, name: '', image: '', emailVerified: true } : null),
 }));
-vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'viewer', spendTokens: async () => true }));
+vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async (email: string) => (email.startsWith('boss') ? 'admin' : 'viewer'), spendTokens: async () => true }));
 
 vi.mock('@google/genai', async (original) => ({
     ...(await original<any>()),
@@ -127,7 +127,7 @@ describe('who does the work', () => {
         setup({ OPENAI_API_KEY: 'sk-test' });
         answer = url => url.includes('/images/') ? json({ data: [{ b64_json: JPEG }] }) : openaiText('brown hair');
         for (const provider of ['leonardo', 'gemini']) {
-            const res = await send('/api/gemini/image', { type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: PNG } });
+            const res = await send('/api/gemini/image', { type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: PNG } }, { Cookie: 'admin' });
             expect(await res.json()).toEqual({ imageUrl: `data:image/jpeg;base64,${JPEG}` });
         }
         const drawing = calls.find(c => c.url.endsWith('/images/edits'))!;

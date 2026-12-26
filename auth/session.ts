@@ -2,6 +2,7 @@
  * Who is calling. Sign-in is handled by Neon Auth, which keeps its sessions in the same
  * database as the rest of the app, so a caller is looked up with one query.
  */
+import { FREE_TOKENS } from '../checkoutPrices';
 import { getDbPool } from '../db';
 
 export const COOKIE_PREFIX = '__Secure-neon-auth';
@@ -67,7 +68,12 @@ export async function getSessionUser(req: any): Promise<SignedInUser | null> {
 
     let id = found.account_id;
     if (!id) {
-        await pool.query('INSERT INTO users (id, email, display_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [found.auth_id, found.email, found.name || null]);
+        // The free tokens are given once: someone who used the AI, deleted their account and came back starts without them
+        await pool.query(
+            `INSERT INTO users (id, email, display_name, tokens)
+             VALUES ($1, $2::text, $3, CASE WHEN EXISTS (SELECT 1 FROM ai_usage_logs WHERE LOWER(user_email) = LOWER($2::text)) THEN 0 ELSE $4::int END) ON CONFLICT DO NOTHING`,
+            [found.auth_id, found.email, found.name || null, FREE_TOKENS]
+        );
         id = (await pool.query('SELECT id FROM users WHERE LOWER(email) = LOWER($1)', [found.email])).rows[0]?.id;
         if (!id) return null;
     }

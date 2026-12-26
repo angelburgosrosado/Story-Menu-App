@@ -12,6 +12,11 @@ export async function standInAccounts(page: Page) {
     let password = PASSWORD, name = ACCOUNT.displayName;
     const reply = (route: Route, status: number, body: unknown) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     await page.route('**/api/me', route => reply(route, signedIn ? 200 : 401, signedIn ? { ...ACCOUNT, displayName: name } : { error: 'Sign in first' }));
+    await page.route('**/api/user/delete', route => {
+        if (route.request().postDataJSON().email.toLowerCase() !== EMAIL) return reply(route, 400, { error: 'That is not the email address of this account.' });
+        signedIn = false;
+        return reply(route, 200, { success: true });
+    });
     await page.route('**/api/stories', route => reply(route, 200, []));
     await page.route('**/api/auth/**', async route => {
         const url = new URL(route.request().url());

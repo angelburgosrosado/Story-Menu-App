@@ -22,9 +22,9 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const account = { id: 'u1', name: 'Robin', email: 'robin@example.com', tokens: 40, plan: 'Free', hasPassword: true };
 async function open(over = {}) {
     const { AccountPage } = await import('../studio/AccountPage');
-    const signOut = vi.fn();
-    render(<AccountPage account={{ ...account, ...over }} signIn={vi.fn()} signOut={signOut} showPlans={vi.fn()} />);
-    return { signOut };
+    const signOut = vi.fn(), deleted = vi.fn();
+    render(<AccountPage account={{ ...account, ...over }} signIn={vi.fn()} signOut={signOut} showPlans={vi.fn()} deleted={deleted} />);
+    return { signOut, deleted };
 }
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -69,6 +69,40 @@ describe('the account page', () => {
         const { signOut } = await open();
         press('Sign out');
         expect(signOut).toHaveBeenCalled();
+    });
+});
+
+describe('deleting the account', () => {
+    const start = async () => { const opened = await open(); press('Delete my account'); return opened; };
+    const last = () => screen.getByRole('button', { name: 'Delete my account for good' }) as HTMLButtonElement;
+    const label = 'Type your email address to confirm';
+    it('needs the right email address, and forgets the person here', async () => {
+        const { deleted } = await start();
+        expect(last().disabled).toBe(true);
+        fill(label, 'robin@example.co');
+        expect(last().disabled).toBe(true);
+        localStorage.setItem('infinite_heroes_creator', 'theirs');
+        fill(label, 'Robin@example.com');
+        fireEvent.click(last());
+        await vi.waitFor(() => expect(deleted).toHaveBeenCalled());
+        expect(sent).toHaveBeenCalledWith('/api/user/delete', { email: 'Robin@example.com' });
+        expect(localStorage.getItem('infinite_heroes_creator')).toBeNull();
+    });
+    it('says so when it did not work, and keeps the sign-in', async () => {
+        answers['/api/user/delete'] = { status: 502, body: { error: 'Your account was not deleted.' } };
+        const { deleted } = await start();
+        localStorage.setItem('infinite_heroes_creator', 'theirs');
+        fill(label, 'robin@example.com');
+        fireEvent.click(last());
+        expect((await screen.findByRole('alert')).textContent).toContain('was not deleted');
+        expect(deleted).not.toHaveBeenCalled();
+        expect(localStorage.getItem('infinite_heroes_creator')).toBe('theirs');
+    });
+    it('can be called off', async () => {
+        await start();
+        press('Keep my account');
+        expect(screen.getByRole('button', { name: 'Delete my account' })).toBeTruthy();
+        expect(sent).not.toHaveBeenCalled();
     });
 });
 

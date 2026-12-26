@@ -712,11 +712,12 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     /** Like requireUser, for anything stored under an account: an admin-password session has none. */
     const requireAccount = (req: any, res: any, next: any) => (req.user ? next() : refuse(req, res));
 
+    // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
+    const isAdminCaller = async (req: any): Promise<boolean> => !!req.isPasswordAdmin || (!!req.user?.emailVerified && await isAdminUser(req.verifiedEmail));
     const requireAdmin = async (req: any, res: any, next: any) => {
         if (!req.verifiedEmail) return refuse(req, res);
         try {
-            // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
-            if (req.isPasswordAdmin || (req.user.emailVerified && await isAdminUser(req.verifiedEmail))) {
+            if (await isAdminCaller(req)) {
                 req.adminEmail = req.verifiedEmail;
                 return next();
             }
@@ -1126,6 +1127,16 @@ Sitemap: https://storymenu.app/sitemap.xml`
             }
         }
         next();
+    });
+
+    // The earlier Studio never asked whether someone in a photo is under 18, so it is closed. A copy of it that is still
+    // open in a browser cannot send photos either. The admin sandbox uses the same addresses.
+    app.use([...aiPaths('image'), ...aiPaths('analyze-image'), '/api/leonardo/persona'], async (req: any, res: any, next: any) => {
+        const answered = typeof req.body?.containsMinors === 'boolean' && req.baseUrl !== '/api/leonardo/persona';
+        const { imageBase64, referenceImage, heroRef, friendRef, villainRef } = req.body || {};
+        const photo = imageBase64 || referenceImage || [heroRef, friendRef, villainRef].some(ref => ref?.base64 || ref?.headBase64 || ref?.clothesBase64);
+        if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
+        return req.verifiedEmail ? res.status(410).json({ error: 'The earlier Studio is closed. Reload the page to use the new one.' }) : refuse(req, res);
     });
 
     app.get('/api/ai/providers', (req: any, res: any) => res.json(listProviders(aiContext(req))));
@@ -2164,7 +2175,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         return res.json({ imageUrl: toDataUrl(picture) });
     }));
 
-    app.use('/api', createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS }));
+    app.use('/api', createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS, getSetting: getSettingValue }));
     app.use('/api/checkout', createBillingRouter({ requireAccount, getSetting: getSettingValue }));
 
     // ─── Task 3.8: Content Auto-Moderation ──────────────────────────────

@@ -397,6 +397,16 @@ describe('the developer API', () => {
 });
 
 describe('admin screens', () => {
+    it('are the only place that lists the picture jobs of every account', async () => {
+        await call('POST', '/api/image/generate-panel', ana, { projectId: 'p-ana', panelTitle: 'Secret reef' });
+        const jobs = '/api/image/jobs?projectId=p-ana';
+        for (const [who, status] of [[{}, 401], [ben, 403], [ana, 403]] as [any, number][]) expect((await call('GET', jobs, who)).status).toBe(status);
+        expect((await call('GET', jobs, boss)).status).toBe(200);
+        for (const list of ['panel-requests', 'cover-requests', 'assets']) for (const who of [{}, ana, boss]) {
+            // The address is gone, so it answers like any unknown one: with the site's page, never a list
+            expect(Array.isArray((await call('GET', `/api/image/${list}`, who)).body), list).toBe(false);
+        }
+    });
     it('save settings, flags, the landing page and shared characters', async () => {
         await call('POST', '/api/admin/landing', boss, { headline: 'Hi' });
         await call('POST', '/api/admin/landing', boss, { colour: 'blue' });

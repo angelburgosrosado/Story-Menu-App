@@ -2587,8 +2587,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         }
     });
 
-    // Public / User Image Jobs, Panel & Cover Request endpoints
-    app.get('/api/image/jobs', async (req, res): Promise<any> => {
+    // Lists every account's picture jobs, for the admin dashboard
+    app.get('/api/image/jobs', requireAdmin, async (req, res): Promise<any> => {
         const { projectId } = req.query;
         if (!isDatabaseConnected()) {
             let list = memoryDb.image_generation_jobs || [];
@@ -2600,60 +2600,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             const q = projectId 
                 ? await pool.query("SELECT * FROM image_generation_jobs WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
                 : await pool.query("SELECT * FROM image_generation_jobs ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/panel-requests', async (req, res): Promise<any> => {
-        const { projectId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.panel_generation_requests || [];
-            if (projectId) list = list.filter((j: any) => j.projectId === projectId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = projectId 
-                ? await pool.query("SELECT * FROM panel_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
-                : await pool.query("SELECT * FROM panel_generation_requests ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/cover-requests', async (req, res): Promise<any> => {
-        const { projectId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.cover_generation_requests || [];
-            if (projectId) list = list.filter((j: any) => j.projectId === projectId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = projectId 
-                ? await pool.query("SELECT * FROM cover_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
-                : await pool.query("SELECT * FROM cover_generation_requests ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/assets', async (req, res): Promise<any> => {
-        const { sourceRequestId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.generated_assets || [];
-            if (sourceRequestId) list = list.filter((j: any) => j.sourceRequestId === sourceRequestId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = sourceRequestId 
-                ? await pool.query("SELECT * FROM generated_assets WHERE sourceRequestId = $1 ORDER BY createdAt DESC", [sourceRequestId])
-                : await pool.query("SELECT * FROM generated_assets ORDER BY createdAt DESC");
             return res.json(q.rows);
         } catch (e: any) {
             return res.json([]);

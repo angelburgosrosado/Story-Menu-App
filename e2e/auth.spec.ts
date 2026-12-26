@@ -65,3 +65,30 @@ test('an expired reset link leads to asking for a new one', async ({ page }) => 
     await expect(page.getByText('That reset link has expired or was already used.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send reset link' })).toBeVisible();
 });
+
+test('someone signed in changes their name, signs out in the Studio, and can sign out from the homepage too', async ({ page }) => {
+    const signIn = async () => {
+        await openLogin(page);
+        await page.locator('input[type="email"]').fill(EMAIL);
+        await page.locator('input[type="password"]').fill(PASSWORD);
+        await page.locator('button[type="submit"]').click();
+    };
+    await signIn();
+    await page.getByTitle('Your account').click();
+    await page.getByLabel('Name', { exact: true }).fill('Robin Marsh');
+    await page.getByRole('button', { name: 'Save name' }).click();
+    await expect(page.getByText('Your name is saved.')).toBeVisible();
+    await expect(page.getByTitle('Your account')).toHaveText('Robin Marsh');
+
+    await page.getByRole('navigation', { name: 'Your Studio' }).getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('button', { name: 'Sign in' }).first()).toBeVisible();
+    await expect(page.getByTitle('Your account')).toHaveCount(0);
+    await page.reload();
+    await signIn();
+    await expect(page.getByTitle('Your account')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Story.Menu' }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('button', { name: 'Start free' }).first()).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('infinite_heroes_creator'))).toBeNull();
+});

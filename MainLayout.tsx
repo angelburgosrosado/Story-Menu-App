@@ -1,7 +1,7 @@
 import React, { useState, useEffect, Suspense } from 'react';
 import { Home } from './Home';
 import { SignupPage } from './SignupPage';
-import { viewAfterSignIn } from './signIn';
+import { signOut, viewAfterSignIn } from './signIn';
 import { LoginPage } from './LoginPage';
 import { ForgotPasswordPage, ResetPasswordPage } from './PasswordResetPages';
 import { useTranslation } from 'react-i18next';
@@ -77,6 +77,8 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
         if ((view === 'pricing') !== atPricing()) window.history.replaceState(window.history.state, '', view === 'pricing' ? PRICING : '/');
     };
     const signedIn = !!localStorage.getItem('infinite_heroes_creator');
+    const [, redraw] = useState(0);
+    const leave = () => { signOut().then(() => redraw(n => n + 1), err => alert(`You are still signed in: ${err.message}`)); };
 
     return (
         <>
@@ -95,7 +97,7 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
                     </Suspense>
                 </div>
             ) : (
-                <SiteShell view={currentView} signedIn={signedIn} go={go}>
+                <SiteShell view={currentView} signedIn={signedIn} go={go} signOut={leave}>
                     {currentView === 'home' && <Home signedIn={signedIn} onNavigate={go} />}
                     {currentView === 'pricing' && <PricingPage signedIn={signedIn} onNavigate={go} />}
                     {currentView === 'signup' && <SignupPage onSuccess={() => go('studio')} onSwitchToLogin={() => go('login')} />}

@@ -4,7 +4,7 @@ import { SignedInAccount, onAccountChange } from '../signIn';
 import { closeAll, setUser } from './session';
 
 const RECORD = 'infinite_heroes_creator';
-export interface Account { id: string; name: string; tokens: number; plan: string }
+export interface Account { id: string; name: string; email: string; tokens: number; plan: string; hasPassword: boolean }
 
 const remember = (account: SignedInAccount) => localStorage.setItem(RECORD, JSON.stringify(account));
 
@@ -18,7 +18,7 @@ export const useAccount = (): Account | null | undefined => {
             last = user?.id ?? null;
             if (user) remember(user); else localStorage.removeItem(RECORD);
             setUser(last);
-            const now = user ? { id: user.id, name: user.displayName || user.email || 'Your account', tokens: user.tokenBalance, plan: user.tier } : null;
+            const now = user ? { id: user.id, name: user.displayName || user.email || 'Your account', email: user.email, hasPassword: user.hasPassword !== false, tokens: user.tokenBalance, plan: user.tier } : null;
             // The balance is asked for often. The same answer is not a change, so nothing that waits for one runs again.
             setAccount(before => JSON.stringify(before) === JSON.stringify(now) ? before : now);
         });

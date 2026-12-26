@@ -33,6 +33,21 @@ describe('signing in', () => {
         expect((await call('GET', '/api/me', await signIn('ana'))).body.id).toBe(first.body.id);
         expect((await sql('SELECT 1 FROM users WHERE email = $1', ['ana@example.com'])).rowCount).toBe(1);
     });
+    it('shows a changed name everywhere, also to a class', async () => {
+        const eli = await signIn('eli');
+        await call('GET', '/api/me', eli);
+        await sql(`UPDATE neon_auth."user" SET name = 'Eli Marsh' WHERE email = 'eli@example.com'`);
+        expect((await call('GET', '/api/me', eli)).body.displayName).toBe('Eli Marsh');
+        expect((await sql('SELECT display_name FROM users WHERE email = $1', ['eli@example.com'])).rows[0].display_name).toBe('Eli Marsh');
+    });
+    it('knows who has a password and who only uses Google', async () => {
+        const fay = await signIn('fay');
+        const add = (provider: string, password: string | null) => sql(`INSERT INTO neon_auth.account ("userId", "providerId", password) SELECT id, $1, $2 FROM neon_auth."user" WHERE email = 'fay@example.com'`, [provider, password]);
+        await add('google', null);
+        expect((await call('GET', '/api/me', fay)).body.hasPassword).toBe(false);
+        await add('credential', 'scrambled');
+        expect((await call('GET', '/api/me', fay)).body.hasPassword).toBe(true);
+    });
     it('refuses a missing, ended or made-up session, and one used from another website', async () => {
         for (const headers of [{}, await signIn('cat', { expired: true }), { Cookie: '__Secure-neon-auth.session_token=nope.x' }]) {
             expect((await call('GET', '/api/me', headers)).status).toBe(401);

@@ -15,7 +15,7 @@ export const showSection = (id: string) => requestAnimationFrame(() => {
     document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
 });
 
-export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: string) => void; children: React.ReactNode }> = ({ view, signedIn, go, children }) => (
+export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: string) => void; signOut: () => void; children: React.ReactNode }> = ({ view, signedIn, go, signOut, children }) => (
     <div className="studio pop site">
         <header className="masthead-bar">
             <button type="button" className="brand display" onClick={() => go('home')}>Story.Menu</button>
@@ -24,7 +24,10 @@ export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: s
                 <button type="button" className="link" aria-current={view === 'pricing' ? 'page' : undefined} onClick={() => go('pricing')}>Price</button>
             </nav>
             <nav aria-label="Your account">
-                {signedIn ? <button type="button" className="btn main" onClick={() => go('studio')}>Open the Studio</button> : <>
+                {signedIn ? <>
+                    <button type="button" className="link sign-out" onClick={signOut}>Sign out</button>
+                    <button type="button" className="btn main" onClick={() => go('studio')}>Open the Studio</button>
+                </> : <>
                     <button type="button" className="link" aria-current={view === 'login' ? 'page' : undefined} onClick={() => go('login')}>Sign in</button>
                     {view !== 'signup' && <button type="button" className="btn main" onClick={() => go('signup')}>Start free</button>}
                 </>}

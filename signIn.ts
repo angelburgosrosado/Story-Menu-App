@@ -13,6 +13,8 @@ export interface SignedInAccount {
     tokenBalance: number;
     subscriptionId?: string;
     paymentMethod?: string;
+    /** False for someone who only signs in with Google */
+    hasPassword?: boolean;
 }
 
 export class SignInError extends Error {
@@ -23,6 +25,7 @@ const MESSAGES: Record<string, string> = {
     INVALID_EMAIL_OR_PASSWORD: 'That email and password do not match an account.',
     USER_ALREADY_EXISTS: 'An account with this email already exists. Sign in instead.',
     USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'An account with this email already exists. Sign in instead.',
+    INVALID_PASSWORD: 'The current password is not right.',
     INVALID_EMAIL: 'Check the email address and try again.',
     PASSWORD_TOO_SHORT: 'Use a password with at least 8 characters.',
     PASSWORD_TOO_LONG: 'Use a shorter password.',
@@ -163,8 +166,22 @@ export async function resetPassword(newPassword: string): Promise<void> {
     await call('/reset-password', { token: resetLink?.token || '', newPassword });
 }
 
+export async function changeName(name: string): Promise<void> {
+    await call('/update-user', { name });
+}
+
+/** Changes the password. The server signs out every other device. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await call('/change-password', { currentPassword, newPassword });
+}
+
+/** What the pages remember about the person here. Their comics stay in the account, and unsent changes wait in this browser for them. */
+const REMEMBERED = ['infinite_heroes_creator', 'story_menu_tabs', 'story_menu_current_comic', 'story_menu_draft'];
+
 export async function signOut(): Promise<void> {
     await call('/sign-out', {});
+    REMEMBERED.forEach(key => localStorage.removeItem(key));
+    sessionStorage.removeItem('story_menu_page');
     announce(null);
 }
 

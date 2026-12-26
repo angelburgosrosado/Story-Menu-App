@@ -87,6 +87,7 @@ export const PrivacyPolicy = () => {
             <h2>9. How long we keep it</h2>
             <ul>
                 <li><strong>Comics and drawings</strong> stay until you delete them or your account. Drawings a comic no longer uses are cleared from time to time.</li>
+                <li><strong>A new drawing</strong> is also kept on our server until your browser has it, so that it is not lost if your phone locks or the connection drops. If you do not come back for it, we stop offering it after 7 days, and clear it the next time the service makes a drawing.</li>
                 <li><strong>Your account</strong> stays until you delete it.</li>
                 <li><strong>Payment and usage records</strong> can stay after the account is deleted, for as long as we need them for tax, accounting, refunds and disputes. They include your email address, and we also use them to give free tokens only once per person.</li>
                 <li><strong>Backups and logs</strong> at our hosting companies can hold deleted information for a short time longer.</li>
@@ -225,7 +226,7 @@ export const CookiePolicy = () => {
             <h2>4. What is stored in your browser</h2>
             <p>The following is kept on your device and is used only to provide the service.</p>
             <ul>
-                <li><strong>Your comics, drawings and original photos</strong> (IndexedDB). They are kept so that work is not lost without an account or a connection. They remain until you delete the comic, delete your account in that browser, or clear the site’s data.</li>
+                <li><strong>Your comics, drawings and original photos</strong> (IndexedDB). They are kept so that work is not lost without an account or a connection. This includes a note of any drawing that is still being made, so that the Studio can collect it when you come back. They remain until you delete the comic, delete your account in that browser, or clear the site’s data.</li>
                 <li><strong>Your account details</strong> (local storage): your name, email address, plan and token balance, so that pages can show them. They are removed when you sign out.</li>
                 <li><strong>Your place in the Studio</strong> (local and session storage): the comics open in tabs, the comic and page you were on, and your current draft. It is removed when you sign out. What is in session storage also ends when you close the browser tab.</li>
                 <li><strong>Your choice of AI services</strong> (local storage). It remains until you clear the site’s data.</li>

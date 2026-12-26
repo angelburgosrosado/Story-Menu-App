@@ -2,9 +2,10 @@
 import * as api from './api';
 import { comicFile } from './comics';
 import { cutOut, fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
+import type { Awaited } from './localStore';
 import type { Session } from './session';
 import {
-    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, isCover, linesToTranslate, MAX_PHOTOS, missingForPlan, needsDrawing, newPicture, newSheet, numberLines,
+    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, isCover, linesToTranslate, MAX_PHOTOS, missingForPlan, needsDrawing, newId, newPicture, newSheet, numberLines,
     planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, withRoom,
 } from './story';
 import type { Area, CastMember, Panel, Place, Story } from './types';
@@ -32,8 +33,40 @@ const photosOf = async (session: Session, item: CastMember | Place): Promise<{ r
     return images.filter((i): i is { role: 'face' | 'photo'; image: string } => !!i.image);
 };
 
-const keepDrawing = async (session: Session, dataUrl: string): Promise<string> =>
-    session.addFile(await shrink(fromDataUrl(dataUrl), 1600, 0.9, true));
+const keyOf = ({ kind, of }: Pick<Awaited, 'kind' | 'of'>) => `${kind === 'panel' ? 'panel' : 'sheet'}:${of}`;
+
+/** Puts a drawing into the story once it arrives. False when the server never got the request for it. */
+const receive = async (session: Session, awaited: Awaited, arriving: Promise<string | null>): Promise<boolean> => {
+    const { id, kind, of, fromPhoto, plan } = awaited;
+    let drawing: Blob;
+    try {
+        const url = await arriving;
+        if (!url) { await session.settle(id); return false; }
+        drawing = await shrink(fromDataUrl(url), 1600, 0.9, true);
+    } catch (e) {
+        // Everything else is final. This one can still be collected later.
+        if (!(e instanceof api.ApiError && e.code === 'waiting')) await session.settle(id);
+        throw e;
+    }
+    await session.addFile(drawing, id);
+    const sheets = <T extends CastMember | Place>(items: T[]) => items.map(x => x.id === of ? newSheet(x, id, fromPhoto) : x);
+    await session.settle(id, s => kind === 'panel' ? changePanel(s, of, p => newPicture(p, id, fromPhoto, plan)) : { ...s, [kind]: sheets(s[kind] as (CastMember | Place)[]) });
+    if (kind === 'panel') void findHeads(session);
+    return true;
+};
+const draw = async (session: Session, about: Omit<Awaited, 'id'>, body: object) => {
+    const awaited = { ...about, id: newId() };
+    await session.expect(awaited);
+    await receive(session, awaited, api.drawPicture(body, awaited.id));
+};
+/** A drawing that was asked for earlier and is already paid for comes before a new one */
+const collectFirst = async (session: Session, kind: Awaited['kind'], of: string): Promise<boolean> => {
+    const earlier = session.awaited.find(a => a.kind === kind && a.of === of);
+    return !!earlier && receive(session, earlier, api.collectDrawing(earlier.id));
+};
+/** Collects the drawings that were still on their way when the phone locked or the page closed */
+export const collectDrawings = (session: Session) =>
+    Promise.all(session.awaited.map(a => session.run(keyOf(a), async () => { await collectFirst(session, a.kind, a.of); })));
 
 /** Can the chosen service be sent real photos of children? The server decides again on every request. */
 export const minorsAllowed = (providers: api.Providers | null, job: api.Job): boolean => {
@@ -66,6 +99,7 @@ export const reuseCharacter = (session: Session, character: Character) => sessio
 
 type Kind = 'cast' | 'places';
 export const drawSheet = (session: Session, kind: Kind, id: string, providers: api.Providers | null) => session.run(`sheet:${id}`, async () => {
+    if (await collectFirst(session, kind, id)) return;
     const { story } = session;
     const item = (story[kind] as (CastMember | Place)[]).find(x => x.id === id);
     if (!item) return;
@@ -79,7 +113,7 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
     const lookIsChild = !!reused?.fromPhoto && (!!story.minors || cast[0].under18);
     const look = reused && (!lookIsChild || minorsAllowed(providers, 'image')) ? await sendable(session.file, reused.file) : null;
     const fromPhoto = photos.length > 0 || (!!look && reused!.fromPhoto);
-    const url = await api.drawPicture({
+    await draw(session, { kind, of: id, fromPhoto, plan: null }, {
         type: kind === 'cast' ? 'character-sheet' : 'place-sheet',
         artStyle: artDirection(story), aspectRatio: '4:3',
         ...(kind === 'places' && { places: [{ id, name: item.name, description: item.description, landmarks: (item as Place).landmarks }] }),
@@ -88,9 +122,6 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
         ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(photo => ({ ...photo, id, name: item.name }))] }),
         containsMinors: lookIsChild && !!look || photos.length > 0 && !!story.minors,
     });
-    const sheet = await keepDrawing(session, url);
-    const change = <T extends CastMember | Place>(items: T[]) => items.map(x => x.id === id ? newSheet(x, sheet, fromPhoto) : x);
-    session.update(s => kind === 'cast' ? { ...s, cast: change(s.cast) } : { ...s, places: change(s.places) });
 });
 
 /** Draws every person and place that has no drawing yet, one after another. Stops at the first problem. */
@@ -122,6 +153,7 @@ export const planStory = (session: Session) => session.run('plan', async () => {
 
 /** Draws a panel, or a cover with the id front or back */
 export const drawPanel = (session: Session, id: string) => session.run(`panel:${id}`, async () => {
+    if (await collectFirst(session, 'panel', id)) return;
     const { story } = session;
     const panel = findPanel(story, id);
     if (!panel || panel.kept) return;
@@ -134,7 +166,7 @@ export const drawPanel = (session: Session, id: string) => session.run(`panel:${
     const references = [...images, ...faces].filter(r => r.image);
     const fromPhoto = references.some(r => r.fromPhoto);
     const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
-    const url = await api.drawPicture({
+    await draw(session, { kind: 'panel', of: id, fromPhoto, plan }, {
         type: isCover(id) ? `${id}-cover` : 'panel', artStyle: artDirection(story), aspectRatio: ratioOf(story.panels, id),
         panel: { placeId: panel.placeId, shot: panel.shot, time: panel.time, characters: panel.characters, action: panel.action },
         cast: people.map(({ id, name, description }) => ({ id, name, description })),
@@ -143,9 +175,6 @@ export const drawPanel = (session: Session, id: string) => session.run(`panel:${
         references: references.map(({ fromPhoto: _, ...ref }) => ref),
         containsMinors: fromPhoto && (!!story.minors || people.some(p => p.under18)),
     });
-    const picture = await keepDrawing(session, url);
-    session.update(s => changePanel(s, id, p => newPicture(p, picture, fromPhoto, plan)));
-    void findHeads(session);
 });
 
 const looking = new WeakMap<Session, Map<string, Promise<void>>>();

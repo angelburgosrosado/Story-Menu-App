@@ -1,6 +1,17 @@
 /** Stories, photos and drawings kept in this browser (IndexedDB), so nothing is lost without an account or a connection. */
 import type { Story } from './types';
 
+/** A drawing the server was asked for that is not here yet. `id` is its name on the server, and its file id here. */
+export interface Awaited {
+    id: string;
+    kind: 'panel' | 'cast' | 'places';
+    /** The panel, cover, person or place it is for */
+    of: string;
+    /** What the drawing will say about itself */
+    fromPhoto: boolean;
+    plan: string | null;
+}
+
 export interface LocalStory {
     id: string;
     /** Account id, or null for a story made before signing in */
@@ -10,6 +21,7 @@ export interface LocalStory {
     revision: number;
     /** There are changes the account does not have yet */
     dirty: boolean;
+    awaited?: Awaited[];
     updatedAt: number;
 }
 

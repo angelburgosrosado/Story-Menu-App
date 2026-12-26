@@ -18,6 +18,7 @@ import { DrawStep } from './DrawStep';
 import { Home } from './Home';
 import { applyIdea, SAMPLE } from './ideas';
 import { Icon, IconName } from './Icon';
+import { collectDrawings } from './make';
 import { MyComics } from './MyComics';
 import { StyleGallery } from './Options';
 import { Problem, ScreenProps } from './parts';
@@ -126,6 +127,17 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
     }, [session, page]);
 
     useEffect(() => { sessionStorage.setItem(PAGE, page); }, [page]);
+
+    // A drawing that was on its way when the phone locked, the page closed or the connection dropped
+    const signedIn = !!account;
+    useEffect(() => {
+        if (!session || !signedIn) return;
+        const collect = () => { if (document.visibilityState === 'visible') void collectDrawings(session); };
+        collect();
+        window.addEventListener('online', collect);
+        document.addEventListener('visibilitychange', collect);
+        return () => { window.removeEventListener('online', collect); document.removeEventListener('visibilitychange', collect); };
+    }, [session, signedIn]);
 
     const signIn = () => onNavigate('login');
     const [leaving, setLeaving] = useState(false);

@@ -3,7 +3,7 @@
  * Every change is saved in this browser at once, and to the account shortly after when someone is signed in.
  */
 import type { Story } from './types';
-import { ApiError, cloud } from './api';
+import { ApiError, cloud, drawingKept } from './api';
 import * as local from './localStore';
 import { accountFiles, deviceFiles, forAccount, isEmpty, newId, newStory, withDeviceParts, withDrawings } from './story';
 
@@ -245,7 +245,7 @@ export class Session {
     /** Tidies up when a story is opened: files left over from redraws */
     async tidy() {
         // What can still be undone or redone keeps its drawings here, and goes back to the account when it returns
-        await local.tidyFiles(this.id, [this.story, ...this.past, ...this.future].flatMap(deviceFiles)).catch(() => {});
+        await local.tidyFiles(this.id, [...[this.story, ...this.past, ...this.future].flatMap(deviceFiles), ...this.awaited.map(a => a.id)]).catch(() => {});
         if (this.canSync && this.view.save === 'saved') {
             const keep = accountFiles(this.story);
             await cloud.tidy(this.id, this.record.revision, keep).then(() => { this.uploaded = new Set(keep.filter(f => this.uploaded.has(f))); }).catch(() => {});
@@ -256,6 +256,7 @@ export class Session {
         clearTimeout(this.timer);
         await this.syncing;
         if (this.record.revision && this.canSync) await cloud.remove(this.id);
+        this.awaited.forEach(a => drawingKept(a.id));
         this.removed = true;
         open.delete(this.id);
         await local.deleteStory(this.id);
@@ -285,6 +286,21 @@ export class Session {
             local.putFile(this.id, id, blob).catch(() => {});
             return blob;
         } catch { return null; }
+    }
+
+    // ── Drawings that are on their way ──────────────────────────────────────
+
+    get awaited(): local.Awaited[] { return this.record.awaited || []; }
+    /** Remembers a drawing before it is asked for, so it can still be collected after the page was closed */
+    async expect(drawing: local.Awaited) {
+        this.record = { ...this.record, awaited: [...this.awaited, drawing] };
+        if (!this.removed) await local.putStory(this.record).catch(() => {});
+    }
+    /** The drawing is here, or will never come. The change to the story is saved together with it. */
+    async settle(id: string, change: (story: Story) => Story = s => s) {
+        this.record = { ...this.record, awaited: this.awaited.filter(a => a.id !== id) };
+        this.update(change);
+        if (!this.removed) await local.putStory(this.record).then(() => drawingKept(id), () => {});
     }
 
     // ── Work in progress ────────────────────────────────────────────────────

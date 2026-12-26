@@ -15,13 +15,14 @@ type View = 'home' | 'pricing' | 'studio' | 'privacy' | 'terms' | 'cookies' | 'd
 
 const Studio = React.lazy(() => import('./studio/Studio').then(m => ({ default: m.Studio })));
 
-const PRICING = '/pricing';
-const atPricing = () => window.location.pathname.replace(/\/+$/, '') === PRICING;
+/** Pages with an address of their own, to send to someone or to give to a service that asks for it */
+const ADDRESSED: View[] = ['pricing', 'privacy', 'terms', 'cookies', 'dmca'];
+const viewAtAddress = () => ADDRESSED.find(view => window.location.pathname.replace(/\/+$/, '') === `/${view}`);
 
 // Chooses the screen. Pages outside the Studio share the bar and footer in SiteShell.
 export const MainLayout = () => {
     const { t, i18n } = useTranslation();
-    const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || (cameBack ? 'studio' : atPricing() ? 'pricing' : 'home')) as View);
+    const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || (cameBack ? 'studio' : viewAtAddress() || 'home')) as View);
     const [forgotEmail, setForgotEmail] = useState('');
     const [passwordChanged, setPasswordChanged] = useState(false);
 
@@ -34,8 +35,8 @@ export const MainLayout = () => {
     const go = (view: string) => {
         setCurrentView(view as View);
         window.scrollTo(0, 0);
-        // The price page has an address of its own, to send to someone
-        if ((view === 'pricing') !== atPricing()) window.history.replaceState(window.history.state, '', view === 'pricing' ? PRICING : '/');
+        const addressed = ADDRESSED.includes(view as View);
+        if (addressed || viewAtAddress()) window.history.replaceState(window.history.state, '', addressed ? `/${view}` : '/');
     };
     const signedIn = !!localStorage.getItem('infinite_heroes_creator');
     const [, redraw] = useState(0);

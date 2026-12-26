@@ -35,7 +35,7 @@ import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, d
 import type { Reference, Usage } from './ai';
 import { drawingRequest, headsRequest, isDrawingRequest, photoRequest, storyboardRequest, suggestionRequest, tidyHeads, tidyPhotoReading, tidyStoryboard, tidySuggestion } from './ai/story';
 import { databaseUrl, getDbPool, isDatabaseConnected, initializeDatabaseSchema, resetConnectionState } from './db';
-import { getRole, getSavedSetting, isBootstrapAdmin, refundTokens, spendTokens } from './db/store';
+import { DailyLimitReached, getRole, getSavedSetting, isBootstrapAdmin, mayLookForFree, refundTokens, spendTokens } from './db/store';
 import { ALLOWED_ORIGINS, getSessionUser, hasConfirmedEmail } from './auth/session';
 import { createAuthProxy } from './auth/proxy';
 import { createBillingRouter, createStripeWebhook } from './routes/billing';
@@ -82,6 +82,8 @@ if (!process.env.VERCEL) {
 
 
 const app = express();
+// Vercel puts the visitor's address in a header it writes itself. Without this, everyone shares one rate limit.
+if (process.env.VERCEL) app.set('trust proxy', true);
 
 let _filename = '';
 let _dirname = '';
@@ -1094,11 +1096,20 @@ Sitemap: https://storymenu.app/sitemap.xml`
         return result;
     };
 
+    /** Answers a request that could not be paid for. False for any other problem. */
+    const refusePayment = (req: any, res: any, e: unknown): boolean => {
+        if (e instanceof DailyLimitReached) res.status(429).json({ error: e.message, code: 'daily_limit' });
+        else if (!(e instanceof InsufficientTokens)) return false;
+        else if (req.user?.freeTokensWaiting) res.status(402).json({ error: 'Confirm your email address to get your free tokens.', code: 'confirm_email' });
+        else res.status(402).json({ error: 'Insufficient tokens' });
+        return true;
+    };
+
     const aiHandler = (name: string, run: (req: any, res: any) => Promise<any>) => async (req: any, res: any): Promise<any> => {
         try {
             return await run(req, res);
         } catch (e: any) {
-            if (e instanceof InsufficientTokens) return res.status(402).json({ error: 'Insufficient tokens' });
+            if (refusePayment(req, res, e)) return;
             const refunded = await giveBack(req);
             if (e instanceof AiError) {
                 console.warn(`[ai] ${name}: ${e.code}: ${e.message}`);
@@ -1168,6 +1179,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
     // Part of drawing a panel, so it costs the person nothing extra
     app.post('/api/ai/find-heads', requireUser, pictureCheckLimiter, aiHandler('Placing the words', async (req, res) => {
         const { request, containsMinors, cast } = headsRequest(req.body);
+        if (!(await mayLookForFree(req.verifiedEmail))) throw new DailyLimitReached();
         const { value } = logged(req, await writeJson(request, { provider: req.body.provider, containsMinors }, aiContext(req)));
         return res.json({ heads: tidyHeads(value, cast) });
     }));
@@ -1211,7 +1223,7 @@ const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
     app.post('/api/leonardo/persona', requireUser, aiGenerationLimiter, async (req: any, res): Promise<any> => {
         const { desc, artStyle, referenceImage, gender, age, ethnicity, isRandom } = req.body;
         
-        try { await charge(req, calculateTokenCost('gemini-3.5-flash', 1000)); } catch { return res.status(402).json({ error: 'Insufficient tokens' }); }
+        try { await charge(req, calculateTokenCost('gemini-3.5-flash', 1000)); } catch (e) { if (refusePayment(req, res, e)) return; throw e; }
         
         const characterDesc = desc || `A detailed character portrait`;
         const demogEthnicity = ethnicity && ethnicity !== 'Not Set' ? `${ethnicity} ` : '';
@@ -2389,7 +2401,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         const route = resolveAIRoute('translation_generation', userTier, process.env.NODE_ENV);
 
         if (!text) return res.status(400).json({ error: 'Text content is required for translation.' });
-        try { await charge(req, calculateTokenCost(route.modelSlug as any, 500), email); } catch { return res.status(402).json({ error: 'Insufficient tokens' }); }
+        try { await charge(req, calculateTokenCost(route.modelSlug as any, 500), email); } catch (e) { if (refusePayment(req, res, e)) return; throw e; }
 
         const glossaryList = !isDatabaseConnected() 
             ? (memoryDb.glossary_entries || DEFAULT_GLOSSARY)

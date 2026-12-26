@@ -44,7 +44,7 @@ export const PricingPage: React.FC<{ signedIn: boolean; onNavigate: (view: strin
             </section>
             {!signedIn && <section className="first-free">
                 <h2 className="display small">Your first comic is free</h2>
-                <p>New accounts get {FREE_TOKENS} tokens. No card needed.</p>
+                <p>New accounts get {FREE_TOKENS} tokens for confirming their email. No card needed.</p>
                 <button type="button" className="btn main big" onClick={() => onNavigate('signup')}>Create a free account</button>
             </section>}
         </main>

@@ -714,9 +714,26 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
 
+-- FREE TOKENS
+-- Mailboxes that had their free tokens, scrambled. Stays when an account is deleted, so nobody gets them twice.
+CREATE TABLE IF NOT EXISTS free_token_grants (
+    mailbox TEXT PRIMARY KEY,
+    given_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- Running totals for limits that start again each day (UTC), shared by every server
+CREATE TABLE IF NOT EXISTS daily_counts (
+    day DATE NOT NULL,
+    what TEXT NOT NULL,
+    total INT NOT NULL,
+    PRIMARY KEY (day, what)
+);
+
 -- CHANGES TO TABLES THAT ALREADY EXIST
 -- Free tokens for accounts made from now on. Balances people already have stay as they are.
 ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 100;
+-- When the free tokens were settled. Accounts from before this column had theirs, so they get the date it was added.
+-- A new sign-up is stored with NULL until its email address is confirmed (auth/session.ts).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS free_tokens_at TIMESTAMPTZ DEFAULT NOW();
 -- What a payment gave, so a refund can take it back
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;

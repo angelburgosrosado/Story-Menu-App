@@ -23,7 +23,7 @@ const request = async (path: string, init: RequestInit = {}): Promise<Response> 
     }
     if (res.ok) return res;
     const body = await res.json().catch(() => ({}));
-    const message = FALLBACK[res.status] && res.status !== 429 ? FALLBACK[res.status] : body.error || FALLBACK[res.status];
+    const message = body.code === 'confirm_email' ? body.error : FALLBACK[res.status] && res.status !== 429 ? FALLBACK[res.status] : body.error || FALLBACK[res.status];
     throw new ApiError((message || 'Something went wrong on our side. Please try again.') + (body.refunded ? ' Your tokens were given back.' : ''), res.status, body.code || String(res.status), body);
 };
 export const send = async (method: string, path: string, body?: unknown): Promise<any> =>

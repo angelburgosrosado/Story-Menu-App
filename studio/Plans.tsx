@@ -87,7 +87,7 @@ export const Plans: React.FC<{ account: Account | null; signIn: () => void }> = 
             <div className="intro">
                 <h1 className="display small">Plans and tokens</h1>
                 {account ? <p>You have {count(account.tokens)} tokens, enough for about {comicsFrom(Math.max(0, account.tokens))} six-panel comics.</p>
-                    : <p>New accounts start with {FREE_TOKENS} free tokens, enough for a first comic.</p>}
+                    : <p>New accounts get {FREE_TOKENS} free tokens for confirming their email, enough for a first comic.</p>}
             </div>
             {bought && <p className="notice" role="status">{bought.paid ? `Thank you. ${bought.tokens ? `${count(bought.tokens)} tokens from ${bought.name} are in your account.` : 'Your payment is in.'}` : 'Your bank is still working on the payment. The tokens arrive as soon as it goes through.'}</p>}
             <Problem error={error} signIn={signIn} />

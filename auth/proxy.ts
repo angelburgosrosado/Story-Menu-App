@@ -5,7 +5,8 @@
  */
 import { Router } from 'express';
 import { databaseUrl } from '../db';
-import { authCookies, isTrustedOrigin } from './session';
+import { countToday, getLimit } from '../db/store';
+import { authCookies, getSessionUser, isTrustedOrigin } from './session';
 
 const ALLOWED: Record<string, string> = {
     '/get-session': 'GET',
@@ -17,7 +18,26 @@ const ALLOWED: Record<string, string> = {
     '/reset-password': 'POST',
     '/update-user': 'POST',
     '/change-password': 'POST',
+    '/email-otp/send-verification-otp': 'POST',
+    '/email-otp/verify-email': 'POST',
 };
+
+/** Codes one account can ask for in a day, and all accounts together. The email service allows 100 emails a day, and password resets need some. */
+const CODES_EACH = 5, CODES_A_DAY = 70;
+type Refusal = { status: number; code: string; message: string };
+/** Codes only ever go to the caller's own address, whatever the request says. */
+async function codeRequest(req: any): Promise<{ body: object } | Refusal> {
+    const user = await getSessionUser(req);
+    if (!user) return { status: 401, code: 'NO_SESSION', message: 'Sign in first, then ask for a code.' };
+    if (user.emailVerified) return { status: 409, code: 'ALREADY_CONFIRMED', message: 'This email address is already confirmed.' };
+    if (req.path === '/email-otp/verify-email') return { body: { email: user.email, otp: String(req.body?.otp ?? '').replace(/\D/g, '') } };
+    if (!(await countToday(`codes:${user.id}`, 1, CODES_EACH))) return { status: 429, code: 'TOO_MANY_CODES', message: 'That was the last code for today. Look in your spam folder, or try again tomorrow.' };
+    if (!(await countToday('codes', 1, await getLimit('code_emails_per_day', CODES_A_DAY)))) {
+        console.warn('[auth] No more confirmation codes today. CODE_EMAILS_PER_DAY changes the limit.');
+        return { status: 429, code: 'NO_CODES_LEFT', message: 'We can’t send more codes today. Your account is ready, so come back tomorrow for the code and your free tokens.' };
+    }
+    return { body: { email: user.email, type: 'email-verification' } };
+}
 
 const NAME_LENGTH = 80;
 /** What goes on to Neon Auth. For a profile change that is only what our own page can change. Null for a name that can't be used. */
@@ -64,7 +84,17 @@ export function createAuthProxy(fetchImpl: typeof fetch = (input, init) => fetch
         const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
         if (!isTrustedOrigin(req.headers.origin, host)) return res.status(403).json({ message: 'This site cannot sign people in' });
 
-        const body = bodyFor(req.path, req.body || {});
+        let body = bodyFor(req.path, req.body || {});
+        if (req.path.startsWith('/email-otp/')) {
+            try {
+                const request = await codeRequest(req);
+                if ('status' in request) return res.status(request.status).json({ code: request.code, message: request.message });
+                body = request.body;
+            } catch (error: any) {
+                console.error('[auth] The account for a code could not be read:', error.message);
+                return res.status(503).json({ code: 'UNREACHABLE', message: 'Accounts are not answering right now. Try again in a minute.' });
+            }
+        }
         if (!body) return res.status(400).json({ code: 'INVALID_NAME', message: `Use a name of 1 to ${NAME_LENGTH} characters.` });
 
         const base = neonAuthUrl();

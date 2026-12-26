@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AuthPage, FormProblem, WithGoogle } from './AuthPage';
+import { FREE_TOKENS } from './checkoutPrices';
+import { ConfirmEmail } from './ConfirmEmail';
 import { signInWithGoogle, signUpWithEmail } from './signIn';
 
 interface SignupPageProps {
@@ -16,6 +18,8 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSuccess, onSwitchToLog
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const [made, setMade] = useState('');
+
   const attempt = async (signUp: () => Promise<unknown>, done?: () => void) => {
     setError('');
     setLoading(true);
@@ -28,9 +32,16 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSuccess, onSwitchToLog
     }
   };
 
+  if (made) return (
+    <AuthPage title={t('confirm.title', 'Check your email')} intro={t('confirm.intro', 'Your account is ready. Confirm your email address to get your {{count}} free tokens.', { count: FREE_TOKENS })}>
+      <ConfirmEmail email={made} onDone={onSuccess} />
+      <button type="button" className="link" onClick={onSuccess}>{t('confirm.later', 'Do this later')}</button>
+    </AuthPage>
+  );
+
   return (
-    <AuthPage title={t('signup.auto3', 'Create your account')} intro={t('signup.auto4', 'It comes with 100 free tokens, enough for a six-panel comic.')}>
-      <form onSubmit={e => { e.preventDefault(); void attempt(() => signUpWithEmail(name, email, password), onSuccess); }}>
+    <AuthPage title={t('signup.auto3', 'Create your account')} intro={t('signup.auto4', 'Confirm your email and you get 100 free tokens, enough for a six-panel comic.')}>
+      <form onSubmit={e => { e.preventDefault(); void attempt(async () => { const account = await signUpWithEmail(name, email, password); if (account.freeTokensWaiting) setMade(account.email); else onSuccess(); }); }}>
         <label className="field">{t('signup.auto5', 'Name')}
           <input type="text" autoComplete="name" required value={name} onChange={e => setName(e.target.value)} />
         </label>

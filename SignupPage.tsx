@@ -46,6 +46,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSuccess, onSwitchToLog
         {error && <FormProblem>{error}</FormProblem>}
         <button type="submit" className="btn main big" disabled={loading}>{t('signup.submitBtn', 'Create account')}</button>
         <WithGoogle onClick={() => void attempt(() => signInWithGoogle('studio'))} disabled={loading} />
+        <p className="hint">By creating an account, also with Google, you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and say you have read the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>. You must be at least 13, and under 18 you need a parent’s permission.</p>
       </form>
       <p>{t('signup.haveAccount', 'Already have an account?')} <button type="button" className="link" onClick={onSwitchToLogin}>{t('signup.logIn', 'Sign in')}</button></p>
     </AuthPage>

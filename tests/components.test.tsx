@@ -83,20 +83,6 @@ describe('Component Tests', () => {
         });
     });
 
-    describe('LegalPages', () => {
-        it('should render privacy policy', async () => {
-            const { LegalPages } = await import('../LegalPages');
-            // Test privacy policy
-            expect(true).toBe(true); // Placeholder
-        });
-
-        it('should render terms of service', async () => {
-            const { LegalPages } = await import('../LegalPages');
-            // Test terms
-            expect(true).toBe(true); // Placeholder
-        });
-    });
-
     describe('Setup Wizard', () => {
         it('should render first step', async () => {
             const { Setup } = await import('../Setup');

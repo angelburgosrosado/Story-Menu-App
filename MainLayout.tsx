@@ -17,8 +17,9 @@ type View = 'home' | 'pricing' | 'studio' | 'classic' | 'privacy' | 'terms' | 'c
 
 const Studio = React.lazy(() => import('./studio/Studio').then(m => ({ default: m.Studio })));
 
-const PRICING = '/pricing';
-const atPricing = () => window.location.pathname.replace(/\/+$/, '') === PRICING;
+/** Pages with an address of their own, to send to someone or to give to a service that asks for it */
+const ADDRESSED: View[] = ['pricing', 'privacy', 'terms', 'cookies', 'dmca'];
+const viewAtAddress = () => ADDRESSED.find(view => window.location.pathname.replace(/\/+$/, '') === `/${view}`);
 
 /** Read the active app skin from localStorage (mirrors Setup.tsx / Account.tsx logic). */
 const getActiveSkin = (): 'comic' | 'kid-story' => {
@@ -40,7 +41,7 @@ const getActiveSkin = (): 'comic' | 'kid-story' => {
 // The new Studio is the 'studio' view. The earlier one (StudioComponent) stays in 'classic' for older comics.
 export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNode }) => {
     const { t, i18n } = useTranslation();
-    const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || (cameBack ? 'studio' : atPricing() ? 'pricing' : 'home')) as View);
+    const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || (cameBack ? 'studio' : viewAtAddress() || 'home')) as View);
     const [forgotEmail, setForgotEmail] = useState('');
     const [passwordChanged, setPasswordChanged] = useState(false);
     const [skin, setSkin] = useState<'comic' | 'writers-journal' | 'kid-story'>(getActiveSkin);
@@ -73,8 +74,8 @@ export const MainLayout = ({ StudioComponent }: { StudioComponent: React.ReactNo
     const go = (view: string) => {
         setCurrentView(view as View);
         window.scrollTo(0, 0);
-        // The price page has an address of its own, to send to someone
-        if ((view === 'pricing') !== atPricing()) window.history.replaceState(window.history.state, '', view === 'pricing' ? PRICING : '/');
+        const addressed = ADDRESSED.includes(view as View);
+        if (addressed || viewAtAddress()) window.history.replaceState(window.history.state, '', addressed ? `/${view}` : '/');
     };
     const signedIn = !!localStorage.getItem('infinite_heroes_creator');
     const [, redraw] = useState(0);

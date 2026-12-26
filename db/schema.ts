@@ -621,6 +621,20 @@ CREATE TABLE IF NOT EXISTS comic_files (
     PRIMARY KEY (comic_id, id)
 );
 
+-- Drawings waiting for the browser that asked for them (routes/drawings.ts)
+CREATE TABLE IF NOT EXISTS kept_drawings (
+    id UUID PRIMARY KEY,
+    owner_email VARCHAR(255) NOT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'drawing',
+    tokens INTEGER NOT NULL DEFAULT 0,
+    mime_type VARCHAR(40),
+    bytes BYTEA,
+    error TEXT,
+    refunded BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_kept_drawings_created ON kept_drawings(created_at);
+
 -- AI USAGE AND COST
 CREATE TABLE IF NOT EXISTS ai_usage_logs (
     id SERIAL PRIMARY KEY,

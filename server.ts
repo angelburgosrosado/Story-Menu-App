@@ -43,6 +43,7 @@ import { createLibraryRouter } from './routes/library';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
+import { createKeptDrawings } from './routes/drawings';
 import classroomRouter from './routes/classroom';
 import adminRoutesRouter from './routes/admin';
 import adminAiRouter from './routes/admin-ai';
@@ -1076,9 +1077,9 @@ Sitemap: https://storymenu.app/sitemap.xml`
     /** Nobody pays for a picture they did not get. Call it before answering, because the server may stop right after. */
     const giveBack = async (req: any): Promise<boolean> => {
         const { charged } = req;
-        if (!charged) return false;
+        if (!charged) return !!req.refunded;
         req.charged = undefined;
-        try { return await refundTokens(charged.email, charged.tokens); } catch (e: any) {
+        try { return req.refunded = await refundTokens(charged.email, charged.tokens); } catch (e: any) {
             console.error(`[ai] ${charged.tokens} tokens were not given back to ${charged.email}:`, e.message);
             return false;
         }
@@ -1149,6 +1150,9 @@ Sitemap: https://storymenu.app/sitemap.xml`
         if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
         return req.verifiedEmail ? res.status(410).json({ error: 'The earlier Studio is closed. Reload the page to use the new one.' }) : refuse(req, res);
     });
+
+    const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: refundTokens });
+    app.use('/api/ai/drawings', keptDrawings.router(requireUser));
 
     app.get('/api/ai/providers', (req: any, res: any) => res.json(listProviders(aiContext(req))));
 
@@ -1753,9 +1757,21 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         if (isDrawingRequest(req.body)) {
             const { request, containsMinors } = drawingRequest(req.body);
             const [choice, ctx] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
-            await chargeFor(req, 'image', choice, ctx, 1);
-            const { picture, provider, model } = logged(req, await drawPicture(request, choice, ctx));
-            return res.json({ imageUrl: toDataUrl(picture), provider, model });
+            // The name the browser collects this drawing under, if the answer never reaches it
+            const { keepAs } = req.body;
+            if (keepAs && req.verifiedEmail && !(await keptDrawings.start(keepAs, req.verifiedEmail))) {
+                return res.status(409).json({ error: 'This drawing is already being made.', code: 'already_started' });
+            }
+            try {
+                await chargeFor(req, 'image', choice, ctx, 1);
+                if (keepAs) await keptDrawings.paid(keepAs, req.charged.tokens);
+                const { picture, provider, model } = logged(req, await drawPicture(request, choice, ctx));
+                if (keepAs) await keptDrawings.finish(keepAs, picture);
+                return res.json({ imageUrl: toDataUrl(picture), provider, model });
+            } catch (e: any) {
+                if (keepAs) await keptDrawings.fail(keepAs, e instanceof InsufficientTokens ? 'You’re out of tokens. Get more to keep going.' : e instanceof AiError || e instanceof DailyLimitReached ? e.message : 'Drawing the picture failed. Please try again.', await giveBack(req));
+                throw e;
+            }
         }
 
         const {

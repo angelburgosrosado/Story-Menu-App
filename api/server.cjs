@@ -38,7 +38,7 @@ var require_main = __commonJS({
     var fs4 = require("fs");
     var path5 = require("path");
     var os2 = require("os");
-    var crypto14 = require("crypto");
+    var crypto15 = require("crypto");
     var TIPS = [
       "\u25C8 encrypted .env [www.dotenvx.com]",
       "\u25C8 secrets for agents [www.dotenvx.com]",
@@ -282,7 +282,7 @@ var require_main = __commonJS({
       const authTag = ciphertext.subarray(-16);
       ciphertext = ciphertext.subarray(12, -16);
       try {
-        const aesgcm = crypto14.createDecipheriv("aes-256-gcm", key, nonce);
+        const aesgcm = crypto15.createDecipheriv("aes-256-gcm", key, nonce);
         aesgcm.setAuthTag(authTag);
         return `${aesgcm.update(ciphertext)}${aesgcm.final()}`;
       } catch (error) {
@@ -7954,13 +7954,13 @@ var uuid4;
 var init_uuid = __esm({
   "node_modules/@anthropic-ai/sdk/internal/utils/uuid.mjs"() {
     uuid4 = function() {
-      const { crypto: crypto14 } = globalThis;
-      if (crypto14?.randomUUID) {
-        uuid4 = crypto14.randomUUID.bind(crypto14);
-        return crypto14.randomUUID();
+      const { crypto: crypto15 } = globalThis;
+      if (crypto15?.randomUUID) {
+        uuid4 = crypto15.randomUUID.bind(crypto15);
+        return crypto15.randomUUID();
       }
       const u8 = new Uint8Array(1);
-      const randomByte = crypto14 ? () => crypto14.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
+      const randomByte = crypto15 ? () => crypto15.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
       return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ randomByte() & 15 >> +c / 4).toString(16));
     };
   }
@@ -41705,6 +41705,20 @@ CREATE TABLE IF NOT EXISTS comic_files (
     PRIMARY KEY (comic_id, id)
 );
 
+-- Drawings waiting for the browser that asked for them (routes/drawings.ts)
+CREATE TABLE IF NOT EXISTS kept_drawings (
+    id UUID PRIMARY KEY,
+    owner_email VARCHAR(255) NOT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'drawing',
+    tokens INTEGER NOT NULL DEFAULT 0,
+    mime_type VARCHAR(40),
+    bytes BYTEA,
+    error TEXT,
+    refunded BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_kept_drawings_created ON kept_drawings(created_at);
+
 -- AI USAGE AND COST
 CREATE TABLE IF NOT EXISTS ai_usage_logs (
     id SERIAL PRIMARY KEY,
@@ -41798,9 +41812,26 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
 
+-- FREE TOKENS
+-- Mailboxes that had their free tokens, scrambled. Stays when an account is deleted, so nobody gets them twice.
+CREATE TABLE IF NOT EXISTS free_token_grants (
+    mailbox TEXT PRIMARY KEY,
+    given_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- Running totals for limits that start again each day (UTC), shared by every server
+CREATE TABLE IF NOT EXISTS daily_counts (
+    day DATE NOT NULL,
+    what TEXT NOT NULL,
+    total INT NOT NULL,
+    PRIMARY KEY (day, what)
+);
+
 -- CHANGES TO TABLES THAT ALREADY EXIST
 -- Free tokens for accounts made from now on. Balances people already have stay as they are.
 ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 100;
+-- When the free tokens were settled. Accounts from before this column had theirs, so they get the date it was added.
+-- A new sign-up is stored with NULL until its email address is confirmed (auth/session.ts).
+ALTER TABLE users ADD COLUMN IF NOT EXISTS free_tokens_at TIMESTAMPTZ DEFAULT NOW();
 -- What a payment gave, so a refund can take it back
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;
@@ -42739,48 +42770,6 @@ var init_db = __esm({
   }
 });
 
-// db/store.ts
-async function getSavedSetting(key) {
-  const pool = getDbPool();
-  if (!pool) return "";
-  try {
-    const { rows } = await pool.query("SELECT key_value FROM app_settings WHERE key_name = $1", [key.toLowerCase()]);
-    return rows[0]?.key_value || "";
-  } catch (error) {
-    console.warn(`[settings] Could not read ${key}:`, error.message);
-    return "";
-  }
-}
-async function getRole(email) {
-  const pool = getDbPool();
-  if (!pool || !email) return null;
-  const { rows } = await pool.query("SELECT role FROM users WHERE LOWER(email) = LOWER($1)", [email]);
-  return rows.length ? rows[0].role || "viewer" : null;
-}
-async function spendTokens(email, amount, mayOverdraw = false) {
-  const pool = getDbPool();
-  if (!pool || !email) return false;
-  const { rowCount } = await pool.query(
-    "UPDATE users SET tokens = tokens - $2 WHERE LOWER(email) = LOWER($1) AND (tokens >= $2 OR $3)",
-    [email, Math.ceil(amount), mayOverdraw]
-  );
-  return rowCount > 0;
-}
-async function refundTokens(email, amount) {
-  const pool = getDbPool();
-  if (!pool || !email) return false;
-  const { rowCount } = await pool.query("UPDATE users SET tokens = tokens + $2 WHERE LOWER(email) = LOWER($1)", [email, Math.ceil(amount)]);
-  return rowCount > 0;
-}
-var emailList, isBootstrapAdmin;
-var init_store = __esm({
-  "db/store.ts"() {
-    init_db();
-    emailList = (value) => (value || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
-    isBootstrapAdmin = (email) => emailList(process.env.ADMIN_EMAIL).includes(email.toLowerCase());
-  }
-});
-
 // pricingIntelligence.ts
 function calculateTokenCost(modelId, estimatedTokens = 1e3) {
   const model = AI_MODELS[modelId];
@@ -42825,7 +42814,7 @@ var init_pricingIntelligence = __esm({
 });
 
 // checkoutPrices.ts
-var FREE_TOKENS, PLANS, PACKS, findPlan, findPack, COMIC_TOKENS;
+var FREE_TOKENS, PLANS, PACKS, findPlan, findPack, COMIC_TOKENS, freeTokensFor;
 var init_checkoutPrices = __esm({
   "checkoutPrices.ts"() {
     init_pricingIntelligence();
@@ -42843,6 +42832,96 @@ var init_checkoutPrices = __esm({
     findPlan = (id) => PLANS.find((p) => p.id === id) || null;
     findPack = (id) => PACKS.find((p) => p.id === id) || null;
     COMIC_TOKENS = Math.ceil(11 * 4 / 3) * calculateTokenCost("flux-3.1-image") + 1;
+    freeTokensFor = (dollars) => Math.floor(dollars * PROFIT_MARGIN_MULTIPLIER / TOKEN_VALUE_USD + 1e-6);
+  }
+});
+
+// db/store.ts
+async function getSavedSetting(key) {
+  const pool = getDbPool();
+  if (!pool) return "";
+  try {
+    const { rows } = await pool.query("SELECT key_value FROM app_settings WHERE key_name = $1", [key.toLowerCase()]);
+    return rows[0]?.key_value || "";
+  } catch (error) {
+    console.warn(`[settings] Could not read ${key}:`, error.message);
+    return "";
+  }
+}
+async function getRole(email) {
+  const pool = getDbPool();
+  if (!pool || !email) return null;
+  const { rows } = await pool.query("SELECT role FROM users WHERE LOWER(email) = LOWER($1)", [email]);
+  return rows.length ? rows[0].role || "viewer" : null;
+}
+async function countToday(what, amount, limit2) {
+  const pool = getDbPool();
+  if (!pool || amount > limit2) return false;
+  const { rows } = await pool.query(
+    `INSERT INTO daily_counts AS c (day, what, total) VALUES (${TODAY}, $1, $2)
+         ON CONFLICT (day, what) DO UPDATE SET total = c.total + $2 WHERE c.total + $2 <= $3 RETURNING total`,
+    [what, amount, limit2]
+  );
+  return rows.length > 0;
+}
+async function getLimit(key, fallback) {
+  const value = (await getSavedSetting(key) || process.env[key.toUpperCase()] || "").trim();
+  return value && Number(value) >= 0 ? Number(value) : fallback;
+}
+async function spendTokens(email, amount, mayOverdraw = false) {
+  const pool = getDbPool();
+  if (!pool || !email) return false;
+  const tokens = Math.ceil(amount);
+  const account = await findAccount(pool, email);
+  if (!account || account.tokens < tokens && !mayOverdraw) return false;
+  const limited = !account.paid && !mayOverdraw;
+  if (limited && !await countToday(FREE_TOKENS_SPENT, tokens, freeTokensFor(await getLimit("free_daily_limit_usd", FREE_DAILY_LIMIT_USD)))) {
+    console.warn("[tokens] The daily limit for free tokens is reached. FREE_DAILY_LIMIT_USD changes it.");
+    throw new DailyLimitReached();
+  }
+  const { rowCount } = await pool.query(
+    "UPDATE users SET tokens = tokens - $2 WHERE id = $1 AND (tokens >= $2 OR $3)",
+    [account.id, tokens, mayOverdraw]
+  );
+  if (!rowCount && limited) await uncountFree(pool, tokens);
+  return rowCount > 0;
+}
+async function refundTokens(email, amount) {
+  const pool = getDbPool();
+  if (!pool || !email) return false;
+  const tokens = Math.ceil(amount);
+  const { rowCount } = await pool.query("UPDATE users SET tokens = tokens + $2 WHERE LOWER(email) = LOWER($1)", [email, tokens]);
+  if (rowCount && !(await findAccount(pool, email))?.paid) await uncountFree(pool, tokens);
+  return rowCount > 0;
+}
+async function mayLookForFree(email) {
+  const pool = getDbPool();
+  const account = pool && await findAccount(pool, email);
+  if (!account || account.paid) return true;
+  return !!account.free_tokens_at && countToday(`looks:${account.id}`, 1, FREE_LOOKS_A_DAY);
+}
+var emailList, isBootstrapAdmin, TODAY, FREE_DAILY_LIMIT_USD, FREE_TOKENS_SPENT, DailyLimitReached, findAccount, uncountFree, FREE_LOOKS_A_DAY;
+var init_store = __esm({
+  "db/store.ts"() {
+    init_db();
+    init_checkoutPrices();
+    emailList = (value) => (value || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+    isBootstrapAdmin = (email) => emailList(process.env.ADMIN_EMAIL).includes(email.toLowerCase());
+    TODAY = "(NOW() AT TIME ZONE 'UTC')::date";
+    FREE_DAILY_LIMIT_USD = 10;
+    FREE_TOKENS_SPENT = "free-tokens";
+    DailyLimitReached = class extends Error {
+      constructor() {
+        super("Today\u2019s free drawing time is used up for everyone. Your tokens are safe: try again tomorrow, or get a token pack to go on now.");
+      }
+    };
+    findAccount = async (pool, email) => (await pool.query(
+      `SELECT u.id, u.tokens, u.free_tokens_at, EXISTS (SELECT 1 FROM redeemed_payments p WHERE LOWER(p.email) = LOWER(u.email) AND p.reversed_at IS NULL) AS paid
+     FROM users u WHERE LOWER(u.email) = LOWER($1)`,
+      [email]
+    )).rows[0];
+    uncountFree = (pool, tokens) => pool.query(`UPDATE daily_counts SET total = GREATEST(0, total - $2) WHERE day = ${TODAY} AND what = $1`, [FREE_TOKENS_SPENT, tokens]);
+    FREE_LOOKS_A_DAY = 60;
   }
 });
 
@@ -43212,6 +43291,7 @@ async function deleteAccount(pool, email, getSetting) {
   try {
     await client.query("BEGIN");
     await client.query("DELETE FROM comics WHERE owner_email = LOWER($1)", [email]);
+    await client.query("DELETE FROM kept_drawings WHERE owner_email = LOWER($1)", [email]);
     const { rowCount } = await client.query("DELETE FROM users WHERE LOWER(email) = LOWER($1)", [email]);
     const signIn = await client.query(`SELECT to_regclass('neon_auth."user"') IS NOT NULL AS found`);
     if (signIn.rows[0].found) await client.query('DELETE FROM neon_auth."user" WHERE LOWER(email) = LOWER($1)', [email]);
@@ -43241,14 +43321,14 @@ __export(admin_exports, {
 function setMemoryDb(db) {
   memoryDb = db;
 }
-var import_express7, import_path109, import_fs, router3, memoryDb, admin_default;
+var import_express8, import_path109, import_fs, router3, memoryDb, admin_default;
 var init_admin = __esm({
   "routes/admin.ts"() {
-    import_express7 = require("express");
+    import_express8 = require("express");
     import_path109 = __toESM(require("path"), 1);
     import_fs = __toESM(require("fs"), 1);
     init_db();
-    router3 = (0, import_express7.Router)();
+    router3 = (0, import_express8.Router)();
     memoryDb = {};
     router3.get("/settings", async (req, res) => {
       if (!isDatabaseConnected()) {
@@ -43477,11 +43557,11 @@ function memoryCrud(collection, idPrefix) {
     }
   };
 }
-var import_express8, router4, memoryDb2, resolveAIRoute, providers, models, workflows, rules, admin_ai_default;
+var import_express9, router4, memoryDb2, resolveAIRoute, providers, models, workflows, rules, admin_ai_default;
 var init_admin_ai = __esm({
   "routes/admin-ai.ts"() {
-    import_express8 = require("express");
-    router4 = (0, import_express8.Router)();
+    import_express9 = require("express");
+    router4 = (0, import_express9.Router)();
     memoryDb2 = {};
     resolveAIRoute = () => ({});
     providers = memoryCrud("ai_providers", "prov");
@@ -43618,12 +43698,12 @@ function isValidUuid(val) {
   return UUID_REGEX.test(val);
 }
 function hashPassword(password, salt) {
-  return import_crypto5.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+  return import_crypto6.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
 }
-var import_crypto5, memoryDb3, UUID_REGEX;
+var import_crypto6, memoryDb3, UUID_REGEX;
 var init_admin_helpers = __esm({
   "admin-helpers.ts"() {
-    import_crypto5 = __toESM(require("crypto"), 1);
+    import_crypto6 = __toESM(require("crypto"), 1);
     init_store();
     memoryDb3 = {};
     UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43639,15 +43719,15 @@ __export(admin_users_exports, {
 function setMemoryDb4(db) {
   memoryDb4 = db;
 }
-var import_express9, import_crypto6, router5, memoryDb4, customerRoute, CUSTOMER, changeTokens, admin_users_default;
+var import_express10, import_crypto7, router5, memoryDb4, customerRoute, CUSTOMER, changeTokens, admin_users_default;
 var init_admin_users = __esm({
   "routes/admin-users.ts"() {
-    import_express9 = require("express");
+    import_express10 = require("express");
     init_db();
-    import_crypto6 = __toESM(require("crypto"), 1);
+    import_crypto7 = __toESM(require("crypto"), 1);
     init_deleteAccount();
     init_admin_helpers();
-    router5 = (0, import_express9.Router)();
+    router5 = (0, import_express10.Router)();
     memoryDb4 = {};
     router5.get("/system/users", async (req, res) => {
       try {
@@ -43669,7 +43749,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto6.default.randomBytes(16).toString("hex");
+        const salt = import_crypto7.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -43773,7 +43853,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto6.default.randomBytes(16).toString("hex");
+        const salt = import_crypto7.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -43820,15 +43900,15 @@ __export(admin_content_exports, {
 function setMemoryDb5(db) {
   memoryDb5 = db;
 }
-var import_express10, import_crypto7, router6, memoryDb5, admin_content_default;
+var import_express11, import_crypto8, router6, memoryDb5, admin_content_default;
 var init_admin_content = __esm({
   "routes/admin-content.ts"() {
-    import_express10 = require("express");
+    import_express11 = require("express");
     init_db();
-    import_crypto7 = __toESM(require("crypto"), 1);
+    import_crypto8 = __toESM(require("crypto"), 1);
     init_admin_constants();
     init_store();
-    router6 = (0, import_express10.Router)();
+    router6 = (0, import_express11.Router)();
     memoryDb5 = {};
     router6.get("/personas", async (_req, res) => {
       if (!isDatabaseConnected()) return res.json(memoryDb5.personas || []);
@@ -43943,7 +44023,7 @@ var init_admin_content = __esm({
     });
     router6.post("/flows", async (req, res) => {
       const { id, slug, title, short_description, best_for, output_hint, related_formats, visibility_state, show_in_onboarding, featured, sort_order } = req.body;
-      const itemId = id || import_crypto7.default.randomUUID();
+      const itemId = id || import_crypto8.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44043,7 +44123,7 @@ var init_admin_content = __esm({
     });
     router6.post("/goals", async (req, res) => {
       const { id, slug, title, short_description, category, tags, related_formats, related_creator_flows, importance, visibility_state, show_in_wizard, show_in_homeschool, show_in_teacher_flows, featured, sort_order } = req.body;
-      const itemId = id || import_crypto7.default.randomUUID();
+      const itemId = id || import_crypto8.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44157,7 +44237,7 @@ var init_admin_content = __esm({
     });
     router6.post("/usage-modes", async (req, res) => {
       const { label, slug, shortDescription, generationBehaviorHint, safetyNotes, visibleInWizard, sortOrder, status } = req.body;
-      const id = import_crypto7.default.randomUUID();
+      const id = import_crypto8.default.randomUUID();
       const data = {
         id,
         slug: slug || label.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44237,7 +44317,7 @@ var init_admin_content = __esm({
     });
     router6.post("/glossary", async (req, res) => {
       const body = req.body;
-      const id = import_crypto7.default.randomUUID();
+      const id = import_crypto8.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.sourceTerm.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44352,15 +44432,15 @@ __export(admin_creative_exports, {
 function setMemoryDb6(db) {
   memoryDb6 = db;
 }
-var import_express11, import_crypto8, router7, memoryDb6, admin_creative_default;
+var import_express12, import_crypto9, router7, memoryDb6, admin_creative_default;
 var init_admin_creative = __esm({
   "routes/admin-creative.ts"() {
-    import_express11 = require("express");
+    import_express12 = require("express");
     init_db();
-    import_crypto8 = __toESM(require("crypto"), 1);
+    import_crypto9 = __toESM(require("crypto"), 1);
     init_ai();
     init_admin_constants();
-    router7 = (0, import_express11.Router)();
+    router7 = (0, import_express12.Router)();
     memoryDb6 = {};
     router7.get("/voices", async (req, res) => {
       if (!isDatabaseConnected()) return res.json(memoryDb6.voices || DEFAULT_VOICES);
@@ -44378,7 +44458,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/voices", async (req, res) => {
       const body = req.body;
-      const id = import_crypto8.default.randomUUID();
+      const id = import_crypto9.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.displayName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44479,7 +44559,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/soundtracks", async (req, res) => {
       const body = req.body;
-      const id = import_crypto8.default.randomUUID();
+      const id = import_crypto9.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44564,7 +44644,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/languages", async (req, res) => {
       const body = req.body;
-      const id = import_crypto8.default.randomUUID();
+      const id = import_crypto9.default.randomUUID();
       const data = {
         id,
         code: body.code,
@@ -44656,7 +44736,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/styles", async (req, res) => {
       const body = req.body;
-      const id = import_crypto8.default.randomUUID();
+      const id = import_crypto9.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44749,7 +44829,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/prompt-templates", async (req, res) => {
       const body = req.body;
-      const id = import_crypto8.default.randomUUID();
+      const id = import_crypto9.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44843,7 +44923,7 @@ var init_admin_creative = __esm({
       const { name, category_type, emoji, prompt_instruction, is_featured } = req.body;
       if (!isDatabaseConnected()) {
         const newItem = {
-          id: import_crypto8.default.randomUUID(),
+          id: import_crypto9.default.randomUUID(),
           name,
           category_type,
           emoji: emoji || "\u{1F4D6}",
@@ -44961,12 +45041,12 @@ __export(admin_moderation_exports, {
 function setMemoryDb7(db) {
   memoryDb7 = db;
 }
-var import_express12, router8, memoryDb7, admin_moderation_default;
+var import_express13, router8, memoryDb7, admin_moderation_default;
 var init_admin_moderation = __esm({
   "routes/admin-moderation.ts"() {
-    import_express12 = require("express");
+    import_express13 = require("express");
     init_db();
-    router8 = (0, import_express12.Router)();
+    router8 = (0, import_express13.Router)();
     memoryDb7 = {};
     router8.get("/moderation", async (req, res) => {
       const pool = getDbPool();
@@ -45153,17 +45233,17 @@ __export(admin_system_exports, {
 function setMemoryDb8(db) {
   memoryDb8 = db;
 }
-var import_express13, import_stripe2, router9, memoryDb8, admin_system_default;
+var import_express14, import_stripe2, router9, memoryDb8, admin_system_default;
 var init_admin_system = __esm({
   "routes/admin-system.ts"() {
-    import_express13 = require("express");
+    import_express14 = require("express");
     init_db();
     import_stripe2 = __toESM(require("stripe"), 1);
     init_admin_helpers();
     init_ai();
     init_featureFlags();
     init_rateLimit();
-    router9 = (0, import_express13.Router)();
+    router9 = (0, import_express14.Router)();
     memoryDb8 = {};
     router9.get("/health", async (req, res) => {
       const start = Date.now();
@@ -45373,12 +45453,12 @@ __export(admin_analytics_exports, {
 function setMemoryDb9(db) {
   memoryDb9 = db;
 }
-var import_express14, router10, memoryDb9, admin_analytics_default;
+var import_express15, router10, memoryDb9, admin_analytics_default;
 var init_admin_analytics = __esm({
   "routes/admin-analytics.ts"() {
-    import_express14 = require("express");
+    import_express15 = require("express");
     init_db();
-    router10 = (0, import_express14.Router)();
+    router10 = (0, import_express15.Router)();
     memoryDb9 = {};
     router10.get("/analytics/costs", async (req, res) => {
       const pool = getDbPool();
@@ -45436,12 +45516,12 @@ __export(admin_characters_exports, {
 function setMemoryDb10(db) {
   memoryDb10 = db;
 }
-var import_express15, router11, memoryDb10, admin_characters_default;
+var import_express16, router11, memoryDb10, admin_characters_default;
 var init_admin_characters = __esm({
   "routes/admin-characters.ts"() {
-    import_express15 = require("express");
+    import_express16 = require("express");
     init_db();
-    router11 = (0, import_express15.Router)();
+    router11 = (0, import_express16.Router)();
     memoryDb10 = {};
     router11.get("/characters/global", async (req, res) => {
       const pool = getDbPool();
@@ -90433,11 +90513,11 @@ __export(server_exports, {
 });
 module.exports = __toCommonJS(server_exports);
 var import_dotenv = __toESM(require_main(), 1);
-var import_express16 = __toESM(require("express"), 1);
+var import_express17 = __toESM(require("express"), 1);
 var import_cors = __toESM(require("cors"), 1);
 var import_path110 = __toESM(require("path"), 1);
 var import_fs2 = __toESM(require("fs"), 1);
-var import_crypto11 = __toESM(require("crypto"), 1);
+var import_crypto12 = __toESM(require("crypto"), 1);
 var import_url = require("url");
 init_ai();
 
@@ -90744,6 +90824,7 @@ init_db();
 init_store();
 
 // auth/session.ts
+var import_crypto2 = __toESM(require("crypto"), 1);
 init_checkoutPrices();
 init_db();
 var COOKIE_PREFIX = "__Secure-neon-auth";
@@ -90779,12 +90860,28 @@ function sessionToken(req) {
     return "";
   }
 }
+function mailboxKey(email) {
+  const at = email.lastIndexOf("@");
+  let name = email.slice(0, at).toLowerCase().split("+")[0], host = email.slice(at + 1).toLowerCase();
+  if (host === "googlemail.com") host = "gmail.com";
+  if (host === "gmail.com") name = name.replace(/\./g, "");
+  return import_crypto2.default.createHash("sha256").update(`${name}@${host}`).digest("hex");
+}
+async function giveFreeTokens(pool, id, email) {
+  await pool.query(
+    `WITH first AS (INSERT INTO free_token_grants (mailbox) VALUES ($2) ON CONFLICT DO NOTHING RETURNING mailbox)
+         UPDATE users u SET free_tokens_at = NOW(), tokens = u.tokens + CASE WHEN EXISTS (SELECT 1 FROM first)
+             AND NOT EXISTS (SELECT 1 FROM ai_usage_logs l WHERE LOWER(l.user_email) = LOWER(u.email) AND l.created_at < u.created_at) THEN $3::int ELSE 0 END
+         WHERE u.id = $1 AND u.free_tokens_at IS NULL`,
+    [id, mailboxKey(email), FREE_TOKENS]
+  );
+}
 async function getSessionUser(req) {
   const token = sessionToken(req);
   const pool = token ? getDbPool() : null;
   if (!pool) return null;
   const { rows } = await pool.query(
-    `SELECT a.id AS auth_id, a.email, a.name, a.image, a."emailVerified" AS email_verified, u.id AS account_id
+    `SELECT a.id AS auth_id, a.email, a.name, a.image, a."emailVerified" AS email_verified, u.id AS account_id, u.free_tokens_at
          FROM neon_auth.session s
          JOIN neon_auth."user" a ON a.id = s."userId"
          LEFT JOIN users u ON LOWER(u.email) = LOWER(a.email)
@@ -90793,17 +90890,22 @@ async function getSessionUser(req) {
   );
   const found = rows[0];
   if (!found) return null;
-  let id = found.account_id;
+  let id = found.account_id, waiting = !found.free_tokens_at;
   if (!id) {
     await pool.query(
-      `INSERT INTO users (id, email, display_name, tokens)
-             VALUES ($1, $2::text, $3, CASE WHEN EXISTS (SELECT 1 FROM ai_usage_logs WHERE LOWER(user_email) = LOWER($2::text)) THEN 0 ELSE $4::int END) ON CONFLICT DO NOTHING`,
-      [found.auth_id, found.email, found.name || null, FREE_TOKENS]
+      "INSERT INTO users (id, email, display_name, tokens, free_tokens_at) VALUES ($1, $2, $3, 0, NULL) ON CONFLICT DO NOTHING",
+      [found.auth_id, found.email, found.name || null]
     );
-    id = (await pool.query("SELECT id FROM users WHERE LOWER(email) = LOWER($1)", [found.email])).rows[0]?.id;
-    if (!id) return null;
+    const made = (await pool.query("SELECT id, free_tokens_at FROM users WHERE LOWER(email) = LOWER($1)", [found.email])).rows[0];
+    if (!made) return null;
+    id = made.id;
+    waiting = !made.free_tokens_at;
   }
-  return { id, email: found.email, name: found.name || "", image: found.image || "", emailVerified: found.email_verified === true };
+  if (waiting && found.email_verified === true) {
+    await giveFreeTokens(pool, id, found.email);
+    waiting = false;
+  }
+  return { id, email: found.email, name: found.name || "", image: found.image || "", emailVerified: found.email_verified === true, freeTokensWaiting: waiting };
 }
 async function hasConfirmedEmail(email) {
   const pool = getDbPool();
@@ -90815,6 +90917,7 @@ async function hasConfirmedEmail(email) {
 // auth/proxy.ts
 var import_express = require("express");
 init_db();
+init_store();
 var ALLOWED = {
   "/get-session": "GET",
   "/sign-in/email": "POST",
@@ -90824,8 +90927,24 @@ var ALLOWED = {
   "/request-password-reset": "POST",
   "/reset-password": "POST",
   "/update-user": "POST",
-  "/change-password": "POST"
+  "/change-password": "POST",
+  "/email-otp/send-verification-otp": "POST",
+  "/email-otp/verify-email": "POST"
 };
+var CODES_EACH = 5;
+var CODES_A_DAY = 70;
+async function codeRequest(req) {
+  const user = await getSessionUser(req);
+  if (!user) return { status: 401, code: "NO_SESSION", message: "Sign in first, then ask for a code." };
+  if (user.emailVerified) return { status: 409, code: "ALREADY_CONFIRMED", message: "This email address is already confirmed." };
+  if (req.path === "/email-otp/verify-email") return { body: { email: user.email, otp: String(req.body?.otp ?? "").replace(/\D/g, "") } };
+  if (!await countToday(`codes:${user.id}`, 1, CODES_EACH)) return { status: 429, code: "TOO_MANY_CODES", message: "That was the last code for today. Look in your spam folder, or try again tomorrow." };
+  if (!await countToday("codes", 1, await getLimit("code_emails_per_day", CODES_A_DAY))) {
+    console.warn("[auth] No more confirmation codes today. CODE_EMAILS_PER_DAY changes the limit.");
+    return { status: 429, code: "NO_CODES_LEFT", message: "We can\u2019t send more codes today. Your account is ready, so come back tomorrow for the code and your free tokens." };
+  }
+  return { body: { email: user.email, type: "email-verification" } };
+}
 var NAME_LENGTH = 80;
 function bodyFor(path5, body) {
   if (path5 === "/update-user") {
@@ -90868,7 +90987,17 @@ function createAuthProxy(fetchImpl = (input, init) => fetch(input, init)) {
     if (ALLOWED[req.path] !== req.method) return res.status(405).json({ message: "Method not allowed" });
     const host = String(req.headers["x-forwarded-host"] || req.headers.host || "");
     if (!isTrustedOrigin(req.headers.origin, host)) return res.status(403).json({ message: "This site cannot sign people in" });
-    const body = bodyFor(req.path, req.body || {});
+    let body = bodyFor(req.path, req.body || {});
+    if (req.path.startsWith("/email-otp/")) {
+      try {
+        const request = await codeRequest(req);
+        if ("status" in request) return res.status(request.status).json({ code: request.code, message: request.message });
+        body = request.body;
+      } catch (error) {
+        console.error("[auth] The account for a code could not be read:", error.message);
+        return res.status(503).json({ code: "UNREACHABLE", message: "Accounts are not answering right now. Try again in a minute." });
+      }
+    }
     if (!body) return res.status(400).json({ code: "INVALID_NAME", message: `Use a name of 1 to ${NAME_LENGTH} characters.` });
     const base = neonAuthUrl();
     if (!base) return res.status(503).json({ code: "NOT_CONFIGURED", message: "Sign-in is not set up on this server" });
@@ -90911,13 +91040,13 @@ init_billing();
 
 // routes/library.ts
 var import_express3 = require("express");
-var import_crypto2 = __toESM(require("crypto"), 1);
+var import_crypto3 = __toESM(require("crypto"), 1);
 init_db();
 init_store();
 init_deleteAccount();
 var text2 = (value, fallback = "") => typeof value === "string" && value ? value : fallback;
 var asJson = (value) => value === void 0 || value === null ? null : typeof value === "string" ? value : JSON.stringify(value);
-var newId = (given) => typeof given === "string" && /^[\w-]{1,100}$/.test(given) ? given : import_crypto2.default.randomUUID();
+var newId = (given) => typeof given === "string" && /^[\w-]{1,100}$/.test(given) ? given : import_crypto3.default.randomUUID();
 var PROJECT_SUMMARY = `id, title, genre, language, current_page AS "currentPage", art_style AS "artStyle", hero_id AS "heroId", friend_id AS "friendId",
     villain_id AS "villainId", is_global AS "isGlobal", created_at AS "createdAt", updated_at AS "updatedAt"`;
 var PROJECT = `${PROJECT_SUMMARY}, comic_faces AS "comicFaces", story_html AS "storyHtml"`;
@@ -90974,6 +91103,7 @@ function createLibraryRouter({ requireUser, requireAccount, defaultPersonas, get
       displayName: req.user.name || me.display_name || "",
       image: req.user.image,
       emailVerified: req.user.emailVerified,
+      freeTokensWaiting: req.user.freeTokensWaiting,
       role: roleName(me, req.user.emailVerified),
       tier: me.tier || "Free",
       tokenBalance: me.tokens,
@@ -91311,7 +91441,7 @@ var v1_default = router;
 
 // routes/stories.ts
 var import_express5 = require("express");
-var import_crypto3 = __toESM(require("crypto"), 1);
+var import_crypto4 = __toESM(require("crypto"), 1);
 
 // studio/story.ts
 var PATHS = ["a", "b"];
@@ -91535,7 +91665,7 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
     return rowCount ? res.json({ deleted: true }) : notFound(res);
   }));
   router12.put("/:id/share", withDb(async (db, req, res) => {
-    const token = req.body?.on === true ? import_crypto3.default.randomBytes(24).toString("base64url") : null;
+    const token = req.body?.on === true ? import_crypto4.default.randomBytes(24).toString("base64url") : null;
     const { rows } = await db.query(
       "UPDATE comics SET share_token = CASE WHEN $3::text IS NULL THEN NULL ELSE COALESCE(share_token, $3::text) END WHERE id = $1 AND owner_email = $2 RETURNING share_token",
       [req.params.id, owner(req), token]
@@ -91581,11 +91711,98 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
   return router12;
 };
 
-// routes/classroom.ts
+// routes/drawings.ts
 var import_express6 = require("express");
-var import_crypto4 = __toESM(require("crypto"), 1);
+var UUID2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var CUT_OFF = "10 minutes";
+var KEPT_FOR = "7 days";
+var createKeptDrawings = ({ getPool, refund }) => {
+  const quietly = async (what, work) => {
+    try {
+      return await work;
+    } catch (e) {
+      console.error(`[drawings] ${what}:`, e.message);
+      return null;
+    }
+  };
+  const tidy = async (db) => {
+    const { rows } = await db.query(
+      `UPDATE kept_drawings SET status = 'failed', error = 'The drawing was cut off. Please try again.', refunded = TRUE
+             WHERE status = 'drawing' AND created_at < NOW() - INTERVAL '${CUT_OFF}' RETURNING owner_email, tokens`
+    );
+    for (const { owner_email, tokens } of rows) if (tokens) await refund(owner_email, tokens);
+    await db.query(`DELETE FROM kept_drawings WHERE created_at < NOW() - INTERVAL '${KEPT_FOR}'`);
+  };
+  return {
+    /** Notes that a drawing is being made. False when this one was already asked for, so it is not made or paid for twice. */
+    async start(id, email) {
+      const db = getPool();
+      if (!db || typeof id !== "string" || !UUID2.test(id)) return true;
+      await quietly("could not tidy up", tidy(db));
+      const added = await quietly("could not note a drawing", db.query(
+        "INSERT INTO kept_drawings (id, owner_email) VALUES ($1, LOWER($2)) ON CONFLICT (id) DO NOTHING",
+        [id, email]
+      ));
+      return !added || !!added.rowCount;
+    },
+    async paid(id, tokens) {
+      await quietly("could not note the tokens", Promise.resolve(getPool()?.query("UPDATE kept_drawings SET tokens = $2 WHERE id::text = $1 AND status = 'drawing'", [String(id), Math.ceil(tokens)])));
+    },
+    async finish(id, { mimeType, data }) {
+      await quietly("could not keep a drawing", Promise.resolve(getPool()?.query(
+        "UPDATE kept_drawings SET status = 'done', mime_type = $2, bytes = $3 WHERE id::text = $1 AND status = 'drawing'",
+        [String(id), mimeType, Buffer.from(data, "base64")]
+      )));
+    },
+    async fail(id, error, refunded) {
+      await quietly("could not note a failure", Promise.resolve(getPool()?.query(
+        "UPDATE kept_drawings SET status = 'failed', error = $2, refunded = $3 WHERE id::text = $1 AND status = 'drawing'",
+        [String(id), error, refunded]
+      )));
+    },
+    router(requireUser) {
+      const router12 = (0, import_express6.Router)();
+      router12.use(requireUser);
+      const withDb = (work) => async (req, res) => {
+        res.set("Cache-Control", "private, no-store");
+        const db = getPool();
+        if (!db || !UUID2.test(req.params.id)) return res.status(404).json({ error: "That drawing was not found.", code: "not_found" });
+        try {
+          await work(db, req.params.id, String(req.verifiedEmail), res);
+        } catch (e) {
+          console.error("[drawings] request failed:", e.message);
+          if (!res.headersSent) res.status(500).json({ error: "That did not work. Please try again.", code: "failed" });
+        }
+      };
+      router12.get("/:id", withDb(async (db, id, email, res) => {
+        const find = async () => (await db.query(
+          `SELECT status, mime_type, bytes, error, refunded, status = 'drawing' AND created_at < NOW() - INTERVAL '${CUT_OFF}' AS late
+                     FROM kept_drawings WHERE id = $1 AND owner_email = LOWER($2) AND created_at > NOW() - INTERVAL '${KEPT_FOR}'`,
+          [id, email]
+        )).rows[0];
+        let found = await find();
+        if (found?.late) {
+          await tidy(db);
+          found = await find();
+        }
+        if (!found) return res.status(404).json({ error: "That drawing was not found.", code: "not_found" });
+        if (found.status === "done") return res.json({ status: "done", imageUrl: `data:${found.mime_type};base64,${Buffer.from(found.bytes).toString("base64")}` });
+        return res.json(found.status === "failed" ? { status: "failed", error: found.error, refunded: found.refunded } : { status: "drawing" });
+      }));
+      router12.delete("/:id", withDb(async (db, id, email, res) => {
+        await db.query("DELETE FROM kept_drawings WHERE id = $1 AND owner_email = LOWER($2) AND status <> 'drawing'", [id, email]);
+        return res.json({ deleted: true });
+      }));
+      return router12;
+    }
+  };
+};
+
+// routes/classroom.ts
+var import_express7 = require("express");
+var import_crypto5 = __toESM(require("crypto"), 1);
 init_db();
-var router2 = (0, import_express6.Router)();
+var router2 = (0, import_express7.Router)();
 var handle = (work) => async (req, res) => {
   const db = getDbPool();
   if (!db) return res.status(503).json({ error: "Classes are not set up on this server" });
@@ -91598,7 +91815,7 @@ var handle = (work) => async (req, res) => {
 };
 var CLASSROOM = `c.id, c.teacher_id AS "teacherId", c.class_name AS "className", c.subject, c.grade_level AS "gradeLevel", c.max_students AS "maxStudents",
     c.status, c.created_at AS "createdAt", (SELECT COUNT(*)::int FROM classroom_members m WHERE m.classroom_id = c.id AND m.role = 'student') AS "studentCount"`;
-var newCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[import_crypto4.default.randomInt(31)]).join("");
+var newCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[import_crypto5.default.randomInt(31)]).join("");
 router2.post("/create", handle(async (db, req, res) => {
   const { className, subject, gradeLevel } = req.body || {};
   if (!className) return res.status(400).json({ error: "className required" });
@@ -91689,16 +91906,16 @@ init_admin_analytics();
 init_admin_characters();
 
 // adminLogin.ts
-var import_crypto9 = __toESM(require("crypto"), 1);
+var import_crypto10 = __toESM(require("crypto"), 1);
 var MIN_PASSWORD_LENGTH = 12;
 var RETIRED_PASSWORD_SHA256 = "d1963dc7f323921112832712c66df9de811c3939b288796feef9aaee7d78b37d";
-var sha2562 = (text4) => import_crypto9.default.createHash("sha256").update(text4).digest();
+var sha2562 = (text4) => import_crypto10.default.createHash("sha256").update(text4).digest();
 var isRetiredPassword = (password) => sha2562(password).toString("hex") === RETIRED_PASSWORD_SHA256;
 var matchesConfiguredAdmin = (username, password, env2 = process.env) => {
   const configured = env2.ADMIN_LOGIN_PASSWORD || "";
   if (configured.length < MIN_PASSWORD_LENGTH || isRetiredPassword(configured)) return false;
   const admins = (env2.ADMIN_EMAIL || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return admins.includes(username.trim().toLowerCase()) && import_crypto9.default.timingSafeEqual(sha2562(password), sha2562(configured));
+  return admins.includes(username.trim().toLowerCase()) && import_crypto10.default.timingSafeEqual(sha2562(password), sha2562(configured));
 };
 
 // storyCast.ts
@@ -92001,7 +92218,7 @@ jobQueue.on("moderate-content", async (payload) => {
 var import_bullmq = __toESM(require_cjs(), 1);
 
 // jobs/processor.ts
-var import_crypto10 = __toESM(require("crypto"), 1);
+var import_crypto11 = __toESM(require("crypto"), 1);
 init_db();
 var PANEL_PREVIEW_URLS = [
   "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&q=80&w=300",
@@ -92080,7 +92297,7 @@ async function processCoverJob(pool, data) {
 async function processAudioJob(pool, data) {
   const { jobId, assetId, payload } = data;
   const { text: text4, voiceId, projectId, parentContentId } = payload;
-  const unitId = data.requestId || import_crypto10.default.randomUUID();
+  const unitId = data.requestId || import_crypto11.default.randomUUID();
   await pool.query(
     `UPDATE narration_jobs
          SET status = 'Completed', resultBindingIds = $1
@@ -92182,7 +92399,8 @@ if (!process.env.VERCEL) {
     console.error("\u26A0\uFE0F UNHANDLED PROMISE REJECTION:", reason);
   });
 }
-var app = (0, import_express16.default)();
+var app = (0, import_express17.default)();
+if (process.env.VERCEL) app.set("trust proxy", true);
 var _filename = "";
 var _dirname = "";
 if (typeof __filename !== "undefined" && __filename) {
@@ -92678,7 +92896,7 @@ jobQueue.on("generate-image", async (data) => {
 jobQueue.on("generate-audio", async (data) => {
   const { jobId, requestId, assetId, payload } = data;
   const { text: text4, voiceId, projectId, parentContentId } = payload;
-  const unitId = requestId || import_crypto11.default.randomUUID();
+  const unitId = requestId || import_crypto12.default.randomUUID();
   const job = memoryDb11.narration_jobs.find((j) => j.id === jobId);
   if (job) {
     job.status = "Completed";
@@ -92795,7 +93013,7 @@ async function configureApp(app2) {
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]
   }));
-  app2.use(import_express16.default.json({
+  app2.use(import_express17.default.json({
     limit: "50mb",
     verify: (req, _res, buf) => {
       if (req.originalUrl && req.originalUrl.startsWith("/api/webhooks/stripe")) {
@@ -92803,7 +93021,7 @@ async function configureApp(app2) {
       }
     }
   }));
-  app2.use(import_express16.default.urlencoded({ extended: true, limit: "50mb" }));
+  app2.use(import_express17.default.urlencoded({ extended: true, limit: "50mb" }));
   app2.use(securityHeaders);
   app2.use("/api/", generalLimiter);
   app2.use(logger.requestMiddleware);
@@ -92858,7 +93076,7 @@ async function configureApp(app2) {
     }
   };
   function hashPassword3(password, salt) {
-    return import_crypto11.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+    return import_crypto12.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
   }
   app2.post("/api/admin/login", authLimiter, async (req, res) => {
     const { username, password } = req.body;
@@ -92880,7 +93098,7 @@ async function configureApp(app2) {
       if (!configuredAdmin && (!userResult || hashPassword3(password, userResult.salt) !== userResult.password_hash)) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
-      const token = import_crypto11.default.randomBytes(32).toString("hex");
+      const token = import_crypto12.default.randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3);
       if (isDatabaseConnected()) {
         const pool = getDbPool();
@@ -93151,10 +93369,10 @@ Sitemap: https://storymenu.app/sitemap.xml`
   };
   const giveBack = async (req) => {
     const { charged } = req;
-    if (!charged) return false;
+    if (!charged) return !!req.refunded;
     req.charged = void 0;
     try {
-      return await refundTokens(charged.email, charged.tokens);
+      return req.refunded = await refundTokens(charged.email, charged.tokens);
     } catch (e) {
       console.error(`[ai] ${charged.tokens} tokens were not given back to ${charged.email}:`, e.message);
       return false;
@@ -93169,11 +93387,18 @@ Sitemap: https://storymenu.app/sitemap.xml`
     logAiUsage(req.verifiedEmail || "unknown", req.path, result.model, result.usage);
     return result;
   };
+  const refusePayment = (req, res, e) => {
+    if (e instanceof DailyLimitReached) res.status(429).json({ error: e.message, code: "daily_limit" });
+    else if (!(e instanceof InsufficientTokens)) return false;
+    else if (req.user?.freeTokensWaiting) res.status(402).json({ error: "Confirm your email address to get your free tokens.", code: "confirm_email" });
+    else res.status(402).json({ error: "Insufficient tokens" });
+    return true;
+  };
   const aiHandler = (name, run2) => async (req, res) => {
     try {
       return await run2(req, res);
     } catch (e) {
-      if (e instanceof InsufficientTokens) return res.status(402).json({ error: "Insufficient tokens" });
+      if (refusePayment(req, res, e)) return;
       const refunded = await giveBack(req);
       if (e instanceof AiError) {
         console.warn(`[ai] ${name}: ${e.code}: ${e.message}`);
@@ -93206,6 +93431,8 @@ Sitemap: https://storymenu.app/sitemap.xml`
     if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
     return req.verifiedEmail ? res.status(410).json({ error: "The earlier Studio is closed. Reload the page to use the new one." }) : refuse(req, res);
   });
+  const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: refundTokens });
+  app2.use("/api/ai/drawings", keptDrawings.router(requireUser));
   app2.get("/api/ai/providers", (req, res) => res.json(listProviders(aiContext(req))));
   app2.post("/api/ai/read-photos", requireUser, aiGenerationLimiter, aiHandler("Reading the photos", async (req, res) => {
     const { request, containsMinors, count: count2 } = photoRequest(req.body);
@@ -93230,6 +93457,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
   }));
   app2.post("/api/ai/find-heads", requireUser, pictureCheckLimiter, aiHandler("Placing the words", async (req, res) => {
     const { request, containsMinors, cast } = headsRequest(req.body);
+    if (!await mayLookForFree(req.verifiedEmail)) throw new DailyLimitReached();
     const { value } = logged(req, await writeJson(request, { provider: req.body.provider, containsMinors }, aiContext(req)));
     return res.json({ heads: tidyHeads(value, cast) });
   }));
@@ -93268,8 +93496,9 @@ Sitemap: https://storymenu.app/sitemap.xml`
     const { desc, artStyle, referenceImage, gender, age, ethnicity, isRandom } = req.body;
     try {
       await charge(req, calculateTokenCost("gemini-3.5-flash", 1e3));
-    } catch {
-      return res.status(402).json({ error: "Insufficient tokens" });
+    } catch (e) {
+      if (refusePayment(req, res, e)) return;
+      throw e;
     }
     const characterDesc = desc || `A detailed character portrait`;
     const demogEthnicity = ethnicity && ethnicity !== "Not Set" ? `${ethnicity} ` : "";
@@ -93736,9 +93965,20 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     if (isDrawingRequest(req.body)) {
       const { request, containsMinors } = drawingRequest(req.body);
       const [choice2, ctx2] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
-      await chargeFor(req, "image", choice2, ctx2, 1);
-      const { picture: picture2, provider: provider2, model } = logged(req, await drawPicture(request, choice2, ctx2));
-      return res.json({ imageUrl: toDataUrl(picture2), provider: provider2, model });
+      const { keepAs } = req.body;
+      if (keepAs && req.verifiedEmail && !await keptDrawings.start(keepAs, req.verifiedEmail)) {
+        return res.status(409).json({ error: "This drawing is already being made.", code: "already_started" });
+      }
+      try {
+        await chargeFor(req, "image", choice2, ctx2, 1);
+        if (keepAs) await keptDrawings.paid(keepAs, req.charged.tokens);
+        const { picture: picture2, provider: provider2, model } = logged(req, await drawPicture(request, choice2, ctx2));
+        if (keepAs) await keptDrawings.finish(keepAs, picture2);
+        return res.json({ imageUrl: toDataUrl(picture2), provider: provider2, model });
+      } catch (e) {
+        if (keepAs) await keptDrawings.fail(keepAs, e instanceof InsufficientTokens ? "You\u2019re out of tokens. Get more to keep going." : e instanceof AiError || e instanceof DailyLimitReached ? e.message : "Drawing the picture failed. Please try again.", await giveBack(req));
+        throw e;
+      }
     }
     const {
       beat,
@@ -94265,8 +94505,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     if (!text4) return res.status(400).json({ error: "Text content is required for translation." });
     try {
       await charge(req, calculateTokenCost(route.modelSlug, 500), email);
-    } catch {
-      return res.status(402).json({ error: "Insufficient tokens" });
+    } catch (e) {
+      if (refusePayment(req, res, e)) return;
+      throw e;
     }
     const glossaryList = !isDatabaseConnected() ? memoryDb11.glossary_entries || DEFAULT_GLOSSARY : (await getDbPool().query("SELECT * FROM glossary_entries WHERE status = 'Active'")).rows;
     const matchingGlossary = glossaryList.filter(
@@ -94316,8 +94557,8 @@ ${text4}
         }
       });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const unitId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const unitId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -94392,9 +94633,9 @@ ${text4}
   });
   app2.post("/api/narration/generate-audio", requireUser, async (req, res) => {
     const { text: text4, voiceId, projectId, parentContentId } = req.body;
-    const jobId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
-    const unitId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
+    const unitId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -94492,9 +94733,9 @@ ${text4}
   });
   app2.post("/api/image/generate-panel", requireUser, async (req, res) => {
     const { projectId, panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } = req.body;
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -94573,9 +94814,9 @@ ${text4}
   });
   app2.post("/api/image/generate-cover", requireUser, async (req, res) => {
     const { projectId, title, subtitle, styleId, personaIds } = req.body;
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -94649,9 +94890,9 @@ ${text4}
     if (!projectId || !panelTitle) {
       return res.status(400).json({ error: "Missing projectId or panelTitle" });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -94715,9 +94956,9 @@ ${text4}
     if (!projectId || !title) {
       return res.status(400).json({ error: "Missing projectId or title" });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const requestId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const requestId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -94779,9 +95020,9 @@ ${text4}
     if (!text4) {
       return res.status(400).json({ error: "Missing text" });
     }
-    const jobId = import_crypto11.default.randomUUID();
-    const unitId = import_crypto11.default.randomUUID();
-    const assetId = import_crypto11.default.randomUUID();
+    const jobId = import_crypto12.default.randomUUID();
+    const unitId = import_crypto12.default.randomUUID();
+    const assetId = import_crypto12.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -94860,7 +95101,7 @@ ${text4}
       }
       if (import_fs2.default.existsSync(import_path110.default.join(distPath, "index.html"))) {
         console.info(`\u{1F4C2} Serving static files from verified directory: "${distPath}"`);
-        app2.use(import_express16.default.static(distPath));
+        app2.use(import_express17.default.static(distPath));
         app2.use((req, res) => {
           res.sendFile(import_path110.default.join(distPath, "index.html"));
         });
@@ -94879,7 +95120,7 @@ ${text4}
     }
     if (import_fs2.default.existsSync(import_path110.default.join(distPath, "index.html"))) {
       console.info(`\u{1F4C2} Serving static files from verified directory: "${distPath}"`);
-      app2.use(import_express16.default.static(distPath));
+      app2.use(import_express17.default.static(distPath));
       app2.use((req, res) => {
         res.sendFile(import_path110.default.join(distPath, "index.html"));
       });

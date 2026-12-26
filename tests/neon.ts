@@ -11,6 +11,7 @@ await pg.exec(`
     CREATE SCHEMA neon_auth;
     CREATE TABLE neon_auth."user" (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT, email TEXT UNIQUE NOT NULL, "emailVerified" BOOLEAN NOT NULL, image TEXT, banned BOOLEAN);
     CREATE TABLE neon_auth.session (token TEXT UNIQUE NOT NULL, "expiresAt" TIMESTAMPTZ NOT NULL, "userId" UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE);
+    CREATE TABLE neon_auth.account (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), "userId" UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE, "providerId" TEXT NOT NULL, password TEXT);
 `);
 
 /** Like the real driver: text without values may hold several statements */

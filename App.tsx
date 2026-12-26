@@ -30,7 +30,6 @@ import { AutomationHub } from './AutomationHub';
 import { EducationDashboard } from './EducationDashboard';
 import { ProgressDashboard } from './ProgressDashboard';
 import { ModerationReview } from './ModerationReview';
-import { PricingPlans } from './PricingPlans';
 import { UsageDashboard } from './UsageDashboard';
 import { ReportModal, ReportReason } from './ReportModal';
 import { Book } from './Book';
@@ -98,7 +97,6 @@ const App: React.FC = () => {
 
   // --- Checkout Modal States ---
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [checkoutTier, setCheckoutTier] = useState<'Pro' | 'Enterprise'>('Pro');
 
   const [hero, setHeroState] = useState<CharacterPersona | null>(null);
   const [friend, setFriendState] = useState<CharacterPersona | null>(null);
@@ -149,7 +147,6 @@ const App: React.FC = () => {
   // --- Phase 7 & 8: Public Gallery States ---
   const [appMode, setAppMode] = useState<'studio' | 'gallery'>('studio');
   const [galleryView, setGalleryView] = useState<'home' | 'story' | 'creator' | 'library' | 'moderation-dashboard' | 'moderation-review' | 'usage' | 'settings' | 'automation' | 'education-dashboard' | 'progress'>('home');
-  const [showPricing, setShowPricing] = useState(false);
   const [selectedGalleryStoryId, setSelectedGalleryStoryId] = useState<string | null>(null);
   const [selectedGalleryCreatorId, setSelectedGalleryCreatorId] = useState<string | null>(null);
 
@@ -231,11 +228,7 @@ const App: React.FC = () => {
     const handleLaunchSandbox = () => {
       handleLaunchOfflineSandbox();
     };
-    const handleOpenCheckout = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      setCheckoutTier(customEvent.detail || 'Pro');
-      setIsCheckoutOpen(true);
-    };
+    const handleOpenCheckout = () => setIsCheckoutOpen(true);
 
     window.addEventListener('trigger-auth-dialog', handleOpenAuth);
     window.addEventListener('trigger-sandbox-mode', handleLaunchSandbox);
@@ -487,35 +480,6 @@ const App: React.FC = () => {
     window.dispatchEvent(new Event('refresh-character-vault'));
   };
 
-  const handleUpgradeSuccessful = (tier: string, paymentMethod: string, subscriptionId: string) => {
-    if (currentUser) {
-      const updated = { ...currentUser, tier, paymentMethod, subscriptionId };
-      setCurrentUser(updated);
-      localStorage.setItem('infinite_heroes_creator', JSON.stringify(updated));
-      refreshAccount();
-    } else {
-      // Create a temporary profile for offline sandbox flow
-      const u = {
-        id: 'offline_creator_upgraded',
-        email: 'local-artist@sandbox.mode',
-        displayName: 'Offline Creator',
-        isOffline: true,
-        tier,
-        paymentMethod,
-        subscriptionId
-      };
-      setCurrentUser(u);
-      setActiveCreator({ id: u.id, email: u.email, tier: u.tier });
-      localStorage.setItem('infinite_heroes_creator', JSON.stringify(u));
-    }
-    // Automatically trigger visual workspace setup
-    setTimeout(() => {
-      setIsCheckoutOpen(false);
-      setIsStarted(true);
-      setShowSetup(true);
-    }, 3600);
-  };
-
   // --- AI Helpers via Server Proxy ---
 
   /**
@@ -530,7 +494,6 @@ const App: React.FC = () => {
 
     if (currentBalance < cost) {
       console.warn(`Insufficient tokens. Needed ${cost}, have ${currentBalance}. Triggering Checkout.`);
-      setCheckoutTier('Pro');
       setIsCheckoutOpen(true);
       throw new Error(`INSUFFICIENT_TOKENS:${cost}`);
     }
@@ -583,7 +546,6 @@ const App: React.FC = () => {
     // (Removed hardcoded MODERATION_BLOCKED alert to expose raw API errors)
     if (msg.includes('Insufficient tokens')) {
       alert('⚠️ Insufficient Tokens. Please add more tokens to continue.');
-      setCheckoutTier('Pro');
       setIsCheckoutOpen(true);
       if (currentUser && currentUser.email) {
         refreshAccount();
@@ -1572,13 +1534,7 @@ const handleVillainUpload = async (file: File) => {
       
       {/* Checkout Modal */}
       {isCheckoutOpen && (
-        <CheckoutModal
-          isOpen={isCheckoutOpen}
-          onClose={() => setIsCheckoutOpen(false)}
-          selectedTier={checkoutTier}
-          currentEmail={currentUser?.email || ''}
-          userId={currentUser?.id || ''}
-        />
+        <CheckoutModal onClose={() => setIsCheckoutOpen(false)} signIn={() => { setIsCheckoutOpen(false); setLandingAuthOpen(true); }} />
       )}
 
       {/* Report Modal */}

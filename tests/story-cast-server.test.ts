@@ -1,5 +1,6 @@
 /**
  * Story Cast Server Tests
+ * Signed in as an admin, because only the admin sandbox may still send photos to these addresses.
  * Runs the real Express app with fake AI and image services to check what each page is actually asked for.
  */
 
@@ -26,7 +27,7 @@ vi.mock('../auth/session', async (original) => ({
     ...(await original<any>()),
     getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
 }));
-vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'viewer', spendTokens: async () => true }));
+vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'admin', spendTokens: async () => true }));
 
 vi.mock('@google/genai', async (original) => ({
     ...(await original<any>()),

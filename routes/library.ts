@@ -8,6 +8,8 @@ import crypto from 'crypto';
 import { getDbPool } from '../db';
 import type { DbPool } from '../db';
 import { isBootstrapAdmin } from '../db/store';
+import { authCookies } from '../auth/session';
+import { deleteAccount } from './deleteAccount';
 
 const text = (value: unknown, fallback = '') => (typeof value === 'string' && value ? value : fallback);
 const asJson = (value: unknown) => (value === undefined || value === null ? null : typeof value === 'string' ? value : JSON.stringify(value));
@@ -31,7 +33,7 @@ const PERSONA_FIELDS = ['displayName', 'shortDescription', 'longDescription', 'p
     'visibilityScope', 'consentStatus'];
 const PERSONA_LISTS = new Set(['roleDefaults', 'audience_tags', 'language_tags']);
 
-export function createLibraryRouter({ requireUser, requireAccount, defaultPersonas }: { requireUser: any; requireAccount: any; defaultPersonas: any[] }): Router {
+export function createLibraryRouter({ requireUser, requireAccount, defaultPersonas, getSetting }: { requireUser: any; requireAccount: any; defaultPersonas: any[]; getSetting: (key: string) => Promise<string> }): Router {
     const router = Router();
     const handle = (work: (db: DbPool, req: any, res: any) => Promise<any>) => async (req: any, res: any) => {
         const db = getDbPool();
@@ -44,11 +46,16 @@ export function createLibraryRouter({ requireUser, requireAccount, defaultPerson
 
     // ── Profile and tokens ──
     router.get('/me', requireAccount, handle(async (db, req, res) => {
-        const { rows } = await db.query('SELECT id, email, display_name, role, tier, tokens, subscription_id, payment_method, created_at FROM users WHERE id = $1', [req.user.id]);
+        const { rows } = await db.query(
+            `SELECT id, email, display_name, role, tier, tokens, subscription_id, payment_method, created_at,
+                EXISTS (SELECT 1 FROM neon_auth.account c JOIN neon_auth."user" a ON a.id = c."userId" WHERE LOWER(a.email) = LOWER(users.email) AND c.password IS NOT NULL) AS has_password
+             FROM users WHERE id = $1`, [req.user.id]);
         const me = rows[0];
+        // The name is changed at Neon Auth. Classes and the admin screens read our own copy
+        if (req.user.name && req.user.name !== me.display_name) await db.query('UPDATE users SET display_name = $2 WHERE id = $1', [me.id, req.user.name]);
         res.json({
             id: me.id, email: me.email, displayName: req.user.name || me.display_name || '', image: req.user.image, emailVerified: req.user.emailVerified,
-            role: roleName(me, req.user.emailVerified), tier: me.tier || 'Free', tokenBalance: me.tokens, subscriptionId: me.subscription_id, paymentMethod: me.payment_method, createdAt: me.created_at,
+            role: roleName(me, req.user.emailVerified), tier: me.tier || 'Free', tokenBalance: me.tokens, subscriptionId: me.subscription_id, paymentMethod: me.payment_method, createdAt: me.created_at, hasPassword: me.has_password,
         });
     }));
     router.get('/user/tokens', requireUser, handle(async (db, req, res) => {
@@ -73,6 +80,18 @@ export function createLibraryRouter({ requireUser, requireAccount, defaultPerson
     router.post('/user/delete-request', requireAccount, handle(async (db, req, res) => {
         await db.query('INSERT INTO deletion_requests (email, reason) VALUES ($1, $2)', [req.user.email, text(req.body?.reason, 'User requested deletion').slice(0, 2000)]);
         res.json({ success: true, message: 'Deletion request received. An admin will review within 30 days.' });
+    }));
+
+    /** Deletes the caller's account at once. They type their email address first, so a stray click never does it. */
+    router.post('/user/delete', requireAccount, handle(async (db, req, res) => {
+        if (text(req.body?.email).trim().toLowerCase() !== req.user.email.toLowerCase()) return res.status(400).json({ error: 'That is not the email address of this account.' });
+        try { await deleteAccount(db, req.user.email, getSetting); } catch (error: any) {
+            console.error('[library] Deleting an account failed:', error.message);
+            return res.status(502).json({ error: 'Your account was not deleted. Please try again in a minute, or write to admin@story.menu.' });
+        }
+        // The sign-in no longer exists, so the browser does not need its cookies either
+        for (const cookie of authCookies(req.headers.cookie)) res.append('Set-Cookie', `${cookie.split('=')[0]}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`);
+        res.json({ success: true });
     }));
 
     // ── Projects ──

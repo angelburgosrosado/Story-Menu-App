@@ -35,10 +35,10 @@ import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, d
 import type { Reference, Usage } from './ai';
 import { drawingRequest, headsRequest, isDrawingRequest, photoRequest, storyboardRequest, suggestionRequest, tidyHeads, tidyPhotoReading, tidyStoryboard, tidySuggestion } from './ai/story';
 import { databaseUrl, getDbPool, isDatabaseConnected, initializeDatabaseSchema, resetConnectionState } from './db';
-import { getRole, getSavedSetting, isBootstrapAdmin, spendTokens } from './db/store';
+import { getRole, getSavedSetting, isBootstrapAdmin, refundTokens, spendTokens } from './db/store';
 import { ALLOWED_ORIGINS, getSessionUser, hasConfirmedEmail } from './auth/session';
 import { createAuthProxy } from './auth/proxy';
-import { createBillingRouter, grantPurchase } from './routes/billing';
+import { createBillingRouter, createStripeWebhook } from './routes/billing';
 import { createLibraryRouter } from './routes/library';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
@@ -57,7 +57,6 @@ import { isRetiredPassword, matchesConfiguredAdmin } from './adminLogin';
 import { setMemoryDb as setAdminHelpersDb } from './admin-helpers';
 import { GENRES, STYLE_KEYWORDS, ART_STYLES, StartingFormat, CreatorFlow, StoryGoal } from './types';
 import { CastMemberBrief, describeCastMember, focusCharacter } from './storyCast';
-import Stripe from 'stripe';
 import { DEFAULT_CATEGORIES, DEFAULT_FORMATS, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS, DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY, DEFAULT_WORKFLOWS, DEFAULT_VOICES, DEFAULT_SOUNDTRACKS, DEFAULT_NARRATION_WORKFLOWS } from './admin-constants';
 
 import { generalLimiter, aiGenerationLimiter, pictureCheckLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
@@ -713,11 +712,12 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     /** Like requireUser, for anything stored under an account: an admin-password session has none. */
     const requireAccount = (req: any, res: any, next: any) => (req.user ? next() : refuse(req, res));
 
+    // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
+    const isAdminCaller = async (req: any): Promise<boolean> => !!req.isPasswordAdmin || (!!req.user?.emailVerified && await isAdminUser(req.verifiedEmail));
     const requireAdmin = async (req: any, res: any, next: any) => {
         if (!req.verifiedEmail) return refuse(req, res);
         try {
-            // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
-            if (req.isPasswordAdmin || (req.user.emailVerified && await isAdminUser(req.verifiedEmail))) {
+            if (await isAdminCaller(req)) {
                 req.adminEmail = req.verifiedEmail;
                 return next();
             }
@@ -1066,10 +1066,26 @@ Sitemap: https://storymenu.app/sitemap.xml`
         };
     };
 
+    /** Takes the tokens for a job, and remembers them so that giveBack can return them if the job fails. */
+    const charge = async (req: any, tokens: number, email = req.verifiedEmail) => {
+        if (!(await consumeTokens(email, tokens))) throw new InsufficientTokens();
+        req.charged = { email, tokens };
+    };
+    /** Nobody pays for a picture they did not get. Call it before answering, because the server may stop right after. */
+    const giveBack = async (req: any): Promise<boolean> => {
+        const { charged } = req;
+        if (!charged) return false;
+        req.charged = undefined;
+        try { return await refundTokens(charged.email, charged.tokens); } catch (e: any) {
+            console.error(`[ai] ${charged.tokens} tokens were not given back to ${charged.email}:`, e.message);
+            return false;
+        }
+    };
+
     /** Picks the service first, so nobody is charged tokens for something that is not set up. */
     const chargeFor = async (req: any, capability: Capability, choice: Choice, ctx: CallContext, size: number, email = req.verifiedEmail): Promise<AiProvider> => {
         const service = chooseProvider(capability, choice, ctx);
-        if (!(await consumeTokens(email, calculateTokenCost(service.model(capability, ctx) as any, size)))) throw new InsufficientTokens();
+        await charge(req, calculateTokenCost(service.model(capability, ctx) as any, size), email);
         return service;
     };
 
@@ -1083,12 +1099,13 @@ Sitemap: https://storymenu.app/sitemap.xml`
             return await run(req, res);
         } catch (e: any) {
             if (e instanceof InsufficientTokens) return res.status(402).json({ error: 'Insufficient tokens' });
+            const refunded = await giveBack(req);
             if (e instanceof AiError) {
                 console.warn(`[ai] ${name}: ${e.code}: ${e.message}`);
-                return res.status(e.status).json({ error: e.message, code: e.code });
+                return res.status(e.status).json({ error: e.message, code: e.code, refunded });
             }
             console.error(`[ai] ${name} failed:`, e);
-            return res.status(500).json({ error: `${name} failed. Please try again.`, code: 'failed' });
+            return res.status(500).json({ error: `${name} failed. Please try again.`, code: 'failed', refunded });
         }
     };
 
@@ -1110,6 +1127,16 @@ Sitemap: https://storymenu.app/sitemap.xml`
             }
         }
         next();
+    });
+
+    // The earlier Studio never asked whether someone in a photo is under 18, so it is closed. A copy of it that is still
+    // open in a browser cannot send photos either. The admin sandbox uses the same addresses.
+    app.use([...aiPaths('image'), ...aiPaths('analyze-image'), '/api/leonardo/persona'], async (req: any, res: any, next: any) => {
+        const answered = typeof req.body?.containsMinors === 'boolean' && req.baseUrl !== '/api/leonardo/persona';
+        const { imageBase64, referenceImage, heroRef, friendRef, villainRef } = req.body || {};
+        const photo = imageBase64 || referenceImage || [heroRef, friendRef, villainRef].some(ref => ref?.base64 || ref?.headBase64 || ref?.clothesBase64);
+        if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
+        return req.verifiedEmail ? res.status(410).json({ error: 'The earlier Studio is closed. Reload the page to use the new one.' }) : refuse(req, res);
     });
 
     app.get('/api/ai/providers', (req: any, res: any) => res.json(listProviders(aiContext(req))));
@@ -1184,7 +1211,7 @@ const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
     app.post('/api/leonardo/persona', requireUser, aiGenerationLimiter, async (req: any, res): Promise<any> => {
         const { desc, artStyle, referenceImage, gender, age, ethnicity, isRandom } = req.body;
         
-        if (!(await consumeTokens(req.verifiedEmail, calculateTokenCost('gemini-3.5-flash', 1000)))) return res.status(402).json({ error: 'Insufficient tokens' });
+        try { await charge(req, calculateTokenCost('gemini-3.5-flash', 1000)); } catch { return res.status(402).json({ error: 'Insufficient tokens' }); }
         
         const characterDesc = desc || `A detailed character portrait`;
         const demogEthnicity = ethnicity && ethnicity !== 'Not Set' ? `${ethnicity} ` : '';
@@ -1194,6 +1221,7 @@ const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
         const apiKey = process.env.LEONARDO_API_KEY;
         if (!apiKey) {
             console.warn("LEONARDO_API_KEY is not defined. Falling back to mocked image.");
+            await giveBack(req);
             return res.json({ 
                 imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?auto=format&fit=crop&w=500&q=80",
                 desc
@@ -1334,6 +1362,7 @@ const uploadToLeonardo = async (base64Str: string, apiKey: string) => {
 
         } catch (e: any) {
             console.error("Leonardo persona api failed:", e.message);
+            await giveBack(req);
             return res.status(500).json({ error: e.message || "Persona generation failed" });
         }
     });
@@ -1753,7 +1782,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         const ownCode = choice.provider === 'llamagen' || choice.provider === 'comfyui' || (choice.provider === 'leonardo' && !!process.env.LEONARDO_API_KEY);
         if (ownCode) {
             if (choice.containsMinors) throw new AiError('not_allowed_for_minors', 'This service is not approved for photos of people under 18. Choose another one.');
-            if (!(await consumeTokens(req.verifiedEmail, calculateTokenCost('gemini-2.5-flash-image', 1)))) throw new InsufficientTokens();
+            await charge(req, calculateTokenCost('gemini-2.5-flash-image', 1));
         } else {
             await chargeFor(req, 'image', choice, ctx, 1);
         }
@@ -1820,6 +1849,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             const apiKey = process.env.LLAMAGEN_API_KEY;
             if (!apiKey) {
                 console.warn("LLAMAGEN_API_KEY is not defined.");
+                await giveBack(req);
                 return res.status(503).json({ error: "Image generation with LlamaGen is not set up yet. Ask an admin to add its key, or choose another image provider." });
             }
             try {
@@ -1863,6 +1893,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                 throw new Error("LlamaGen returned empty result");
             } catch (err: any) {
                 console.error("LlamaGen API error:", err.message);
+                await giveBack(req);
                 return res.status(500).json({ error: `LlamaGen failed: ${err.message}` });
             }
         }
@@ -1947,9 +1978,11 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                 const comfyData: any = await comfyResponse.json();
                 console.log(`ComfyUI queue accepted. Prompt ID: ${comfyData.prompt_id}`);
                 // The finished picture is never collected from ComfyUI, so there is nothing real to show yet
+                await giveBack(req);
                 return res.status(501).json({ error: "ComfyUI accepted the picture, but this app cannot collect it yet. Choose another image provider." });
             } catch (err: any) {
                 console.warn("ComfyUI server offline. Error:", err.message);
+                await giveBack(req);
                 return res.status(500).json({ error: `ComfyUI offline: ${err.message}` });
             }
         }
@@ -2033,6 +2066,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                     const generationId = data.sdGenerationJob?.generationId;
                     
                     if (!generationId) {
+                        await giveBack(req);
                         return res.status(502).json({ error: "Leonardo did not start the picture. Please try again." });
                     }
 
@@ -2067,6 +2101,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                     }
 
                     if (!finalUrl) {
+                        await giveBack(req);
                         return res.status(504).json({ error: "The picture took too long to draw. Please try again.", jobId: generationId });
                     }
 
@@ -2131,6 +2166,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                 throw new Error(`Leonardo API returned code: ${response.status}. Details: ${errText}`);
             } catch (err: any) {
                 console.error("Leonardo.ai API error:", err.message, err.stack);
+                await giveBack(req);
                 return res.status(500).json({ error: `Leonardo failed: ${err.message}` });
             }
         }
@@ -2139,7 +2175,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         return res.json({ imageUrl: toDataUrl(picture) });
     }));
 
-    app.use('/api', createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS }));
+    app.use('/api', createLibraryRouter({ requireUser, requireAccount, defaultPersonas: DEFAULT_PERSONAS, getSetting: getSettingValue }));
     app.use('/api/checkout', createBillingRouter({ requireAccount, getSetting: getSettingValue }));
 
     // ─── Task 3.8: Content Auto-Moderation ──────────────────────────────
@@ -2157,121 +2193,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         });
     });
 
-    /**
-     * STRIPE WEBHOOK HANDLER (Task 1.2)
-     * Verifies webhook signatures and processes payment events server-side.
-     * This is the authoritative source for payment status — never trust the client.
-     */
-    app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), async (req, res): Promise<any> => {
-        const stripeKey = await getSettingValue('stripe_secret_key');
-        if (!stripeKey) {
-            console.warn('[Stripe Webhook] Stripe key not configured, ignoring webhook');
-            return res.status(200).json({ received: true });
-        }
-
-        const stripe = new Stripe(stripeKey, { apiVersion: '2025-02-24.acacia' as any });
-        const sig = req.headers['stripe-signature'];
-        const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-        if (!webhookSecret) {
-            console.error('[Stripe Webhook] STRIPE_WEBHOOK_SECRET not set — cannot verify signature');
-            return res.status(500).json({ error: 'Webhook secret not configured' });
-        }
-
-        let event: Stripe.Event;
-        try {
-            event = stripe.webhooks.constructEvent((req as any).rawBody || req.body, sig as string, webhookSecret);
-        } catch (err: any) {
-            console.error(`[Stripe Webhook] Signature verification failed: ${err.message}`);
-            return res.status(400).json({ error: `Webhook Error: ${err.message}` });
-        }
-
-        console.info(`[Stripe Webhook] Received event: ${event.type} (${event.id})`);
-
-        try {
-            switch (event.type) {
-                case 'payment_intent.succeeded': {
-                    const intent = event.data.object as Stripe.PaymentIntent;
-                    await grantPurchase(intent);
-                    break;
-                }
-                case 'invoice.payment_succeeded': {
-                    const invoice = event.data.object as Stripe.Invoice;
-                    const subscriptionId = (invoice as any).subscription as string;
-                    if (subscriptionId) {
-                        await renewSubscription(subscriptionId, invoice);
-                    }
-                    break;
-                }
-                case 'invoice.payment_failed': {
-                    const invoice = event.data.object as Stripe.Invoice;
-                    console.warn(`[Stripe Webhook] Payment failed for subscription ${(invoice as any).subscription}`);
-                    // Downgrade to free tier on payment failure
-                    if (invoice.customer_email) {
-                        await deactivateSubscription(invoice.customer_email, 'payment_failed');
-                    }
-                    break;
-                }
-                case 'customer.subscription.deleted': {
-                    const subscription = event.data.object as Stripe.Subscription;
-                    const customerId = subscription.customer as string;
-                    // Look up email from customer
-                    try {
-                        const customer = await stripe.customers.retrieve(customerId) as Stripe.Customer;
-                        if (customer.email) {
-                            await deactivateSubscription(customer.email, 'subscription_cancelled');
-                        }
-                    } catch (e: any) {
-                        console.warn(`[Stripe Webhook] Could not retrieve customer ${customerId}: ${e.message}`);
-                    }
-                    break;
-                }
-                default:
-                    console.info(`[Stripe Webhook] Unhandled event type: ${event.type}`);
-            }
-        } catch (err: any) {
-            console.error(`[Stripe Webhook] Error processing ${event.type}: ${err.message}`);
-            return res.status(500).json({ error: 'Webhook processing failed' });
-        }
-
-        res.json({ received: true });
-    });
-
-    /**
-     * Renew subscription on successful invoice payment.
-     */
-    async function renewSubscription(subscriptionId: string, invoice: Stripe.Invoice): Promise<void> {
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                await pool.query(
-                    'UPDATE users SET subscription_status = $1, last_payment_at = NOW() WHERE subscription_id = $2',
-                    ['active', subscriptionId]
-                );
-                console.info(`[Stripe Webhook] Renewed subscription ${subscriptionId}`);
-            } catch (err: any) {
-                console.error(`[Stripe Webhook] DB error renewing subscription: ${err.message}`);
-            }
-        }
-    }
-
-    /**
-     * Deactivate subscription (downgrade to free tier).
-     */
-    async function deactivateSubscription(email: string, reason: string): Promise<void> {
-        const pool = getDbPool();
-        if (pool) {
-            try {
-                await pool.query(
-                    'UPDATE users SET tier = $1, subscription_status = $2 WHERE LOWER(email) = LOWER($3)',
-                    ['Free', `deactivated_${reason}`, email]
-                );
-                console.info(`[Stripe Webhook] Deactivated subscription for ${email}: ${reason}`);
-            } catch (err: any) {
-                console.error(`[Stripe Webhook] DB error deactivating subscription: ${err.message}`);
-            }
-        }
-    }
+    app.post('/api/webhooks/stripe', createStripeWebhook(getSettingValue));
 
     /**
      * 1.2 ADMINISTRATIVE SAAS API ENDPOINTS
@@ -2466,11 +2388,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         const userTier = await getUserTier(email);
         const route = resolveAIRoute('translation_generation', userTier, process.env.NODE_ENV);
 
-        if (!(await consumeTokens(email, calculateTokenCost(route.modelSlug as any, 500)))) {
-            return res.status(402).json({ error: 'Insufficient tokens' });
-        }
-
         if (!text) return res.status(400).json({ error: 'Text content is required for translation.' });
+        try { await charge(req, calculateTokenCost(route.modelSlug as any, 500), email); } catch { return res.status(402).json({ error: 'Insufficient tokens' }); }
 
         const glossaryList = !isDatabaseConnected() 
             ? (memoryDb.glossary_entries || DEFAULT_GLOSSARY)
@@ -2506,6 +2425,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             }
         } catch (e: any) {
             console.error("AI translation execution failed, falling back to rule-based placeholder:", e.message);
+            await giveBack(req);
             translated = `[Translated to ${targetLang}]: ${text}`;
             // Fallback glossary preservation
             matchingGlossary.forEach((entry: any) => {
@@ -2667,8 +2587,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         }
     });
 
-    // Public / User Image Jobs, Panel & Cover Request endpoints
-    app.get('/api/image/jobs', async (req, res): Promise<any> => {
+    // Lists every account's picture jobs, for the admin dashboard
+    app.get('/api/image/jobs', requireAdmin, async (req, res): Promise<any> => {
         const { projectId } = req.query;
         if (!isDatabaseConnected()) {
             let list = memoryDb.image_generation_jobs || [];
@@ -2680,60 +2600,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             const q = projectId 
                 ? await pool.query("SELECT * FROM image_generation_jobs WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
                 : await pool.query("SELECT * FROM image_generation_jobs ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/panel-requests', async (req, res): Promise<any> => {
-        const { projectId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.panel_generation_requests || [];
-            if (projectId) list = list.filter((j: any) => j.projectId === projectId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = projectId 
-                ? await pool.query("SELECT * FROM panel_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
-                : await pool.query("SELECT * FROM panel_generation_requests ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/cover-requests', async (req, res): Promise<any> => {
-        const { projectId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.cover_generation_requests || [];
-            if (projectId) list = list.filter((j: any) => j.projectId === projectId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = projectId 
-                ? await pool.query("SELECT * FROM cover_generation_requests WHERE projectId = $1 ORDER BY createdAt DESC", [projectId])
-                : await pool.query("SELECT * FROM cover_generation_requests ORDER BY createdAt DESC");
-            return res.json(q.rows);
-        } catch (e: any) {
-            return res.json([]);
-        }
-    });
-
-    app.get('/api/image/assets', async (req, res): Promise<any> => {
-        const { sourceRequestId } = req.query;
-        if (!isDatabaseConnected()) {
-            let list = memoryDb.generated_assets || [];
-            if (sourceRequestId) list = list.filter((j: any) => j.sourceRequestId === sourceRequestId);
-            return res.json(list);
-        }
-        const pool = getDbPool();
-        try {
-            const q = sourceRequestId 
-                ? await pool.query("SELECT * FROM generated_assets WHERE sourceRequestId = $1 ORDER BY createdAt DESC", [sourceRequestId])
-                : await pool.query("SELECT * FROM generated_assets ORDER BY createdAt DESC");
             return res.json(q.rows);
         } catch (e: any) {
             return res.json([]);

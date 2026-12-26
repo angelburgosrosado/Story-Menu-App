@@ -717,4 +717,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at);
 -- CHANGES TO TABLES THAT ALREADY EXIST
 -- Free tokens for accounts made from now on. Balances people already have stay as they are.
 ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 100;
+-- What a payment gave, so a refund can take it back
+ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS tokens INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id) WHERE stripe_customer_id <> '';
 `;

@@ -79,7 +79,7 @@ export const authLimiter = rateLimit({
 
 export const checkoutLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,  // 1 hour
-    max: 5,                      // 5 checkout attempts per hour
+    max: 20,                     // Looking at the checkout and coming back counts too
     message: 'Too many checkout attempts. Please try again later.'
 });
 

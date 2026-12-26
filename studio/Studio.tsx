@@ -5,9 +5,11 @@ import '@fontsource/comic-neue/700.css';
 import './studio.css';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { takeIdea } from '../homeIdea';
-import { Account, refreshAccount, useAccount } from './account';
+import { Account, refreshAccount, signOut, useAccount } from './account';
+import { AccountPage } from './AccountPage';
 import { AiServices } from './AiServices';
 import { ApiError, getProviders, Providers } from './api';
+import { PLANS_EVENT } from './billing';
 import { BoardStep } from './BoardStep';
 import { CastStep } from './CastStep';
 import { Characters } from './Characters';
@@ -19,9 +21,10 @@ import { Icon, IconName } from './Icon';
 import { MyComics } from './MyComics';
 import { StyleGallery } from './Options';
 import { Problem, ScreenProps } from './parts';
+import { Plans } from './Plans';
 import { PhotosStep } from './PhotosStep';
 import { Sample } from './Sample';
-import { SaveState, Session } from './session';
+import { SaveState, Session, syncAll } from './session';
 import { ShareStep } from './ShareStep';
 import { ART_STYLES, PANEL_COUNTS, progressOf } from './story';
 import type { Step, Story } from './types';
@@ -30,11 +33,12 @@ const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
     { id: 'photos', name: 'Photos', screen: PhotosStep }, { id: 'cast', name: 'Cast', screen: CastStep }, { id: 'board', name: 'Storyboard', screen: BoardStep },
     { id: 'draw', name: 'Draw', screen: DrawStep }, { id: 'share', name: 'Share', screen: ShareStep },
 ];
-type Hub = 'start' | 'mine' | 'people' | 'styles' | 'sample' | 'ai';
+type Hub = 'start' | 'mine' | 'people' | 'styles' | 'sample' | 'ai' | 'plans' | 'account';
 type Page = Step | Hub;
 const HUBS: { id: Hub; name: string; icon: IconName }[] = [
     { id: 'start', name: 'New comic', icon: 'plus' }, { id: 'mine', name: 'My comics', icon: 'book' }, { id: 'people', name: 'Characters', icon: 'person' },
     { id: 'styles', name: 'Styles', icon: 'style' }, { id: 'sample', name: 'Sample comic', icon: 'photo' }, { id: 'ai', name: 'AI services', icon: 'ai' },
+    { id: 'plans', name: 'Plans and tokens', icon: 'tokens' }, { id: 'account', name: 'Account', icon: 'account' },
 ];
 
 /** The comics open in the bar at the top, kept in this browser */
@@ -105,6 +109,12 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
         if (before) { setTabs([]); setPage('start'); newDraft(); void show(undefined); } else if (before === undefined) { void show(recall().id); void recallDraft(); }
     }, [account, show, newDraft, recallDraft]);
 
+    useEffect(() => {
+        const plans = () => go('plans');
+        window.addEventListener(PLANS_EVENT, plans);
+        return () => window.removeEventListener(PLANS_EVENT, plans);
+    }, [go]);
+
     const loadProviders = useCallback(() => {
         setProvidersFailed(false);
         getProviders().then(setProviders, () => setProvidersFailed(true));
@@ -118,6 +128,17 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
     useEffect(() => { sessionStorage.setItem(PAGE, page); }, [page]);
 
     const signIn = () => onNavigate('login');
+    const [leaving, setLeaving] = useState(false);
+    const [gone, setGone] = useState(false);
+    const leave = async () => {
+        setLeaving(true); setError(undefined);
+        try {
+            // A slow connection doesn't keep anyone signed in: what isn't sent stays in this browser
+            await Promise.race([syncAll(), new Promise(resolve => setTimeout(resolve, 8000))]);
+            await signOut();
+        } catch (e: any) { setError(new ApiError(`You are still signed in. ${e.message}`, 0, 'failed')); window.scrollTo(0, 0); }
+        setLeaving(false);
+    };
     const open = (id: string) => { void show(id).then(s => { if (s.id === id) go(progressOf(s.story).step); else go('start'); }); };
     const begin = (step: Step) => { if (draft) setSession(draft); newDraft(); go(step); };
     const inComic = STEPS.some(s => s.id === page);
@@ -136,17 +157,23 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
                             <button type="button" className="tab-close" title="Close" aria-label={`Close ${t.title}`} onClick={() => close(t.id)}><Icon name="close" size={14} /></button></span>
                     ); })}
                 </nav>
-                {account ? <p className="tokens"><strong>{account.tokens} tokens</strong></p> : account === null && <button type="button" className="btn" onClick={signIn}>Sign in</button>}
+                {account ? <div className="me">
+                    <button type="button" className="tokens" title="Plans and tokens" onClick={() => go('plans')}><strong>{account.tokens} tokens</strong></button>
+                    <button type="button" className="who" title="Your account" aria-label={`Your account, ${account.name}`} onClick={() => go('account')}><Icon name="account" /><span dir="auto">{account.name}</span></button>
+                </div> : account === null && <button type="button" className="btn" onClick={signIn}>Sign in</button>}
             </header>
             {!inComic && <nav className="menu" aria-label="Your Studio">
-                {HUBS.map(h => <button key={h.id} type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}><Icon name={h.icon} />{h.name}</button>)}
-                {account && <button type="button" className="foot-link" onClick={() => onNavigate('classic')}>Plans and earlier comics</button>}
+                {HUBS.filter(h => account || h.id !== 'account').map(h => <button key={h.id} type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}><Icon name={h.icon} />{h.name}</button>)}
+                {account && <button type="button" className="leave" disabled={leaving} onClick={() => { void leave(); }}><Icon name="signOut" />{leaving ? 'Signing out' : 'Sign out'}</button>}
             </nav>}
             <div className="screen">
+                {gone && !account && <div className="strip"><p className="notice" role="status">Your account is deleted, with everything saved in it.</p></div>}
                 {error && <div className="strip"><Problem error={error} /></div>}
                 {page === 'ai' ? <AiServices providers={providers} failed={providersFailed} retry={loadProviders} />
+                    : page === 'plans' && account !== undefined ? <Plans account={account} signIn={signIn} />
+                    : page === 'account' && account !== undefined ? <AccountPage key={account?.id} account={account} signIn={signIn} signOut={() => { void leave(); }} showPlans={() => go('plans')} deleted={() => setGone(true)} />
                     : page === 'sample' ? <Sample use={() => { draft?.update(s => applyIdea(s, SAMPLE)); go('start'); }} />
-                        : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} openClassic={() => onNavigate('classic')} open={open} create={() => go('start')} deleted={drop} />
+                        : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} open={open} create={() => go('start')} deleted={drop} />
                             : (page === 'people' || page === 'styles') && draft && account !== undefined ? <Shelf key={draft.id} page={page} draft={draft} account={account} done={() => go('start')} />
                                 : page === 'start' && draft && account !== undefined ? <Home key={draft.id} draft={draft} account={account} providers={providers} begin={begin} open={open} signIn={signIn} showAll={() => go('mine')} />
                                     : inComic && session && account !== undefined ? <Open key={session.id} page={page} session={session} account={account} providers={providers} go={go} signIn={signIn} keepTab={keepTab} />

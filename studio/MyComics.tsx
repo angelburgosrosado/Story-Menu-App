@@ -6,7 +6,7 @@ import { deleteStory } from './localStore';
 import { Confirm, Problem } from './parts';
 import { Session } from './session';
 
-export const MyComics: React.FC<{ account: Account | null; open: (id: string) => void; create: () => void; deleted: (id: string) => void; signIn: () => void; openClassic: () => void }> = ({ account, open, create, deleted, signIn, openClassic }) => {
+export const MyComics: React.FC<{ account: Account | null; open: (id: string) => void; create: () => void; deleted: (id: string) => void; signIn: () => void }> = ({ account, open, create, deleted, signIn }) => {
     const { items, error, setError, reload } = useComics(account);
 
     const remove = async (id: string) => {
@@ -36,12 +36,10 @@ export const MyComics: React.FC<{ account: Account | null; open: (id: string) =>
             </ul>}
             <section className="card stack">
                 <h2>{account ? account.name : 'Your account'}</h2>
-                <p>{account ? 'Comics you made before this version, your plan and billing are in the earlier Studio.' : 'Sign in to keep your comics safe, open them on other devices and share them.'}</p>
+                <p>{account ? 'Your comics are saved to your account.' : 'Sign in to keep your comics safe, open them on other devices and share them.'}</p>
                 <div className="buttons">
-                    {account ? <>
-                        <button type="button" className="btn" onClick={openClassic}>Open the earlier Studio</button>
-                        <button type="button" className="btn" onClick={() => { signOut().catch(error => alert(`You are still signed in: ${error.message}`)); }}>Sign out</button>
-                    </> : <button type="button" className="btn" onClick={signIn}>Sign in</button>}
+                    {account ? <button type="button" className="btn" onClick={() => { signOut().catch(error => alert(`You are still signed in: ${error.message}`)); }}>Sign out</button>
+                        : <button type="button" className="btn" onClick={signIn}>Sign in</button>}
                 </div>
             </section>
         </main>

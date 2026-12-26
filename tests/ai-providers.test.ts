@@ -27,9 +27,9 @@ vi.mock('../middleware/rateLimit', async (original) => {
 
 vi.mock('../auth/session', async (original) => ({
     ...(await original<any>()),
-    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: `${req.headers.cookie === 'admin' ? 'boss' : 'maker'}@example.com`, name: '', image: '', emailVerified: true } : null),
 }));
-vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'viewer', spendTokens: async () => true }));
+vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async (email: string) => (email.startsWith('boss') ? 'admin' : 'viewer'), spendTokens: async () => true }));
 
 vi.mock('@google/genai', async (original) => ({
     ...(await original<any>()),
@@ -127,7 +127,7 @@ describe('who does the work', () => {
         setup({ OPENAI_API_KEY: 'sk-test' });
         answer = url => url.includes('/images/') ? json({ data: [{ b64_json: JPEG }] }) : openaiText('brown hair');
         for (const provider of ['leonardo', 'gemini']) {
-            const res = await send('/api/gemini/image', { type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: PNG } });
+            const res = await send('/api/gemini/image', { type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: PNG } }, { Cookie: 'admin' });
             expect(await res.json()).toEqual({ imageUrl: `data:image/jpeg;base64,${JPEG}` });
         }
         const drawing = calls.find(c => c.url.endsWith('/images/edits'))!;
@@ -283,6 +283,17 @@ describe('drawing with FLUX', () => {
         expect(calls.at(-1)!.headers['x-key']).toBeUndefined();
     }, 15000);
 
+    it('lets the real face win over the sheet, and says so only when there is one', async () => {
+        answer = flux([{ status: 'Ready', result: { sample: 'https://delivery.example/1.jpg' } }]);
+        await send('/api/ai/image', { ...request, references: [...request.references, { role: 'face', id: 'person-1', image: JPEG }] });
+        expect(calls[0].body.prompt).toMatch(/Image 1: character sheet of Mia, the only guide to their build.*Image 4: close-up photo of Mia/);
+        expect(calls[0].body.prompt).toContain('Keep each real face');
+        calls.length = 0;
+        await send('/api/ai/image', request);
+        expect(calls[0].body.prompt).toContain('the only guide to their face');
+        expect(calls[0].body.prompt).not.toContain('Keep each real face');
+    });
+
     it('reports a refused picture, and never sends the key to another address', async () => {
         answer = flux([{ status: 'Content Moderated', result: null }]);
         const refused = await send('/api/ai/image', request);
@@ -370,14 +381,15 @@ describe('photos to storyboard', () => {
     });
 
     it('finds the people and places, with ids the app can rely on', async () => {
+        const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
         answer = () => openaiText(JSON.stringify({
-            people: [{ description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2, 9] }],
+            people: [{ description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2, 9], seen: [{ photo: 2, head: box(500, 100, 600, 300), body: box(400, 100, 700, 900) }, { photo: 9, head: box(0, 0, 500, 500), body: box(0, 0, 500, 500) }, { photo: 1, head: box(0, 0, 0, 0), body: box(0, 0, 0, 0) }] }],
             places: [{ name: 'Old pier', description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
             photos: [{ photo: 2, summary: 'He waves' }],
         }));
         const res = await send('/api/ai/read-photos', { photos: [JPEG, PNG], containsMinors: false });
         expect(await res.json()).toEqual({
-            people: [{ id: 'person-1', description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2] }],
+            people: [{ id: 'person-1', description: 'Tall, gray beard', looksUnder18: false, photos: [1, 2], seen: [{ photo: 2, head: { x: 0.5, y: 0.1, w: expect.closeTo(0.1), h: expect.closeTo(0.2) }, body: { x: 0.4, y: 0.1, w: expect.closeTo(0.3), h: expect.closeTo(0.8) } }] }],
             places: [{ id: 'place-1', name: 'Old pier', description: 'A pier', landmarks: ['boat', 'lamp'], photos: [2] }],
             photos: [{ photo: 1, summary: '' }, { photo: 2, summary: 'He waves' }],
             provider: 'openai', model: 'gpt-6-luna',

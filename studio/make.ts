@@ -1,13 +1,13 @@
 /** The steps that call an AI service. Each one saves its result into the session it started from. */
 import * as api from './api';
 import { comicFile } from './comics';
-import { fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
+import { cutOut, fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
 import type { Session } from './session';
 import {
-    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, changePanel, Character, childNote, findPanel, isCover, linesToTranslate, MAX_PHOTOS, missingForPlan, needsDrawing, newPicture, newSheet, numberLines,
-    planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords,
+    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, isCover, linesToTranslate, MAX_PHOTOS, missingForPlan, needsDrawing, newPicture, newSheet, numberLines,
+    planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, withRoom,
 } from './story';
-import type { CastMember, Panel, Place, Story } from './types';
+import type { Area, CastMember, Panel, Place, Story } from './types';
 
 const LONGEST_SENT = 1024;
 const languageName = (code: string) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;
@@ -16,6 +16,20 @@ const need = (message: string | null) => { if (message) throw new api.ApiError(m
 const sendable = async (load: (id: string) => Promise<Blob | null>, file: string): Promise<string | null> => {
     const blob = await load(file);
     return blob && toDataUrl(await shrink(blob, LONGEST_SENT, 0.85));
+};
+
+const CLOSE_UP = 768;
+const closeUp = async (session: Session, photo: string, area: Area, room: number): Promise<string | null> => {
+    const blob = await session.photo(photo);
+    return blob && toDataUrl(await cutOut(blob, withRoom(area, room), CLOSE_UP));
+};
+/** Photos of someone for their sheet: their face, large, and the rest of them without the people around them. Whole photos when it is not known where they are. */
+const photosOf = async (session: Session, item: CastMember | Place): Promise<{ role: 'face' | 'photo'; image: string }[]> => {
+    const seen = 'seen' in item ? bestFaces(item, 2) : [];
+    const cuts = seen.flatMap(s => [{ role: 'face' as const, photo: s.photo, area: s.head, room: 0.35 }, ...(s.body.h > s.head.h ? [{ role: 'photo' as const, photo: s.photo, area: s.body, room: 0.05 }] : [])]);
+    const images = cuts.length ? await Promise.all(cuts.map(async c => ({ role: c.role, image: await closeUp(session, c.photo, c.area, c.room) })))
+        : await Promise.all(item.photos.slice(0, 3).map(async p => ({ role: 'photo' as const, image: await sendable(session.photo, p) })));
+    return images.filter((i): i is { role: 'face' | 'photo'; image: string } => !!i.image);
 };
 
 const keepDrawing = async (session: Session, dataUrl: string): Promise<string> =>
@@ -58,7 +72,7 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
     need(item.description.trim() || item.photos.length ? null : 'Describe it first.');
     // Photos are left out, and the words used instead, when no service may see them
     const mayUsePhotos = !story.minors || minorsAllowed(providers, 'image');
-    const photos = mayUsePhotos ? (await Promise.all(item.photos.slice(0, 3).map(p => sendable(session.photo, p)))).filter((p): p is string => !!p) : [];
+    const photos = mayUsePhotos ? await photosOf(session, item) : [];
     const cast = kind === 'cast' ? [item as CastMember] : [];
     // Someone from an earlier comic is redrawn from how they looked there
     const reused = cast[0]?.reused;
@@ -71,7 +85,7 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
         ...(kind === 'places' && { places: [{ id, name: item.name, description: item.description, landmarks: (item as Place).landmarks }] }),
         prompt: kind === 'cast' ? [`CHARACTER: ${item.name}. ${item.description}`,
             look && 'Redraw the same character from the reference, now in the art style above. Where the words here differ from the reference, follow the words.', safetyFor(cast)].filter(Boolean).join('\n') : `Name of the place: ${item.name}.`,
-        ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(image => ({ role: 'photo', id, name: item.name, image }))] }),
+        ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(photo => ({ ...photo, id, name: item.name }))] }),
         containsMinors: lookIsChild && !!look || photos.length > 0 && !!story.minors,
     });
     const sheet = await keepDrawing(session, url);
@@ -114,7 +128,10 @@ export const drawPanel = (session: Session, id: string) => session.run(`panel:${
     need(panel.action.trim() ? null : isCover(id) ? 'Say what the picture shows first.' : 'Say what the picture shows in the storyboard first.');
     const plan = planOf(story, panel);
     const images = await Promise.all(referencesFor(story, panel).map(async ({ file, ...ref }) => ({ ...ref, image: await sendable(session.file, file) })));
-    const references = images.filter(r => r.image);
+    // The sheet is already a copy, so the real faces go along too. They stay on the device they were added on, and are left out elsewhere.
+    const faces = await Promise.all(facesFor(story, panel).map(async ({ member, face }) =>
+        ({ role: 'face' as const, id: member.id, name: member.name, fromPhoto: true, image: await closeUp(session, face.photo, face.head, 0.35) })));
+    const references = [...images, ...faces].filter(r => r.image);
     const fromPhoto = references.some(r => r.fromPhoto);
     const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
     const url = await api.drawPicture({

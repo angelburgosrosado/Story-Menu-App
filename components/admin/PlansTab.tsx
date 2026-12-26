@@ -4,11 +4,8 @@ import { Trash2 } from 'lucide-react';
 export const MONETIZABLE_FEATURES = [
     'Basic Art Styles',
     'Advanced Art Styles (e.g. Noir, Pixar, Anime)',
-    'Standard Generation Queue',
-    'Priority GPU Queue (Faster generation)',
     'Watermark Removal',
     'Commercial Usage Rights',
-    'Premium LLMs (e.g. Gemini Pro, Claude 3 Opus)',
     'Procedural Soundscapes (Dynamic audio)',
     'Synthesized Speech Narration',
     'Unified Book & PDF Export',

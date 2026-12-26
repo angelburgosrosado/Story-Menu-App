@@ -37,3 +37,11 @@ export async function spendTokens(email: string, amount: number, mayOverdraw = f
     );
     return rowCount > 0;
 }
+
+/** Returns tokens for a job that failed. */
+export async function refundTokens(email: string, amount: number): Promise<boolean> {
+    const pool = getDbPool();
+    if (!pool || !email) return false;
+    const { rowCount } = await pool.query('UPDATE users SET tokens = tokens + $2 WHERE LOWER(email) = LOWER($1)', [email, Math.ceil(amount)]);
+    return rowCount > 0;
+}

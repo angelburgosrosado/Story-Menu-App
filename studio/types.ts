@@ -11,6 +11,11 @@ export interface SetAside { file: string; fromPhoto: boolean; drawnFrom: string 
 
 export interface Photo { id: string; label: string; on: boolean }
 
+/** An area of a picture, as shares of its width and height */
+export interface Area { x: number; y: number; w: number; h: number }
+/** Where someone is in one of the photos */
+export interface Sighting { photo: string; head: Area; body: Area }
+
 /** Anything drawn from references: a person, an animal or a place. `sheet` is a file id. */
 interface Drawn {
     id: string;
@@ -26,7 +31,12 @@ interface Drawn {
 }
 /** Where someone from an earlier comic came from, and the drawing that shows how they look */
 export interface Reused { id: string; title: string; file: string; artStyle: string; fromPhoto: boolean }
-export interface CastMember extends Drawn { under18: boolean; reused?: Reused }
+export interface CastMember extends Drawn {
+    under18: boolean;
+    reused?: Reused;
+    /** Missing for people who were not found in a photo, or were found before the app looked for this */
+    seen?: Sighting[];
+}
 export interface Place extends Drawn { landmarks: string[] }
 
 /** The two ways a story can go once the reader has chosen */

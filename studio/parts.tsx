@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import type { Account } from './account';
 import type { ApiError, Providers } from './api';
+import { showPlans } from './billing';
 import type { Session, SessionView } from './session';
 import type { Step } from './types';
 
@@ -27,6 +28,7 @@ export const Problem: React.FC<{ error?: ApiError; signIn?: () => void; children
     <div className="notice" role="alert">
         <p>{error.message}</p>
         {error.status === 401 && signIn && <button type="button" className="btn" onClick={signIn}>Sign in</button>}
+        {error.status === 402 && <button type="button" className="btn" onClick={showPlans}>Plans and tokens</button>}
         {children}
     </div>
 ) : null;

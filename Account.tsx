@@ -27,7 +27,7 @@ interface AccountProps {
   } | null;
   onUserChange: (user: any | null) => void;
   onClose?: () => void;
-  onOpenCheckout?: (tier: 'Pro' | 'Enterprise') => void;
+  onOpenCheckout?: () => void;
   onOpenAdmin?: () => void;
   onOpenSettings?: () => void;
   onOpenAutomation?: () => void;
@@ -543,7 +543,7 @@ export const AccountPanel: React.FC<AccountProps & { onOpenAuth: () => void }> =
                 id="btn-creator-upgrade"
                 type="button"
                 onClick={() => {
-                  onOpenCheckout('Pro');
+                  onOpenCheckout();
                   setOpen(false);
                 }}
                 className={upgradeBtn}

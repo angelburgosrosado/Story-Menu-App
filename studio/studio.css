@@ -33,6 +33,10 @@
 .studio .tabs .tab-close { flex: none; width: 36px; padding: 0; display: grid; place-items: center; }
 .studio .tabs .tab-close:hover { color: var(--yellow); }
 .studio .tokens { height: 44px; display: flex; align-items: center; white-space: nowrap; }
+.studio .bar .me { display: flex; gap: 20px; min-width: 0; }
+.studio .who { display: flex; align-items: center; gap: 8px; height: 44px; min-width: 0; padding: 0; border: 0; background: none; font-weight: 600; cursor: pointer; }
+.studio .who:hover { color: var(--yellow); }
+.studio .who span { max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .studio .bar > .btn { margin-bottom: 4px; min-height: 36px; padding: 4px 14px; }
 
 /* Dashboard pages: the menu at the side */
@@ -43,8 +47,14 @@
 .studio .menu button:hover { background: var(--raised); color: var(--text); }
 .studio .menu button[aria-current] { background: var(--raised); color: var(--text); }
 .studio .menu button[aria-current] .icon { color: var(--yellow); }
-.studio .menu .foot-link { margin-top: auto; font-weight: 400; font-size: 15px; text-decoration: underline; }
+.studio .menu .leave { margin-top: auto; }
+.studio .points { list-style: disc; padding-left: 20px; }
+.studio .menu button:disabled { cursor: progress; }
 .studio .screen { min-width: 0; }
+
+/* Account */
+.studio main.account { max-width: 680px; margin: 0; }
+.studio .account .email { overflow-wrap: anywhere; }
 
 /* New comic */
 .studio main.desk { max-width: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) 348px; gap: 0; align-items: start; min-height: 100%; }
@@ -363,14 +373,14 @@
 }
 @media (max-width: 1000px) {
     .studio .bar { flex-wrap: wrap; height: auto; gap: 0 16px; }
-    .studio .bar > :is(.tokens, .btn) { margin-left: auto; }
+    .studio .bar > :is(.me, .btn) { margin-left: auto; }
     .studio .tabs { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
     .studio .tabs > span { flex: none; }
     .studio.hub { display: block; }
     .studio.hub .bar { position: static; }
     .studio .menu { position: static; height: auto; flex-direction: row; gap: 2px; padding: 6px 10px; overflow-x: auto; border: 0; border-bottom: 1px solid var(--well); scrollbar-width: none; }
     .studio .menu button { flex: none; }
-    .studio .menu .foot-link { margin: 0; }
+    .studio .menu .leave { margin: 0; }
     /* The line, then the settings, then everything to start from */
     .studio main.desk { display: flex; align-items: stretch; padding: 24px 0 0; }
     .studio .desk > :is(.work, .settings) { display: contents; }
@@ -398,6 +408,9 @@
     .studio :is(.split, .hero, .pair, .job, .card.place) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
+    .studio .who { width: 44px; justify-content: center; }
+    .studio .who span { display: none; }
+    .studio .bar .me { gap: 8px; }
     .studio main { padding: 22px 16px 32px; }
     .studio .work > * { margin: 0 16px 36px; }
     .studio .save-state { order: 4; flex: 1 0 100%; margin: 0; text-align: left; font-size: 14px; }
@@ -422,3 +435,25 @@
     .studio .sheet[aria-busy=true] > img { animation: studio-wait 1.6s ease-in-out infinite alternate; }
     @keyframes studio-wait { to { opacity: .45; } }
 }
+
+/* Plans and token packs. The website's price page uses the same lists (site.css) */
+.studio button.tokens { padding: 0; border: 0; background: none; cursor: pointer; }
+.studio button.tokens:hover { color: var(--yellow); }
+.studio :is(.plans, .packs) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.studio :is(.plans, .packs) > li { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.studio .plans h3 { margin: 0; }
+.studio .plans > .mine { border-color: var(--yellow); }
+.studio :is(.plans, .packs) :is(.btn, .confirm, .yours) { margin-top: auto; }
+.studio .yours { min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--yellow); }
+.studio .amount { color: var(--muted); }
+.studio .amount strong { color: var(--text); font-size: 30px; line-height: 1; margin-right: 4px; }
+.studio .spines { display: flex; align-items: flex-end; height: 56px; width: 100%; border-bottom: 3px solid var(--edge); }
+.studio .spines i { flex: 0 1 4px; height: 92%; margin-right: 1px; background: var(--blue); }
+.studio .spines i:nth-child(3n) { height: 100%; background: var(--yellow); }
+.studio .spines i:nth-child(5n + 2) { height: 84%; background: var(--text); }
+.studio .spines i:nth-child(7n + 4) { height: 96%; background: var(--pencil); }
+.studio .billing section { display: flex; flex-direction: column; gap: 16px; }
+.studio.plans-dialog { width: min(1100px, 94vw); min-height: 0; max-height: 92vh; overflow-y: auto; margin: auto; padding: 16px; border: 1px solid var(--edge); border-radius: 8px; }
+.studio.plans-dialog::backdrop { background: rgb(0 0 0 / 0.7); }
+.studio.plans-dialog > .btn { float: right; }
+@media (max-width: 760px) { .studio :is(.plans, .packs) { grid-template-columns: minmax(0, 1fr); } }

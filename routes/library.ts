@@ -54,7 +54,7 @@ export function createLibraryRouter({ requireUser, requireAccount, defaultPerson
         // The name is changed at Neon Auth. Classes and the admin screens read our own copy
         if (req.user.name && req.user.name !== me.display_name) await db.query('UPDATE users SET display_name = $2 WHERE id = $1', [me.id, req.user.name]);
         res.json({
-            id: me.id, email: me.email, displayName: req.user.name || me.display_name || '', image: req.user.image, emailVerified: req.user.emailVerified,
+            id: me.id, email: me.email, displayName: req.user.name || me.display_name || '', image: req.user.image, emailVerified: req.user.emailVerified, freeTokensWaiting: req.user.freeTokensWaiting,
             role: roleName(me, req.user.emailVerified), tier: me.tier || 'Free', tokenBalance: me.tokens, subscriptionId: me.subscription_id, paymentMethod: me.payment_method, createdAt: me.created_at, hasPassword: me.has_password,
         });
     }));

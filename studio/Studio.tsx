@@ -4,6 +4,8 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/comic-neue/700.css';
 import './studio.css';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { FREE_TOKENS } from '../checkoutPrices';
+import { ConfirmEmail } from '../ConfirmEmail';
 import { takeIdea } from '../homeIdea';
 import { Account, refreshAccount, signOut, useAccount } from './account';
 import { AccountPage } from './AccountPage';
@@ -168,6 +170,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
             </nav>}
             <div className="screen">
                 {gone && !account && <div className="strip"><p className="notice" role="status">Your account is deleted, with everything saved in it.</p></div>}
+                {account?.confirm && <ConfirmStrip account={account} />}
                 {error && <div className="strip"><Problem error={error} /></div>}
                 {page === 'ai' ? <AiServices providers={providers} failed={providersFailed} retry={loadProviders} />
                     : page === 'plans' && account !== undefined ? <Plans account={account} signIn={signIn} />
@@ -180,6 +183,17 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
                                         : <main aria-busy="true"><p role="status">Opening your Studio</p></main>}
             </div>
         </div>
+    );
+};
+
+/** For a new account: the free tokens wait until its email address is confirmed */
+const ConfirmStrip: React.FC<{ account: Account }> = ({ account }) => {
+    const [asked, setAsked] = useState(false);
+    return (
+        <div className="strip"><section className="notice confirm-email" aria-label="Confirm your email">
+            <p><strong>Confirm your email to get your {FREE_TOKENS} free tokens.</strong></p>
+            {asked ? <ConfirmEmail email={account.email} onDone={() => undefined} /> : <button type="button" className="btn main" onClick={() => setAsked(true)}>Email me a code</button>}
+        </section></div>
     );
 };
 

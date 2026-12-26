@@ -1,5 +1,7 @@
 /** The few database reads and writes that many parts of the server share. */
 import { getDbPool } from '../db';
+import type { DbPool } from '../db';
+import { freeTokensFor } from '../checkoutPrices';
 
 const emailList = (value: string | undefined) => (value || '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean);
 
@@ -27,14 +29,62 @@ export async function getRole(email: string): Promise<string | null> {
     return rows.length ? rows[0].role || 'viewer' : null;
 }
 
-/** Takes tokens in one step, so two requests at once can never spend the same ones. */
+const TODAY = "(NOW() AT TIME ZONE 'UTC')::date";
+
+/** Adds to one of today's totals, unless that would take it over the limit. One step, so requests at once can't slip past. */
+export async function countToday(what: string, amount: number, limit: number): Promise<boolean> {
+    const pool = getDbPool();
+    if (!pool || amount > limit) return false;
+    const { rows } = await pool.query(
+        `INSERT INTO daily_counts AS c (day, what, total) VALUES (${TODAY}, $1, $2)
+         ON CONFLICT (day, what) DO UPDATE SET total = c.total + $2 WHERE c.total + $2 <= $3 RETURNING total`,
+        [what, amount, limit]
+    );
+    return rows.length > 0;
+}
+
+/** A limit from the admin screens or the hosting settings. 0 is a limit too; anything that is not a number is not. */
+export async function getLimit(key: string, fallback: number): Promise<number> {
+    const value = (await getSavedSetting(key) || process.env[key.toUpperCase()] || '').trim();
+    return value && Number(value) >= 0 ? Number(value) : fallback;
+}
+
+/** What today's free tokens may cost us, in dollars, over all accounts that never paid. */
+const FREE_DAILY_LIMIT_USD = 10;
+const FREE_TOKENS_SPENT = 'free-tokens';
+
+/** Today's free tokens are used up. The person keeps theirs and can go on tomorrow. */
+export class DailyLimitReached extends Error {
+    constructor() { super('Today’s free drawing time is used up for everyone. Your tokens are safe: try again tomorrow, or get a token pack to go on now.'); }
+}
+
+/** The account, and whether any payment of theirs still stands */
+const findAccount = async (pool: DbPool, email: string) => (await pool.query(
+    `SELECT u.id, u.tokens, u.free_tokens_at, EXISTS (SELECT 1 FROM redeemed_payments p WHERE LOWER(p.email) = LOWER(u.email) AND p.reversed_at IS NULL) AS paid
+     FROM users u WHERE LOWER(u.email) = LOWER($1)`, [email])).rows[0];
+const uncountFree = (pool: DbPool, tokens: number) =>
+    pool.query(`UPDATE daily_counts SET total = GREATEST(0, total - $2) WHERE day = ${TODAY} AND what = $1`, [FREE_TOKENS_SPENT, tokens]);
+
+/**
+ * Takes tokens in one step, so two requests at once can never spend the same ones. False when there are too few.
+ * Accounts that never paid share a daily limit; past it this throws DailyLimitReached.
+ */
 export async function spendTokens(email: string, amount: number, mayOverdraw = false): Promise<boolean> {
     const pool = getDbPool();
     if (!pool || !email) return false;
+    const tokens = Math.ceil(amount);
+    const account = await findAccount(pool, email);
+    if (!account || (account.tokens < tokens && !mayOverdraw)) return false;
+    const limited = !account.paid && !mayOverdraw;
+    if (limited && !(await countToday(FREE_TOKENS_SPENT, tokens, freeTokensFor(await getLimit('free_daily_limit_usd', FREE_DAILY_LIMIT_USD))))) {
+        console.warn('[tokens] The daily limit for free tokens is reached. FREE_DAILY_LIMIT_USD changes it.');
+        throw new DailyLimitReached();
+    }
     const { rowCount } = await pool.query(
-        'UPDATE users SET tokens = tokens - $2 WHERE LOWER(email) = LOWER($1) AND (tokens >= $2 OR $3)',
-        [email, Math.ceil(amount), mayOverdraw]
+        'UPDATE users SET tokens = tokens - $2 WHERE id = $1 AND (tokens >= $2 OR $3)',
+        [account.id, tokens, mayOverdraw]
     );
+    if (!rowCount && limited) await uncountFree(pool, tokens);
     return rowCount > 0;
 }
 
@@ -42,6 +92,18 @@ export async function spendTokens(email: string, amount: number, mayOverdraw = f
 export async function refundTokens(email: string, amount: number): Promise<boolean> {
     const pool = getDbPool();
     if (!pool || !email) return false;
-    const { rowCount } = await pool.query('UPDATE users SET tokens = tokens + $2 WHERE LOWER(email) = LOWER($1)', [email, Math.ceil(amount)]);
+    const tokens = Math.ceil(amount);
+    const { rowCount } = await pool.query('UPDATE users SET tokens = tokens + $2 WHERE LOWER(email) = LOWER($1)', [email, tokens]);
+    if (rowCount && !(await findAccount(pool, email))?.paid) await uncountFree(pool, tokens);
     return rowCount > 0;
+}
+
+/** Whether an account may have one more look at a drawing, which costs no tokens but does cost us. */
+const FREE_LOOKS_A_DAY = 60;
+export async function mayLookForFree(email: string): Promise<boolean> {
+    const pool = getDbPool();
+    const account = pool && await findAccount(pool, email);
+    // Someone who came in with the admin password has no account
+    if (!account || account.paid) return true;
+    return !!account.free_tokens_at && countToday(`looks:${account.id}`, 1, FREE_LOOKS_A_DAY);
 }

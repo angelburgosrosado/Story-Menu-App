@@ -49,7 +49,7 @@ export const PrivacyPolicy = () => {
             <p><strong>Messages.</strong> What you write when you email us.</p>
 
             <h2>2. How we use it</h2>
-            <p>We use this information to make, save and share your comics, run your account, take payments, count tokens, send emails about your account such as password resets, answer you, prevent abuse, fix problems and meet legal duties. We do not use your photos or comics to train AI models of our own, or to advertise.</p>
+            <p>We use this information to make, save and share your comics, run your account, take payments, count tokens, send emails about your account such as confirmation codes and password resets, answer you, prevent abuse, fix problems and meet legal duties. We do not use your photos or comics to train AI models of our own, or to advertise.</p>
 
             <h2>3. AI companies that receive your content</h2>
             <p>Making a comic means sending parts of it to an AI company. It receives your words, and for some jobs the photos and drawings you chose for that job. We do not add your name or email address, but names you write in a story are sent as part of it. You can see and change which service does each job in the Studio.</p>
@@ -88,7 +88,7 @@ export const PrivacyPolicy = () => {
             <ul>
                 <li><strong>Comics and drawings</strong> stay until you delete them or your account. Drawings a comic no longer uses are cleared from time to time.</li>
                 <li><strong>Your account</strong> stays until you delete it.</li>
-                <li><strong>Payment and usage records</strong> can stay after the account is deleted, for as long as we need them for tax, accounting, refunds and disputes. They include your email address, and we also use them to give free tokens only once per person.</li>
+                <li><strong>Payment and usage records</strong> can stay after the account is deleted, for as long as we need them for tax, accounting, refunds and disputes. They include your email address, and we also use them to give free tokens only once per person. For that we also keep a scrambled form of each email address that received them.</li>
                 <li><strong>Backups and logs</strong> at our hosting companies can hold deleted information for a short time longer.</li>
             </ul>
 
@@ -150,7 +150,7 @@ export const TermsOfService = () => {
             <p>Also do not break into or overload the service, get around token limits, collect data from it automatically, resell access to it, identify people from their faces, remove marks that show a picture was made by AI, or use what it makes to train a competing AI model. The rules of the AI companies in our Privacy Policy apply to what you send them too.</p>
 
             <h2>6. Tokens</h2>
-            <p>AI features cost tokens. The Studio and the <a href="/pricing">price page</a> show what things cost. New accounts get {FREE_TOKENS} free tokens, once per person. Tokens do not expire while your account is open. They are not money, cannot be exchanged for cash, and cannot be moved to another account. If a drawing or another AI request fails, its tokens go back to your account. A drawing that works but is not what you hoped for still costs its tokens.</p>
+            <p>AI features cost tokens. The Studio and the <a href="/pricing">price page</a> show what things cost. New accounts get {FREE_TOKENS} free tokens, once per person, after confirming their email address. To keep them free we limit how many free tokens can be spent across the service in a day. When that limit is reached, accounts that have never paid keep their tokens and can use them again the next day. Tokens do not expire while your account is open. They are not money, cannot be exchanged for cash, and cannot be moved to another account. If a drawing or another AI request fails, its tokens go back to your account. A drawing that works but is not what you hoped for still costs its tokens.</p>
 
             <h2>7. Plans, renewal and cancelling</h2>
             <ul>

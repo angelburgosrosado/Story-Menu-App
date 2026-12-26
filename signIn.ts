@@ -8,6 +8,8 @@ export interface SignedInAccount {
     displayName: string;
     image: string;
     emailVerified: boolean;
+    /** True for a new account until its email address is confirmed */
+    freeTokensWaiting?: boolean;
     role: 'Creator' | 'Teacher' | 'Parent' | 'Student' | 'Admin';
     tier: string;
     tokenBalance: number;
@@ -29,6 +31,9 @@ const MESSAGES: Record<string, string> = {
     INVALID_EMAIL: 'Check the email address and try again.',
     PASSWORD_TOO_SHORT: 'Use a password with at least 8 characters.',
     PASSWORD_TOO_LONG: 'Use a shorter password.',
+    INVALID_OTP: 'That code is not right. Check it, or send a new one.',
+    OTP_EXPIRED: 'That code has expired. Send a new one.',
+    TOO_MANY_ATTEMPTS: 'That code was tried too often. Send a new one.',
     INVALID_TOKEN: 'That reset link has expired or was already used. Ask for a new one.',
 };
 
@@ -144,6 +149,18 @@ export async function signInWithEmail(email: string, password: string): Promise<
 
 export async function signUpWithEmail(name: string, email: string, password: string): Promise<SignedInAccount> {
     await call('/sign-up/email', { name: name.trim(), email: email.trim(), password });
+    return finish();
+}
+
+/** Emails a code to the address of whoever is signed in */
+export async function sendEmailCode(): Promise<void> {
+    await call('/email-otp/send-verification-otp', {});
+}
+
+/** Confirms the address with the code, which brings the free tokens */
+export async function confirmEmail(code: string): Promise<SignedInAccount> {
+    try { await call('/email-otp/verify-email', { otp: code }); }
+    catch (error: any) { if (error.code !== 'ALREADY_CONFIRMED') throw error; } // done in another tab
     return finish();
 }
 

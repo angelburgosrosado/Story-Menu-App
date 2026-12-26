@@ -74,7 +74,7 @@ export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => v
                     <legend className="display small">How long?</legend>
                     <div>{PANEL_COUNTS.map(n => <button key={n} type="button" aria-label={`${n} panels`} aria-pressed={panelCount === n} onClick={() => setPanelCount(n)}>{n}</button>)}</div>
                 </fieldset>
-                {!signedIn && <p className="free">New accounts get 100 free tokens, enough for a six-panel comic. No card needed.</p>}
+                {!signedIn && <p className="free">New accounts get 100 free tokens for confirming their email, enough for a six-panel comic. No card needed.</p>}
             </section>
 
             <section id="how">
@@ -117,7 +117,7 @@ export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => v
             <section id="price" className="box price">
                 <div className="stack">
                     <h2 className="display small">Your first comic is free</h2>
-                    <p>You start with 100 tokens. A drawing usually takes {picture}, so a six-panel comic with its cast and places takes about half. Editing the words yourself costs nothing.</p>
+                    <p>You start with 100 tokens once you confirm your email. A drawing usually takes {picture}, so a six-panel comic with its cast and places takes about half. Editing the words yourself costs nothing.</p>
                     <div className="buttons"><button type="button" className="btn main big" onClick={() => onNavigate(signedIn ? 'studio' : 'signup')}>{signedIn ? 'Open the Studio' : 'Create a free account'}</button><button type="button" className="btn big" onClick={() => onNavigate('pricing')}>See the prices</button></div>
                 </div>
                 <div className="gang">

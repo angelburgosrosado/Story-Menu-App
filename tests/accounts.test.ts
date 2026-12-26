@@ -437,7 +437,7 @@ describe('admin screens', () => {
     });
     it('change balances and remove an account with everything in it', async () => {
         const path = '/api/admin/customers/ben@example.com';
-        expect((await call('PUT', `${path}/tokens`, boss, { amount: 25 })).body.tokens).toBe(125);
+        expect((await call('PUT', `${path}/tokens`, boss, { amount: 25 })).body.tokens).toBe(25);
         expect((await call('POST', `${path}/tokens`, boss, { amount: 10, action: 'set' })).body.tokens).toBe(10);
         expect((await call('PUT', path, boss, { tier: 'Gold' })).status).toBe(200);
         expect((await call('GET', '/api/me', ben)).body).toMatchObject({ tier: 'Gold', tokenBalance: 10 });

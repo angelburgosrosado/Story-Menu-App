@@ -33,6 +33,10 @@
 .studio .tabs .tab-close { flex: none; width: 36px; padding: 0; display: grid; place-items: center; }
 .studio .tabs .tab-close:hover { color: var(--yellow); }
 .studio .tokens { height: 44px; display: flex; align-items: center; white-space: nowrap; }
+.studio .bar .me { display: flex; gap: 20px; min-width: 0; }
+.studio .who { display: flex; align-items: center; gap: 8px; height: 44px; min-width: 0; padding: 0; border: 0; background: none; font-weight: 600; cursor: pointer; }
+.studio .who:hover { color: var(--yellow); }
+.studio .who span { max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .studio .bar > .btn { margin-bottom: 4px; min-height: 36px; padding: 4px 14px; }
 
 /* Dashboard pages: the menu at the side */
@@ -44,7 +48,12 @@
 .studio .menu button[aria-current] { background: var(--raised); color: var(--text); }
 .studio .menu button[aria-current] .icon { color: var(--yellow); }
 .studio .menu .foot-link { margin-top: auto; font-weight: 400; font-size: 15px; text-decoration: underline; }
+.studio .menu button:disabled { cursor: progress; }
 .studio .screen { min-width: 0; }
+
+/* Account */
+.studio main.account { max-width: 680px; margin: 0; }
+.studio .account .email { overflow-wrap: anywhere; }
 
 /* New comic */
 .studio main.desk { max-width: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) 348px; gap: 0; align-items: start; min-height: 100%; }
@@ -353,7 +362,7 @@
 }
 @media (max-width: 1000px) {
     .studio .bar { flex-wrap: wrap; height: auto; gap: 0 16px; }
-    .studio .bar > :is(.tokens, .btn) { margin-left: auto; }
+    .studio .bar > :is(.me, .btn) { margin-left: auto; }
     .studio .tabs { order: 3; flex: 1 0 100%; overflow-x: auto; scrollbar-width: none; }
     .studio .tabs > span { flex: none; }
     .studio.hub { display: block; }
@@ -388,6 +397,9 @@
     .studio :is(.split, .hero, .pair, .job, .card.place) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
+    .studio .who { width: 44px; justify-content: center; }
+    .studio .who span { display: none; }
+    .studio .bar .me { gap: 8px; }
     .studio main { padding: 22px 16px 32px; }
     .studio .work > * { margin: 0 16px 36px; }
     .studio .save-state { order: 4; flex: 1 0 100%; margin: 0; text-align: left; font-size: 14px; }

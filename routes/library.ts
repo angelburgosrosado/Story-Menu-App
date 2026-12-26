@@ -44,11 +44,16 @@ export function createLibraryRouter({ requireUser, requireAccount, defaultPerson
 
     // ── Profile and tokens ──
     router.get('/me', requireAccount, handle(async (db, req, res) => {
-        const { rows } = await db.query('SELECT id, email, display_name, role, tier, tokens, subscription_id, payment_method, created_at FROM users WHERE id = $1', [req.user.id]);
+        const { rows } = await db.query(
+            `SELECT id, email, display_name, role, tier, tokens, subscription_id, payment_method, created_at,
+                EXISTS (SELECT 1 FROM neon_auth.account c JOIN neon_auth."user" a ON a.id = c."userId" WHERE LOWER(a.email) = LOWER(users.email) AND c.password IS NOT NULL) AS has_password
+             FROM users WHERE id = $1`, [req.user.id]);
         const me = rows[0];
+        // The name is changed at Neon Auth. Classes and the admin screens read our own copy
+        if (req.user.name && req.user.name !== me.display_name) await db.query('UPDATE users SET display_name = $2 WHERE id = $1', [me.id, req.user.name]);
         res.json({
             id: me.id, email: me.email, displayName: req.user.name || me.display_name || '', image: req.user.image, emailVerified: req.user.emailVerified,
-            role: roleName(me, req.user.emailVerified), tier: me.tier || 'Free', tokenBalance: me.tokens, subscriptionId: me.subscription_id, paymentMethod: me.payment_method, createdAt: me.created_at,
+            role: roleName(me, req.user.emailVerified), tier: me.tier || 'Free', tokenBalance: me.tokens, subscriptionId: me.subscription_id, paymentMethod: me.payment_method, createdAt: me.created_at, hasPassword: me.has_password,
         });
     }));
     router.get('/user/tokens', requireUser, handle(async (db, req, res) => {

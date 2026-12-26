@@ -40,6 +40,27 @@ describe('sign-in', () => {
         expect(String(url)).toBe(`${neonAuthUrl()}/${path}`);
         expect(JSON.parse(init.body)).toEqual(sent);
     });
+    describe('changing a profile', () => {
+        const change = (path: string, sent: object) => fetch(`${base}/api/auth/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://story.menu' }, body: JSON.stringify(sent) });
+        const passedOn = () => JSON.parse((neon.mock.calls[0] as any)[1].body);
+        beforeEach(() => { neon.mockResolvedValue(new Response('{"status":true,"token":"secret"}', { headers: { 'Content-Type': 'application/json' } })); });
+
+        it('passes on the name, tidied, and nothing else', async () => {
+            expect((await change('update-user', { name: '  Robin   Reader ', image: 'https://elsewhere.example/x.png', role: 'admin' })).status).toBe(200);
+            expect(passedOn()).toEqual({ name: 'Robin Reader' });
+        });
+        it.each(['', '   ', 'x'.repeat(81), 7, undefined])('refuses %j as a name', async name => {
+            const res = await change('update-user', { name });
+            expect(res.status).toBe(400);
+            expect((await res.json()).code).toBe('INVALID_NAME');
+            expect(neon).not.toHaveBeenCalled();
+        });
+        it('always signs out the other devices with a new password', async () => {
+            const res = await change('change-password', { currentPassword: 'a', newPassword: 'b', revokeOtherSessions: false });
+            expect(await res.json()).toEqual({ status: true });
+            expect(passedOn()).toEqual({ currentPassword: 'a', newPassword: 'b', revokeOtherSessions: true });
+        });
+    });
     it('answers for nothing else, and not for other websites', async () => {
         expect((await fetch(`${base}/api/auth/admin/list-users`)).status).toBe(404);
         expect((await fetch(`${base}/api/auth/constructor`)).status).toBe(404);

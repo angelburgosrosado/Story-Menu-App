@@ -309,5 +309,7 @@ export const setUser = (user: string | null) => {
     currentUser = user;
     for (const session of [...open.values()]) session.adopt();
 };
+/** Sends what is not in the account yet, before signing out. What can't be sent stays in this browser. */
+export const syncAll = () => Promise.all([...open.values()].map(session => session.sync()));
 /** Forgets open stories, so the next person on this browser cannot see them */
 export const closeAll = () => open.clear();

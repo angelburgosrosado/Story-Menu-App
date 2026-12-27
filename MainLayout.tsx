@@ -10,6 +10,7 @@ import { PrivacyPolicy, TermsOfService, CookiePolicy, DMCA } from './LegalPages'
 import { SiteShell } from './SiteShell';
 import { PricingPage } from './PricingPage';
 import { cameBack } from './studio/billing';
+import { countPage } from './visits';
 
 type View = 'home' | 'pricing' | 'studio' | 'privacy' | 'terms' | 'cookies' | 'dmca' | 'signup' | 'login' | 'forgot' | 'reset';
 
@@ -31,6 +32,8 @@ export const MainLayout = () => {
         window.addEventListener('navigate-home', goHome);
         return () => window.removeEventListener('navigate-home', goHome);
     }, []);
+
+    useEffect(() => countPage(currentView, !!viewAfterSignIn() || cameBack), [currentView]);
 
     const go = (view: string) => {
         setCurrentView(view as View);

@@ -80,6 +80,8 @@ class ErrorTracker {
         });
 
         const statusCode = err.statusCode || err.status || 500;
+        // The visitor gets no details, but the alert should have them
+        if (statusCode >= 500) res.locals.problem = err.message;
         res.status(statusCode).json({
             error: statusCode === 500 ? 'Internal server error' : err.message,
             requestId: req.requestId,

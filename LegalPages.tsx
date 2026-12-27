@@ -45,7 +45,8 @@ export const PrivacyPolicy = () => {
             <p><strong>Your photos.</strong> The Studio keeps original photos in your browser, on the device you added them on. It does not save them to your account. Drawings made from a photo are saved to your account, along with written descriptions of the people in it, such as their hair, build and clothes.</p>
             <p><strong>Payments.</strong> Stripe collects your card details on its own pages. We never see your full card number. We keep your plan, your token balance, Stripe’s customer and payment numbers, and the dates and amounts of tokens you bought.</p>
             <p><strong>How you use the AI features.</strong> For each request we record your email address, the kind of job, the AI model, its size and cost, and the time.</p>
-            <p><strong>Technical information.</strong> Our servers and hosting company handle your IP address, browser type, the pages and features requested, and errors. We use this to run the site, limit abuse and fix problems.</p>
+            <p><strong>Technical information.</strong> Our servers and hosting company handle your IP address, browser type, the pages and features requested, and errors. When a page breaks, it sends us a short description of the error. We use this to run the site, limit abuse and fix problems.</p>
+            <p><strong>Visit counts.</strong> We count how many times our pages are opened, and keep only the totals for each day. We do not use cookies for this, and the totals do not show who visited.</p>
             <p><strong>Messages.</strong> What you write when you email us.</p>
 
             <h2>2. How we use it</h2>
@@ -208,6 +209,7 @@ export const CookiePolicy = () => {
             <ul>
                 <li>We use cookies only to sign you in and keep you signed in.</li>
                 <li>We do not use analytics, advertising, social media or tracking cookies, and we do not allow other companies to set them on our pages.</li>
+                <li>We count how many times our pages are opened, as totals for each day. This uses no cookies and stores nothing in your browser.</li>
                 <li>Your browser also stores your work and settings on your device, so that the Studio can function.</li>
             </ul>
 

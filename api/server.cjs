@@ -38,7 +38,7 @@ var require_main = __commonJS({
     var fs4 = require("fs");
     var path5 = require("path");
     var os2 = require("os");
-    var crypto15 = require("crypto");
+    var crypto16 = require("crypto");
     var TIPS = [
       "\u25C8 encrypted .env [www.dotenvx.com]",
       "\u25C8 secrets for agents [www.dotenvx.com]",
@@ -282,7 +282,7 @@ var require_main = __commonJS({
       const authTag = ciphertext.subarray(-16);
       ciphertext = ciphertext.subarray(12, -16);
       try {
-        const aesgcm = crypto15.createDecipheriv("aes-256-gcm", key, nonce);
+        const aesgcm = crypto16.createDecipheriv("aes-256-gcm", key, nonce);
         aesgcm.setAuthTag(authTag);
         return `${aesgcm.update(ciphertext)}${aesgcm.final()}`;
       } catch (error) {
@@ -3443,14 +3443,14 @@ function takeTraceHeaders(headers) {
   return taken;
 }
 function withoutTraceHeaders(middleware) {
-  return (request, next, ctx) => {
+  return (request, next2, ctx) => {
     const headers = new Headers(request.headers);
     const traceHeaders = takeTraceHeaders(headers);
     return middleware({ ...request, headers }, (inner) => {
       const restored = new Headers(inner.headers);
       for (const [name, value] of traceHeaders)
         restored.set(name, value);
-      return next({ ...inner, headers: restored });
+      return next2({ ...inner, headers: restored });
     }, ctx);
   };
 }
@@ -3939,12 +3939,12 @@ function truncateToolResultContent(blocks, limit2, sizeOf) {
   const kept = [];
   let size = 2;
   for (const block of blocks) {
-    const next = size + (kept.length === 0 ? 0 : 1) + sizeOf(block);
-    if (next > limit2) {
+    const next2 = size + (kept.length === 0 ? 0 : 1) + sizeOf(block);
+    if (next2 > limit2) {
       break;
     }
     kept.push(block);
-    size = next;
+    size = next2;
   }
   return { json: "[" + kept.join(",") + "]", size, truncated: kept.length < blocks.length };
 }
@@ -4612,14 +4612,14 @@ function createMiddlewareContext(options, client, requestURL) {
     }
   };
 }
-function requestThroughNext(client, options, built, request, next) {
+function requestThroughNext(client, options, built, request, next2) {
   const send2 = (attempt) => {
     const headers = new Headers(request.headers);
     attempt.headers.forEach((value, name) => {
       if (headers.get(name) === built.get(name))
         headers.set(name, value);
     });
-    return next({ ...request, headers, signal: attempt.signal ?? null });
+    return next2({ ...request, headers, signal: attempt.signal ?? null });
   };
   const props = client["makeRequest"]({ ...options, body: void 0, signal: request.signal, __middleware: [send2] }, null, void 0);
   return new APIPromise(client, props.then((props2) => ({ ...props2, options: { ...props2.options, __span: void 0 } })));
@@ -4658,16 +4658,16 @@ function applyMiddleware(fetchFn, middleware, options, client) {
     const built = new Headers(request.headers);
     const ctx = createMiddlewareContext(options, client, request.url);
     if (client && options) {
-      ctx._request = (request2, next2) => requestThroughNext(client, options, built, request2, next2);
+      ctx._request = (request2, next3) => requestThroughNext(client, options, built, request2, next3);
       ctx._streamIdleTimeout = options.streamIdleTimeout === void 0 ? client.streamIdleTimeout : options.streamIdleTimeout;
     }
-    let next = fetchStep;
+    let next2 = fetchStep;
     for (let i = middleware.length - 1; i >= 0; i--) {
       const mw = middleware[i];
-      const nextInner = next;
-      next = async (req) => mw(req, nextInner, ctx);
+      const nextInner = next2;
+      next2 = async (req) => mw(req, nextInner, ctx);
     }
-    return next(request);
+    return next2(request);
   };
 }
 var init_middleware = __esm({
@@ -7954,13 +7954,13 @@ var uuid4;
 var init_uuid = __esm({
   "node_modules/@anthropic-ai/sdk/internal/utils/uuid.mjs"() {
     uuid4 = function() {
-      const { crypto: crypto15 } = globalThis;
-      if (crypto15?.randomUUID) {
-        uuid4 = crypto15.randomUUID.bind(crypto15);
-        return crypto15.randomUUID();
+      const { crypto: crypto16 } = globalThis;
+      if (crypto16?.randomUUID) {
+        uuid4 = crypto16.randomUUID.bind(crypto16);
+        return crypto16.randomUUID();
       }
       const u8 = new Uint8Array(1);
-      const randomByte = crypto15 ? () => crypto15.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
+      const randomByte = crypto16 ? () => crypto16.getRandomValues(u8)[0] : () => Math.random() * 255 & 255;
       return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (+c ^ randomByte() & 15 >> +c / 4).toString(16));
     };
   }
@@ -8684,8 +8684,8 @@ var init_SessionToolRunner = __esm({
           finished.catch(() => {
           });
           try {
-            for (let next = await results.next(); !next.done && !this.signal.aborted; next = await results.next()) {
-              yield next.value;
+            for (let next2 = await results.next(); !next2.done && !this.signal.aborted; next2 = await results.next()) {
+              yield next2.value;
             }
             if (run2.refusal && !this.signal.aborted)
               throw run2.refusal;
@@ -9749,15 +9749,15 @@ async function walkTrusted(path5) {
   for (let name = rest.shift(); name !== void 0; name = rest.shift()) {
     if (++steps > MAX_STEPS)
       throw osError("ELOOP");
-    const next = path2.join(at, name);
+    const next2 = path2.join(at, name);
     if (name === "..")
       ups.push(at + path2.sep + name);
-    const target = name === ".." ? void 0 : await readLink(next);
+    const target = name === ".." ? void 0 : await readLink(next2);
     if (target === void 0) {
-      at = await longPath(next);
+      at = await longPath(next2);
       continue;
     }
-    if (links.push(next) > MAX_TRUSTED_LINKS)
+    if (links.push(next2) > MAX_TRUSTED_LINKS)
       throw osError("ELOOP");
     if (path2.isAbsolute(target))
       at = path2.parse(target).root;
@@ -12388,7 +12388,7 @@ async function readMedia(root, rel, filePath, size, mediaType, ctx) {
 async function sniffMediaType(root, rel, filePath) {
   const { value: real } = await root.pathForSubprocess(rel);
   const extensions = [filePath, real].map((name) => path2.extname(name).toLowerCase());
-  if (!extensions.some((extension) => MEDIA_EXTENSIONS.includes(extension)))
+  if (!extensions.some((extension2) => MEDIA_EXTENSIONS.includes(extension2)))
     return void 0;
   const start = await root.readStream(rel, async ({ chunks }) => {
     for await (const chunk of chunks)
@@ -12599,18 +12599,18 @@ function nameRegExp(glob) {
 function unmatchedParts(parts, names) {
   let lengths = /* @__PURE__ */ new Set([0]);
   for (const name of names) {
-    const next = /* @__PURE__ */ new Set();
+    const next2 = /* @__PURE__ */ new Set();
     for (const length of lengths) {
       const part = parts[length];
       if (part === "**") {
         lengths.add(length + 1);
         if (!name.startsWith("."))
-          next.add(length);
+          next2.add(length);
       } else if (part?.test(name)) {
-        next.add(length + 1);
+        next2.add(length + 1);
       }
     }
-    lengths = next;
+    lengths = next2;
   }
   return [...lengths].map((length) => parts.length - length);
 }
@@ -15377,15 +15377,15 @@ var init_parser = __esm({
 
 // node_modules/@anthropic-ai/sdk/internal/message-stream-utils.mjs
 function withLazyInput(prev, jsonBuf) {
-  const next = {};
+  const next2 = {};
   for (const key of Object.keys(prev)) {
     if (key !== "input")
-      next[key] = prev[key];
+      next2[key] = prev[key];
   }
-  Object.defineProperty(next, JSON_BUF_PROPERTY, { value: jsonBuf, enumerable: false, writable: true });
+  Object.defineProperty(next2, JSON_BUF_PROPERTY, { value: jsonBuf, enumerable: false, writable: true });
   let input;
   let parsed = false;
-  Object.defineProperty(next, "input", {
+  Object.defineProperty(next2, "input", {
     enumerable: true,
     configurable: true,
     get() {
@@ -15396,7 +15396,7 @@ function withLazyInput(prev, jsonBuf) {
       return input;
     }
   });
-  return next;
+  return next2;
 }
 var JSON_BUF_PROPERTY;
 var init_message_stream_utils = __esm({
@@ -16716,18 +16716,18 @@ var init_ResumedTurn = __esm({
         }
         /** The body of the request that resumes a turn started with `body`. */
         nextBody(body) {
-          const next = {
+          const next2 = {
             ...body,
             resumption: { ...body.resumption, type: "enabled", token: resumptionToken(this.message) }
           };
           if (__classPrivateFieldGet(this, _ResumedTurn_content, "f").length) {
             const content = __classPrivateFieldGet(this, _ResumedTurn_content, "f");
             const end = joinLastTurn([...body.messages.slice(-1), { role: "assistant", content }]);
-            next.messages = [...body.messages.slice(0, -1), ...end];
+            next2.messages = [...body.messages.slice(0, -1), ...end];
           }
           if (__classPrivateFieldGet(this, _ResumedTurn_container, "f"))
-            next.container = withContainerID(body.container, __classPrivateFieldGet(this, _ResumedTurn_container, "f").id);
-          return next;
+            next2.container = withContainerID(body.container, __classPrivateFieldGet(this, _ResumedTurn_container, "f").id);
+          return next2;
         }
       }
       _ResumedTurn_limits = /* @__PURE__ */ new WeakMap(), _ResumedTurn_request = /* @__PURE__ */ new WeakMap(), _ResumedTurn_content = /* @__PURE__ */ new WeakMap(), _ResumedTurn_container = /* @__PURE__ */ new WeakMap(), _ResumedTurn_iterations = /* @__PURE__ */ new WeakMap(), _ResumedTurn_usageByModel = /* @__PURE__ */ new WeakMap(), _ResumedTurn_resumesTaken = /* @__PURE__ */ new WeakMap();
@@ -30477,7 +30477,7 @@ var init_BetaToolRunner = __esm({
                 yield* __classPrivateFieldGet(this, _BetaToolRunner_instances, "m", _BetaToolRunner_send).call(this, __classPrivateFieldGet(this, _BetaToolRunner_thread, "f"));
                 const callerMessages = __classPrivateFieldGet(this, _BetaToolRunner_messagesWithoutReply, "f");
                 __classPrivateFieldSet(this, _BetaToolRunner_messagesWithoutReply, void 0, "f");
-                const next = await __classPrivateFieldGet(this, _BetaToolRunner_instances, "m", _BetaToolRunner_withToolRunnerSpan).call(this, async () => {
+                const next2 = await __classPrivateFieldGet(this, _BetaToolRunner_instances, "m", _BetaToolRunner_withToolRunnerSpan).call(this, async () => {
                   let toAnswer;
                   if (!__classPrivateFieldGet(this, _BetaToolRunner_mutated, "f")) {
                     const message = await __classPrivateFieldGet(this, _BetaToolRunner_message, "f");
@@ -30517,9 +30517,9 @@ var init_BetaToolRunner = __esm({
                   }
                   return "continue";
                 });
-                if (next === "retry")
+                if (next2 === "retry")
                   continue;
-                if (next === "stop") {
+                if (next2 === "stop") {
                   yield* __classPrivateFieldGet(this, _BetaToolRunner_instances, "m", _BetaToolRunner_compactAfterFinalTurn).call(this);
                   break;
                 }
@@ -41826,6 +41826,20 @@ CREATE TABLE IF NOT EXISTS daily_counts (
     PRIMARY KEY (day, what)
 );
 
+-- What broke, once per problem per day (alerts.ts)
+CREATE TABLE IF NOT EXISTS problems (
+    id SERIAL PRIMARY KEY,
+    day DATE NOT NULL,
+    what TEXT NOT NULL,
+    place TEXT NOT NULL,
+    from_browser BOOLEAN NOT NULL DEFAULT FALSE,
+    times INT NOT NULL DEFAULT 1,
+    first_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    emailed_at TIMESTAMPTZ,
+    UNIQUE (day, what, place, from_browser)
+);
+
 -- CHANGES TO TABLES THAT ALREADY EXIST
 -- Free tokens for accounts made from now on. Balances people already have stay as they are.
 ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 100;
@@ -42925,10 +42939,80 @@ var init_store = __esm({
   }
 });
 
+// alerts.ts
+async function sendAlert({ what, where, fromBrowser }, day) {
+  const text4 = [
+    `${what}`,
+    "",
+    `Where: ${where}${fromBrowser ? " (reported by a visitor\u2019s browser)" : ""}`,
+    "",
+    "You get one email a day about the same problem. How often it happened, and any other problems, are at https://www.story.menu/admin"
+  ].join("\n");
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      signal: AbortSignal.timeout(8e3),
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+        // Resend sends one email per key a day, also when several servers ask and the database cannot keep count
+        "Idempotency-Key": `alert-${day}-${import_crypto3.default.createHash("sha256").update(what + where).digest("hex").slice(0, 32)}`
+      },
+      body: JSON.stringify({ from: "Story.Menu alerts <alerts@story.menu>", to: [alertAddress()], subject: `Story.Menu problem: ${what.slice(0, 80)}`, text: text4 })
+    });
+    if (!res.ok) console.error(`[alerts] The email was not sent (${res.status}).`);
+    return res.ok;
+  } catch (e) {
+    console.error("[alerts] The email was not sent:", e.message);
+    return false;
+  }
+}
+async function reportProblem(problem) {
+  const { fromBrowser = false, emailAfter = 1 } = problem;
+  const what = tidyText(problem.what) || "Something went wrong", where = tidyText(problem.where, 120);
+  const day = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  try {
+    const pool = getDbPool();
+    if (!pool) return;
+    const { rows: [noted] } = await pool.query(
+      `INSERT INTO problems AS p (day, what, place, from_browser)
+             SELECT $1::date, $2, $3, $4 WHERE (SELECT COUNT(*) FROM problems WHERE day = $1::date AND from_browser = $4) < ${PROBLEMS_PER_DAY}
+                OR EXISTS (SELECT 1 FROM problems WHERE day = $1::date AND what = $2 AND place = $3 AND from_browser = $4)
+             ON CONFLICT (day, what, place, from_browser) DO UPDATE SET times = p.times + 1, last_at = NOW() RETURNING id, times, emailed_at`,
+      [day, what, where, fromBrowser]
+    );
+    if (noted?.times === 1) await pool.query(`DELETE FROM problems WHERE last_at < NOW() - INTERVAL '${KEPT_FOR}'`);
+    if (!noted || noted.emailed_at || noted.times < emailAfter || !alertsOn()) return;
+    const claimed = await pool.query("UPDATE problems SET emailed_at = NOW() WHERE id = $1 AND emailed_at IS NULL", [noted.id]);
+    if (!claimed.rowCount) return;
+    const allowed = (!fromBrowser || await countToday("alert-emails-browser", 1, BROWSER_EMAILS_PER_DAY)) && await countToday("alert-emails", 1, EMAILS_PER_DAY);
+    if (!allowed || !await sendAlert({ what, where, fromBrowser }, day)) await pool.query("UPDATE problems SET emailed_at = NULL WHERE id = $1", [noted.id]);
+  } catch (e) {
+    console.error("[alerts] A problem could not be written down:", e.message);
+    if (alertsOn()) await sendAlert({ what: "The database is not answering", where: "Accounts, saved comics and payments" }, day);
+  }
+}
+var import_crypto3, EMAILS_PER_DAY, BROWSER_EMAILS_PER_DAY, PROBLEMS_PER_DAY, KEPT_FOR, tidyText, tidyPath, alertAddress, alertsOn;
+var init_alerts = __esm({
+  "alerts.ts"() {
+    import_crypto3 = __toESM(require("crypto"), 1);
+    init_db();
+    init_store();
+    EMAILS_PER_DAY = 5;
+    BROWSER_EMAILS_PER_DAY = 2;
+    PROBLEMS_PER_DAY = 200;
+    KEPT_FOR = "90 days";
+    tidyText = (text4, max = 200) => String(text4 ?? "").replace(/https?:\/\/\S+/gi, "[link]").replace(/\S+@\S+/g, "[email]").replace(/\b\w+_\w*\d\w{6,}\b/g, "[id]").replace(/[\w-]{24,}/g, (id) => /\d|-/.test(id) ? "[id]" : id).replace(/\s+/g, " ").trim().slice(0, max);
+    tidyPath = (path5) => String(path5 ?? "").split("?")[0].split("/").map((part) => part.length > 40 || part.length > 8 && /\d/.test(part) ? ":id" : part).join("/").replace(/^\/read\/.+/, "/read/:id").slice(0, 100);
+    alertAddress = () => process.env.ALERT_EMAIL || "admin@story.menu";
+    alertsOn = () => !!process.env.RESEND_API_KEY;
+  }
+});
+
 // middleware/rateLimit.ts
 function rateLimit(config) {
   const { windowMs, max, message = "Too many requests" } = config;
-  return (req, res, next) => {
+  return (req, res, next2) => {
     const key = `${req.ip}:${req.path}`;
     const storeKey = req.path;
     if (!stores.has(storeKey)) {
@@ -42939,7 +43023,7 @@ function rateLimit(config) {
     const entry = store.get(key);
     if (!entry || now - entry.windowStart > windowMs) {
       store.set(key, { count: 1, windowStart: now });
-      return next();
+      return next2();
     }
     entry.count++;
     if (entry.count > max) {
@@ -42947,7 +43031,7 @@ function rateLimit(config) {
       res.set("Retry-After", String(retryAfter));
       return res.status(429).json({ error: message, retryAfter });
     }
-    next();
+    next2();
   };
 }
 function getRateLimitStores() {
@@ -43068,7 +43152,9 @@ async function addTokens(paymentId, customer, tokens) {
   );
   if (rowCount) return;
   const { rows } = await pool.query("SELECT 1 FROM redeemed_payments WHERE payment_id = $1", [paymentId]);
-  if (!rows.length) console.error(`[billing] ${paymentId} was paid by ${customer}, who has no account here. Refund it in Stripe.`);
+  if (rows.length) return;
+  console.error(`[billing] ${paymentId} was paid by ${customer}, who has no account here. Refund it in Stripe.`);
+  await reportProblem({ what: "A payment came in from someone without an account. Find it in Stripe and refund it.", where: "Payments" });
 }
 async function takeBackTokens(paymentId) {
   await database().query(
@@ -43225,6 +43311,7 @@ var init_billing = __esm({
     import_stripe = __toESM(require("stripe"), 1);
     init_db();
     init_checkoutPrices();
+    init_alerts();
     init_rateLimit();
     idOf = (thing) => (typeof thing === "string" ? thing : thing?.id) || "";
     database = () => {
@@ -43249,6 +43336,7 @@ var init_billing = __esm({
         event = stripe.webhooks.constructEvent(req.rawBody || req.body, req.headers["stripe-signature"], process.env.STRIPE_WEBHOOK_SECRET);
       } catch (error) {
         console.error("[billing] A message was not signed by Stripe:", error.message);
+        if (req.headers["stripe-signature"]) await reportProblem({ what: "A payment message did not carry Stripe\u2019s signature. If payments stop arriving, check STRIPE_WEBHOOK_SECRET.", where: "Payments", emailAfter: 3 });
         return res.status(400).json({ error: "The signature does not match" });
       }
       try {
@@ -43698,12 +43786,12 @@ function isValidUuid(val) {
   return UUID_REGEX.test(val);
 }
 function hashPassword(password, salt) {
-  return import_crypto6.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+  return import_crypto7.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
 }
-var import_crypto6, memoryDb3, UUID_REGEX;
+var import_crypto7, memoryDb3, UUID_REGEX;
 var init_admin_helpers = __esm({
   "admin-helpers.ts"() {
-    import_crypto6 = __toESM(require("crypto"), 1);
+    import_crypto7 = __toESM(require("crypto"), 1);
     init_store();
     memoryDb3 = {};
     UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43719,12 +43807,12 @@ __export(admin_users_exports, {
 function setMemoryDb4(db) {
   memoryDb4 = db;
 }
-var import_express10, import_crypto7, router5, memoryDb4, customerRoute, CUSTOMER, changeTokens, admin_users_default;
+var import_express10, import_crypto8, router5, memoryDb4, customerRoute, CUSTOMER, changeTokens, admin_users_default;
 var init_admin_users = __esm({
   "routes/admin-users.ts"() {
     import_express10 = require("express");
     init_db();
-    import_crypto7 = __toESM(require("crypto"), 1);
+    import_crypto8 = __toESM(require("crypto"), 1);
     init_deleteAccount();
     init_admin_helpers();
     router5 = (0, import_express10.Router)();
@@ -43749,7 +43837,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto7.default.randomBytes(16).toString("hex");
+        const salt = import_crypto8.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -43853,7 +43941,7 @@ var init_admin_users = __esm({
       const { username, password } = req.body;
       if (!username || !password) return res.status(400).json({ error: "Missing username or password" });
       try {
-        const salt = import_crypto7.default.randomBytes(16).toString("hex");
+        const salt = import_crypto8.default.randomBytes(16).toString("hex");
         const hash = hashPassword(password, salt);
         if (isDatabaseConnected()) {
           const pool = getDbPool();
@@ -43900,12 +43988,12 @@ __export(admin_content_exports, {
 function setMemoryDb5(db) {
   memoryDb5 = db;
 }
-var import_express11, import_crypto8, router6, memoryDb5, admin_content_default;
+var import_express11, import_crypto9, router6, memoryDb5, admin_content_default;
 var init_admin_content = __esm({
   "routes/admin-content.ts"() {
     import_express11 = require("express");
     init_db();
-    import_crypto8 = __toESM(require("crypto"), 1);
+    import_crypto9 = __toESM(require("crypto"), 1);
     init_admin_constants();
     init_store();
     router6 = (0, import_express11.Router)();
@@ -44023,7 +44111,7 @@ var init_admin_content = __esm({
     });
     router6.post("/flows", async (req, res) => {
       const { id, slug, title, short_description, best_for, output_hint, related_formats, visibility_state, show_in_onboarding, featured, sort_order } = req.body;
-      const itemId = id || import_crypto8.default.randomUUID();
+      const itemId = id || import_crypto9.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44123,7 +44211,7 @@ var init_admin_content = __esm({
     });
     router6.post("/goals", async (req, res) => {
       const { id, slug, title, short_description, category, tags, related_formats, related_creator_flows, importance, visibility_state, show_in_wizard, show_in_homeschool, show_in_teacher_flows, featured, sort_order } = req.body;
-      const itemId = id || import_crypto8.default.randomUUID();
+      const itemId = id || import_crypto9.default.randomUUID();
       const data = {
         id: itemId,
         slug: slug || title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44237,7 +44325,7 @@ var init_admin_content = __esm({
     });
     router6.post("/usage-modes", async (req, res) => {
       const { label, slug, shortDescription, generationBehaviorHint, safetyNotes, visibleInWizard, sortOrder, status } = req.body;
-      const id = import_crypto8.default.randomUUID();
+      const id = import_crypto9.default.randomUUID();
       const data = {
         id,
         slug: slug || label.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44317,7 +44405,7 @@ var init_admin_content = __esm({
     });
     router6.post("/glossary", async (req, res) => {
       const body = req.body;
-      const id = import_crypto8.default.randomUUID();
+      const id = import_crypto9.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.sourceTerm.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44432,12 +44520,12 @@ __export(admin_creative_exports, {
 function setMemoryDb6(db) {
   memoryDb6 = db;
 }
-var import_express12, import_crypto9, router7, memoryDb6, admin_creative_default;
+var import_express12, import_crypto10, router7, memoryDb6, admin_creative_default;
 var init_admin_creative = __esm({
   "routes/admin-creative.ts"() {
     import_express12 = require("express");
     init_db();
-    import_crypto9 = __toESM(require("crypto"), 1);
+    import_crypto10 = __toESM(require("crypto"), 1);
     init_ai();
     init_admin_constants();
     router7 = (0, import_express12.Router)();
@@ -44458,7 +44546,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/voices", async (req, res) => {
       const body = req.body;
-      const id = import_crypto9.default.randomUUID();
+      const id = import_crypto10.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.displayName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44559,7 +44647,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/soundtracks", async (req, res) => {
       const body = req.body;
-      const id = import_crypto9.default.randomUUID();
+      const id = import_crypto10.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44644,7 +44732,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/languages", async (req, res) => {
       const body = req.body;
-      const id = import_crypto9.default.randomUUID();
+      const id = import_crypto10.default.randomUUID();
       const data = {
         id,
         code: body.code,
@@ -44736,7 +44824,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/styles", async (req, res) => {
       const body = req.body;
-      const id = import_crypto9.default.randomUUID();
+      const id = import_crypto10.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44829,7 +44917,7 @@ var init_admin_creative = __esm({
     });
     router7.post("/prompt-templates", async (req, res) => {
       const body = req.body;
-      const id = import_crypto9.default.randomUUID();
+      const id = import_crypto10.default.randomUUID();
       const data = {
         id,
         slug: body.slug || body.title.toLowerCase().replace(/[^a-z0-9]/g, "-"),
@@ -44923,7 +45011,7 @@ var init_admin_creative = __esm({
       const { name, category_type, emoji, prompt_instruction, is_featured } = req.body;
       if (!isDatabaseConnected()) {
         const newItem = {
-          id: import_crypto9.default.randomUUID(),
+          id: import_crypto10.default.randomUUID(),
           name,
           category_type,
           emoji: emoji || "\u{1F4D6}",
@@ -45556,6 +45644,10530 @@ var init_admin_characters = __esm({
   }
 });
 
+// node_modules/@vercel/functions/headers.js
+var require_headers = __commonJS({
+  "node_modules/@vercel/functions/headers.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var headers_exports = {};
+    __export2(headers_exports, {
+      CITY_HEADER_NAME: () => CITY_HEADER_NAME,
+      COUNTRY_HEADER_NAME: () => COUNTRY_HEADER_NAME,
+      EMOJI_FLAG_UNICODE_STARTING_POSITION: () => EMOJI_FLAG_UNICODE_STARTING_POSITION,
+      IP_HEADER_NAME: () => IP_HEADER_NAME,
+      LATITUDE_HEADER_NAME: () => LATITUDE_HEADER_NAME,
+      LONGITUDE_HEADER_NAME: () => LONGITUDE_HEADER_NAME,
+      POSTAL_CODE_HEADER_NAME: () => POSTAL_CODE_HEADER_NAME,
+      REGION_HEADER_NAME: () => REGION_HEADER_NAME,
+      REQUEST_ID_HEADER_NAME: () => REQUEST_ID_HEADER_NAME,
+      geolocation: () => geolocation2,
+      ipAddress: () => ipAddress2
+    });
+    module2.exports = __toCommonJS2(headers_exports);
+    var CITY_HEADER_NAME = "x-vercel-ip-city";
+    var COUNTRY_HEADER_NAME = "x-vercel-ip-country";
+    var IP_HEADER_NAME = "x-real-ip";
+    var LATITUDE_HEADER_NAME = "x-vercel-ip-latitude";
+    var LONGITUDE_HEADER_NAME = "x-vercel-ip-longitude";
+    var REGION_HEADER_NAME = "x-vercel-ip-country-region";
+    var POSTAL_CODE_HEADER_NAME = "x-vercel-ip-postal-code";
+    var REQUEST_ID_HEADER_NAME = "x-vercel-id";
+    var EMOJI_FLAG_UNICODE_STARTING_POSITION = 127397;
+    function getHeader(headers, key) {
+      return headers.get(key) ?? void 0;
+    }
+    function hasRequestHeaders(input) {
+      return "headers" in input && typeof input.headers?.get === "function";
+    }
+    function getHeaderWithDecode(request, key) {
+      const header = getHeader(request.headers, key);
+      return header ? decodeURIComponent(header) : void 0;
+    }
+    function getFlag(countryCode) {
+      const regex = new RegExp("^[A-Z]{2}$").test(countryCode);
+      if (!countryCode || !regex)
+        return void 0;
+      return String.fromCodePoint(
+        ...countryCode.split("").map((char) => EMOJI_FLAG_UNICODE_STARTING_POSITION + char.charCodeAt(0))
+      );
+    }
+    function ipAddress2(input) {
+      const headers = hasRequestHeaders(input) ? input.headers : input;
+      return getHeader(headers, IP_HEADER_NAME);
+    }
+    function getRegionFromRequestId(requestId) {
+      if (!requestId) {
+        return "dev1";
+      }
+      return requestId.split(":")[0];
+    }
+    function geolocation2(request) {
+      return {
+        // city name may be encoded to support multi-byte characters
+        city: getHeaderWithDecode(request, CITY_HEADER_NAME),
+        country: getHeader(request.headers, COUNTRY_HEADER_NAME),
+        flag: getFlag(getHeader(request.headers, COUNTRY_HEADER_NAME)),
+        countryRegion: getHeader(request.headers, REGION_HEADER_NAME),
+        region: getRegionFromRequestId(
+          getHeader(request.headers, REQUEST_ID_HEADER_NAME)
+        ),
+        latitude: getHeader(request.headers, LATITUDE_HEADER_NAME),
+        longitude: getHeader(request.headers, LONGITUDE_HEADER_NAME),
+        postalCode: getHeader(request.headers, POSTAL_CODE_HEADER_NAME)
+      };
+    }
+  }
+});
+
+// node_modules/@vercel/functions/get-env.js
+var require_get_env = __commonJS({
+  "node_modules/@vercel/functions/get-env.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var get_env_exports = {};
+    __export2(get_env_exports, {
+      getEnv: () => getEnv2
+    });
+    module2.exports = __toCommonJS2(get_env_exports);
+    var getEnv2 = (env2 = process.env) => ({
+      /**
+       * An indicator to show that System Environment Variables have been exposed to your project's Deployments.
+       * @example "1"
+       */
+      VERCEL: get(env2, "VERCEL"),
+      /**
+       * An indicator that the code is running in a Continuous Integration environment.
+       * @example "1"
+       */
+      CI: get(env2, "CI"),
+      /**
+       * The Environment that the app is deployed and running on.
+       * @example "production"
+       */
+      VERCEL_ENV: get(env2, "VERCEL_ENV"),
+      /**
+       * The domain name of the generated deployment URL. The value does not include the protocol scheme https://.
+       * NOTE: This Variable cannot be used in conjunction with Standard Deployment Protection.
+       * @example "*.vercel.app"
+       */
+      VERCEL_URL: get(env2, "VERCEL_URL"),
+      /**
+       * The domain name of the generated Git branch URL. The value does not include the protocol scheme https://.
+       * @example "*-git-*.vercel.app"
+       */
+      VERCEL_BRANCH_URL: get(env2, "VERCEL_BRANCH_URL"),
+      /**
+       * A production domain name of the project. This is useful to reliably generate links that point to production such as OG-image URLs.
+       * The value does not include the protocol scheme https://.
+       * @example "myproject.vercel.app"
+       */
+      VERCEL_PROJECT_PRODUCTION_URL: get(env2, "VERCEL_PROJECT_PRODUCTION_URL"),
+      /**
+       * The ID of the Region where the app is running.
+       *
+       * Possible values:
+       * - arn1 (Stockholm, Sweden)
+       * - bom1 (Mumbai, India)
+       * - cdg1 (Paris, France)
+       * - cle1 (Cleveland, USA)
+       * - cpt1 (Cape Town, South Africa)
+       * - dub1 (Dublin, Ireland)
+       * - fra1 (Frankfurt, Germany)
+       * - gru1 (São Paulo, Brazil)
+       * - hkg1 (Hong Kong)
+       * - hnd1 (Tokyo, Japan)
+       * - iad1 (Washington, D.C., USA)
+       * - icn1 (Seoul, South Korea)
+       * - kix1 (Osaka, Japan)
+       * - lhr1 (London, United Kingdom)
+       * - pdx1 (Portland, USA)
+       * - sfo1 (San Francisco, USA)
+       * - sin1 (Singapore)
+       * - syd1 (Sydney, Australia)
+       * - dev1 (Development Region)
+       *
+       * @example "iad1"
+       */
+      VERCEL_REGION: get(env2, "VERCEL_REGION"),
+      /**
+       * The unique identifier for the deployment, which can be used to implement Skew Protection.
+       * @example "dpl_7Gw5ZMBpQA8h9GF832KGp7nwbuh3"
+       */
+      VERCEL_DEPLOYMENT_ID: get(env2, "VERCEL_DEPLOYMENT_ID"),
+      /**
+       * When Skew Protection is enabled in Project Settings, this value is set to 1.
+       * @example "1"
+       */
+      VERCEL_SKEW_PROTECTION_ENABLED: get(env2, "VERCEL_SKEW_PROTECTION_ENABLED"),
+      /**
+       * The Protection Bypass for Automation value, if the secret has been generated in the project's Deployment Protection settings.
+       */
+      VERCEL_AUTOMATION_BYPASS_SECRET: get(env2, "VERCEL_AUTOMATION_BYPASS_SECRET"),
+      /**
+       * The Git Provider the deployment is triggered from.
+       * @example "github"
+       */
+      VERCEL_GIT_PROVIDER: get(env2, "VERCEL_GIT_PROVIDER"),
+      /**
+       * The origin repository the deployment is triggered from.
+       * @example "my-site"
+       */
+      VERCEL_GIT_REPO_SLUG: get(env2, "VERCEL_GIT_REPO_SLUG"),
+      /**
+       * The account that owns the repository the deployment is triggered from.
+       * @example "acme"
+       */
+      VERCEL_GIT_REPO_OWNER: get(env2, "VERCEL_GIT_REPO_OWNER"),
+      /**
+       * The ID of the repository the deployment is triggered from.
+       * @example "117716146"
+       */
+      VERCEL_GIT_REPO_ID: get(env2, "VERCEL_GIT_REPO_ID"),
+      /**
+       * The git branch of the commit the deployment was triggered by.
+       * @example "improve-about-page"
+       */
+      VERCEL_GIT_COMMIT_REF: get(env2, "VERCEL_GIT_COMMIT_REF"),
+      /**
+       * The git SHA of the commit the deployment was triggered by.
+       * @example "fa1eade47b73733d6312d5abfad33ce9e4068081"
+       */
+      VERCEL_GIT_COMMIT_SHA: get(env2, "VERCEL_GIT_COMMIT_SHA"),
+      /**
+       * The message attached to the commit the deployment was triggered by.
+       * @example "Update about page"
+       */
+      VERCEL_GIT_COMMIT_MESSAGE: get(env2, "VERCEL_GIT_COMMIT_MESSAGE"),
+      /**
+       * The username attached to the author of the commit that the project was deployed by.
+       * @example "johndoe"
+       */
+      VERCEL_GIT_COMMIT_AUTHOR_LOGIN: get(env2, "VERCEL_GIT_COMMIT_AUTHOR_LOGIN"),
+      /**
+       * The name attached to the author of the commit that the project was deployed by.
+       * @example "John Doe"
+       */
+      VERCEL_GIT_COMMIT_AUTHOR_NAME: get(env2, "VERCEL_GIT_COMMIT_AUTHOR_NAME"),
+      /**
+       * The git SHA of the last successful deployment for the project and branch.
+       * NOTE: This Variable is only exposed when an Ignored Build Step is provided.
+       * @example "fa1eade47b73733d6312d5abfad33ce9e4068080"
+       */
+      VERCEL_GIT_PREVIOUS_SHA: get(env2, "VERCEL_GIT_PREVIOUS_SHA"),
+      /**
+       * The pull request id the deployment was triggered by. If a deployment is created on a branch before a pull request is made, this value will be an empty string.
+       * @example "23"
+       */
+      VERCEL_GIT_PULL_REQUEST_ID: get(env2, "VERCEL_GIT_PULL_REQUEST_ID")
+    });
+    var get = (env2, key) => {
+      const value = env2[key];
+      return value === "" ? void 0 : value;
+    };
+  }
+});
+
+// node_modules/@vercel/functions/get-context.js
+var require_get_context = __commonJS({
+  "node_modules/@vercel/functions/get-context.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var get_context_exports = {};
+    __export2(get_context_exports, {
+      SYMBOL_FOR_REQ_CONTEXT: () => SYMBOL_FOR_REQ_CONTEXT,
+      getContext: () => getContext2
+    });
+    module2.exports = __toCommonJS2(get_context_exports);
+    var SYMBOL_FOR_REQ_CONTEXT = /* @__PURE__ */ Symbol.for("@vercel/request-context");
+    function getContext2() {
+      const fromSymbol = globalThis;
+      return fromSymbol[SYMBOL_FOR_REQ_CONTEXT]?.get?.() ?? {};
+    }
+  }
+});
+
+// node_modules/@vercel/functions/deadline.js
+var require_deadline = __commonJS({
+  "node_modules/@vercel/functions/deadline.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var deadline_exports = {};
+    __export2(deadline_exports, {
+      getDeadline: () => getDeadline2
+    });
+    module2.exports = __toCommonJS2(deadline_exports);
+    var import_get_context = require_get_context();
+    function getDeadline2() {
+      const deadline = (0, import_get_context.getContext)().deadline;
+      if (deadline === void 0) {
+        return void 0;
+      }
+      const date = new Date(deadline);
+      if (isNaN(date.getTime())) {
+        return void 0;
+      }
+      return date;
+    }
+  }
+});
+
+// node_modules/@vercel/functions/wait-until.js
+var require_wait_until = __commonJS({
+  "node_modules/@vercel/functions/wait-until.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var wait_until_exports = {};
+    __export2(wait_until_exports, {
+      waitUntil: () => waitUntil3
+    });
+    module2.exports = __toCommonJS2(wait_until_exports);
+    var import_get_context = require_get_context();
+    var waitUntil3 = (promise) => {
+      if (promise === null || typeof promise !== "object" || typeof promise.then !== "function") {
+        throw new TypeError(
+          `waitUntil can only be called with a Promise, got ${typeof promise}`
+        );
+      }
+      return (0, import_get_context.getContext)().waitUntil?.(promise);
+    };
+  }
+});
+
+// node_modules/@vercel/functions/metric.js
+var require_metric = __commonJS({
+  "node_modules/@vercel/functions/metric.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var metric_exports = {};
+    __export2(metric_exports, {
+      metric: () => metric2
+    });
+    module2.exports = __toCommonJS2(metric_exports);
+    var RUSTY_RUNTIME_IPC_SYMBOL = /* @__PURE__ */ Symbol.for("@vercel/rusty-runtime-ipc");
+    var PIPE_BUF = 4096;
+    var DROP_METRIC_ERRORS = /* @__PURE__ */ new Set([
+      // The FIFO does not exist.
+      "ENOENT",
+      // The FIFO has no reader.
+      "ENXIO",
+      "EPIPE",
+      // The pipe is full.
+      "EAGAIN"
+    ]);
+    function metric2(name, value, tags) {
+      const ipc = globalThis[RUSTY_RUNTIME_IPC_SYMBOL];
+      if (ipc?.sendMetric) {
+        ipc.sendMetric(name, value, tags);
+        return;
+      }
+      writeToFifo(name, value, tags);
+    }
+    function writeToFifo(name, value, tags) {
+      const path5 = globalThis.process?.env?.VERCEL_CUSTOM_METRICS_PATH;
+      if (!path5) {
+        return;
+      }
+      const line = new TextEncoder().encode(
+        `${JSON.stringify({ name, value, tags })}
+`
+      );
+      if (line.byteLength > PIPE_BUF) {
+        throw new RangeError(
+          `metric(): "${name}" is ${line.byteLength} bytes as a JSON line. The limit in a daemon is ${PIPE_BUF} bytes.`
+        );
+      }
+      const fs4 = loadFs();
+      if (!fs4) {
+        return;
+      }
+      try {
+        const fd = fs4.openSync(
+          path5,
+          fs4.constants.O_WRONLY | fs4.constants.O_NONBLOCK
+        );
+        try {
+          fs4.writeSync(fd, line);
+        } finally {
+          fs4.closeSync(fd);
+        }
+      } catch (err) {
+        if (!DROP_METRIC_ERRORS.has(err.code ?? "")) {
+          throw err;
+        }
+      }
+    }
+    function loadFs() {
+      try {
+        return globalThis.process?.getBuiltinModule?.("node:fs");
+      } catch {
+        return void 0;
+      }
+    }
+  }
+});
+
+// node_modules/@vercel/functions/middleware.js
+var require_middleware = __commonJS({
+  "node_modules/@vercel/functions/middleware.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var middleware_exports = {};
+    __export2(middleware_exports, {
+      next: () => next2,
+      rewrite: () => rewrite2
+    });
+    module2.exports = __toCommonJS2(middleware_exports);
+    function handleMiddlewareField(init, headers) {
+      if (init?.request?.headers) {
+        if (!(init.request.headers instanceof Headers)) {
+          throw new Error("request.headers must be an instance of Headers");
+        }
+        const keys = [];
+        for (const [key, value] of init.request.headers) {
+          headers.set("x-middleware-request-" + key, value);
+          keys.push(key);
+        }
+        headers.set("x-middleware-override-headers", keys.join(","));
+      }
+    }
+    function rewrite2(destination, init) {
+      const headers = new Headers(init?.headers ?? {});
+      headers.set("x-middleware-rewrite", String(destination));
+      handleMiddlewareField(init, headers);
+      return new Response(null, {
+        ...init,
+        headers
+      });
+    }
+    function next2(init) {
+      const headers = new Headers(init?.headers ?? {});
+      headers.set("x-middleware-next", "1");
+      handleMiddlewareField(init, headers);
+      return new Response(null, {
+        ...init,
+        headers
+      });
+    }
+  }
+});
+
+// node_modules/@vercel/functions/cache/in-memory-cache.js
+var require_in_memory_cache = __commonJS({
+  "node_modules/@vercel/functions/cache/in-memory-cache.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var in_memory_cache_exports = {};
+    __export2(in_memory_cache_exports, {
+      InMemoryCache: () => InMemoryCache
+    });
+    module2.exports = __toCommonJS2(in_memory_cache_exports);
+    var InMemoryCache = class {
+      constructor() {
+        this.cache = {};
+      }
+      async get(key) {
+        const entry = this.cache[key];
+        if (entry) {
+          if (entry.ttl && entry.lastModified + entry.ttl * 1e3 < Date.now()) {
+            await this.delete(key);
+            return null;
+          }
+          return JSON.parse(entry.value);
+        }
+        return null;
+      }
+      async set(key, value, options) {
+        const serialized = JSON.stringify(value ?? null);
+        this.cache[key] = {
+          value: serialized,
+          lastModified: Date.now(),
+          ttl: options?.ttl,
+          tags: new Set(options?.tags || [])
+        };
+      }
+      async delete(key) {
+        delete this.cache[key];
+      }
+      async expireTag(tag) {
+        const tags = Array.isArray(tag) ? tag : [tag];
+        for (const key in this.cache) {
+          if (Object.prototype.hasOwnProperty.call(this.cache, key)) {
+            const entry = this.cache[key];
+            if (tags.some((t) => entry.tags.has(t))) {
+              delete this.cache[key];
+            }
+          }
+        }
+      }
+    };
+  }
+});
+
+// node_modules/@vercel/functions/cache/build-client.js
+var require_build_client = __commonJS({
+  "node_modules/@vercel/functions/cache/build-client.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var build_client_exports = {};
+    __export2(build_client_exports, {
+      BuildCache: () => BuildCache
+    });
+    module2.exports = __toCommonJS2(build_client_exports);
+    var import_index = require_cache();
+    var BuildCache = class {
+      constructor({
+        endpoint,
+        headers,
+        onError,
+        timeout = 500
+      }) {
+        this.get = async (key) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            const res = await fetch(`${this.endpoint}${key}`, {
+              headers: this.headers,
+              method: "GET",
+              signal: controller.signal
+            });
+            if (res.status === 404) {
+              clearTimeout(timeoutId);
+              return null;
+            }
+            if (res.status === 200) {
+              const cacheState = res.headers.get(
+                import_index.HEADERS_VERCEL_CACHE_STATE
+              );
+              if (cacheState !== import_index.PkgCacheState.Fresh) {
+                res.body?.cancel?.();
+                clearTimeout(timeoutId);
+                return null;
+              }
+              const result = await res.json();
+              clearTimeout(timeoutId);
+              return result;
+            } else {
+              clearTimeout(timeoutId);
+              throw new Error(`Failed to get cache: ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+            return null;
+          }
+        };
+        this.set = async (key, value, options) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            const optionalHeaders = {};
+            if (options?.ttl) {
+              optionalHeaders[import_index.HEADERS_VERCEL_REVALIDATE] = options.ttl.toString();
+            }
+            if (options?.tags && options.tags.length > 0) {
+              optionalHeaders[import_index.HEADERS_VERCEL_CACHE_TAGS] = options.tags.join(",");
+            }
+            if (options?.name) {
+              optionalHeaders[import_index.HEADERS_VERCEL_CACHE_ITEM_NAME] = options.name;
+            }
+            const res = await fetch(`${this.endpoint}${key}`, {
+              method: "POST",
+              headers: {
+                ...this.headers,
+                ...optionalHeaders
+              },
+              body: JSON.stringify(value),
+              signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (res.status !== 200) {
+              throw new Error(`Failed to set cache: ${res.status} ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+          }
+        };
+        this.delete = async (key) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            const res = await fetch(`${this.endpoint}${key}`, {
+              method: "DELETE",
+              headers: this.headers,
+              signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (res.status !== 200) {
+              throw new Error(`Failed to delete cache: ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+          }
+        };
+        this.expireTag = async (tag) => {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+          try {
+            if (Array.isArray(tag)) {
+              tag = tag.join(",");
+            }
+            const res = await fetch(`${this.endpoint}revalidate?tags=${tag}`, {
+              method: "POST",
+              headers: this.headers,
+              signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (res.status !== 200) {
+              throw new Error(`Failed to revalidate tag: ${res.statusText}`);
+            }
+          } catch (error) {
+            clearTimeout(timeoutId);
+            if (error.name === "AbortError") {
+              const timeoutError = new Error(
+                `Cache request timed out after ${this.timeout}ms`
+              );
+              timeoutError.stack = error.stack;
+              this.onError?.(timeoutError);
+            } else {
+              this.onError?.(error);
+            }
+          }
+        };
+        this.endpoint = endpoint;
+        this.headers = headers;
+        this.onError = onError;
+        this.timeout = timeout;
+      }
+    };
+  }
+});
+
+// node_modules/@vercel/functions/cache/key-hash.js
+var require_key_hash = __commonJS({
+  "node_modules/@vercel/functions/cache/key-hash.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var key_hash_exports = {};
+    __export2(key_hash_exports, {
+      sha256Hex: () => sha256Hex
+    });
+    module2.exports = __toCommonJS2(key_hash_exports);
+    var nodeCrypto = globalThis.process?.getBuiltinModule?.("node:crypto");
+    var encoder = new TextEncoder();
+    function toHex(bytes) {
+      let hex = "";
+      for (let i = 0; i < bytes.length; i++) {
+        hex += bytes[i].toString(16).padStart(2, "0");
+      }
+      return hex;
+    }
+    function sha256Hex(key) {
+      if (nodeCrypto) {
+        return nodeCrypto.hash("sha256", key);
+      }
+      return crypto.subtle.digest("SHA-256", encoder.encode(key)).then((digest) => toHex(new Uint8Array(digest)));
+    }
+  }
+});
+
+// node_modules/@vercel/functions/cache/index.js
+var require_cache = __commonJS({
+  "node_modules/@vercel/functions/cache/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var cache_exports = {};
+    __export2(cache_exports, {
+      HEADERS_VERCEL_CACHE_ITEM_NAME: () => HEADERS_VERCEL_CACHE_ITEM_NAME,
+      HEADERS_VERCEL_CACHE_STATE: () => HEADERS_VERCEL_CACHE_STATE,
+      HEADERS_VERCEL_CACHE_TAGS: () => HEADERS_VERCEL_CACHE_TAGS,
+      HEADERS_VERCEL_REVALIDATE: () => HEADERS_VERCEL_REVALIDATE,
+      PkgCacheState: () => PkgCacheState,
+      getCache: () => getCache2
+    });
+    module2.exports = __toCommonJS2(cache_exports);
+    var import_get_context = require_get_context();
+    var import_in_memory_cache = require_in_memory_cache();
+    var import_build_client = require_build_client();
+    var import_key_hash = require_key_hash();
+    var defaultKeyHashFunction = import_key_hash.sha256Hex;
+    var defaultNamespaceSeparator = "$";
+    var inMemoryCacheInstance = null;
+    var buildCacheInstance = null;
+    var getCache2 = (cacheOptions) => {
+      const resolveCache = () => {
+        let cache;
+        if ((0, import_get_context.getContext)().cache) {
+          cache = (0, import_get_context.getContext)().cache;
+        } else {
+          cache = getCacheImplementation(
+            process.env.SUSPENSE_CACHE_DEBUG === "true"
+          );
+        }
+        return cache;
+      };
+      return wrapWithKeyTransformation(
+        resolveCache,
+        createKeyTransformer(cacheOptions)
+      );
+    };
+    function createKeyTransformer(cacheOptions) {
+      const hashFunction = cacheOptions?.keyHashFunction || defaultKeyHashFunction;
+      return async (key) => {
+        const hashed = await hashFunction(key);
+        if (!cacheOptions?.namespace)
+          return hashed;
+        const separator = cacheOptions.namespaceSeparator || defaultNamespaceSeparator;
+        return `${cacheOptions.namespace}${separator}${hashed}`;
+      };
+    }
+    function wrapWithKeyTransformation(resolveCache, makeKey) {
+      return {
+        get: async (key) => {
+          const cache = resolveCache();
+          return cache.get(await makeKey(key));
+        },
+        set: async (key, value, options) => {
+          const cache = resolveCache();
+          return cache.set(await makeKey(key), value, {
+            ...options,
+            name: options?.name ?? key
+          });
+        },
+        delete: async (key) => {
+          const cache = resolveCache();
+          return cache.delete(await makeKey(key));
+        },
+        expireTag: (tag) => {
+          return resolveCache().expireTag(tag);
+        }
+      };
+    }
+    var warnedCacheUnavailable = false;
+    function getCacheImplementation(debug) {
+      if (!inMemoryCacheInstance) {
+        inMemoryCacheInstance = new import_in_memory_cache.InMemoryCache();
+      }
+      if (process.env.RUNTIME_CACHE_DISABLE_BUILD_CACHE === "true") {
+        debug && console.log("Using InMemoryCache as build cache is disabled");
+        return inMemoryCacheInstance;
+      }
+      const { RUNTIME_CACHE_ENDPOINT, RUNTIME_CACHE_HEADERS } = process.env;
+      if (debug) {
+        console.log("Runtime cache environment variables:", {
+          RUNTIME_CACHE_ENDPOINT,
+          RUNTIME_CACHE_HEADERS
+        });
+      }
+      if (!RUNTIME_CACHE_ENDPOINT || !RUNTIME_CACHE_HEADERS) {
+        if (!warnedCacheUnavailable) {
+          console.warn(
+            "Runtime Cache unavailable in this environment. Falling back to in-memory cache."
+          );
+          warnedCacheUnavailable = true;
+        }
+        return inMemoryCacheInstance;
+      }
+      if (!buildCacheInstance) {
+        let parsedHeaders = {};
+        try {
+          parsedHeaders = JSON.parse(RUNTIME_CACHE_HEADERS);
+        } catch (e) {
+          console.error("Failed to parse RUNTIME_CACHE_HEADERS:", e);
+          return inMemoryCacheInstance;
+        }
+        let timeout = 500;
+        if (process.env.RUNTIME_CACHE_TIMEOUT) {
+          const parsed = parseInt(process.env.RUNTIME_CACHE_TIMEOUT, 10);
+          if (!isNaN(parsed) && parsed > 0) {
+            timeout = parsed;
+          } else {
+            console.warn(
+              `Invalid RUNTIME_CACHE_TIMEOUT value: "${process.env.RUNTIME_CACHE_TIMEOUT}". Using default: ${timeout}ms`
+            );
+          }
+        }
+        buildCacheInstance = new import_build_client.BuildCache({
+          endpoint: RUNTIME_CACHE_ENDPOINT,
+          headers: parsedHeaders,
+          onError: (error) => console.error(error),
+          timeout
+        });
+      }
+      return buildCacheInstance;
+    }
+    var PkgCacheState = /* @__PURE__ */ ((PkgCacheState2) => {
+      PkgCacheState2["Fresh"] = "fresh";
+      PkgCacheState2["Stale"] = "stale";
+      PkgCacheState2["Expired"] = "expired";
+      PkgCacheState2["NotFound"] = "notFound";
+      PkgCacheState2["Error"] = "error";
+      return PkgCacheState2;
+    })(PkgCacheState || {});
+    var HEADERS_VERCEL_CACHE_STATE = "x-vercel-cache-state";
+    var HEADERS_VERCEL_REVALIDATE = "x-vercel-revalidate";
+    var HEADERS_VERCEL_CACHE_TAGS = "x-vercel-cache-tags";
+    var HEADERS_VERCEL_CACHE_ITEM_NAME = "x-vercel-cache-item-name";
+  }
+});
+
+// node_modules/@vercel/functions/db-connections/index.js
+var require_db_connections = __commonJS({
+  "node_modules/@vercel/functions/db-connections/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var db_connections_exports = {};
+    __export2(db_connections_exports, {
+      attachDatabasePool: () => attachDatabasePool2,
+      experimental_attachDatabasePool: () => experimental_attachDatabasePool2
+    });
+    module2.exports = __toCommonJS2(db_connections_exports);
+    var import_get_context = require_get_context();
+    var import_deadline = require_deadline();
+    var DEBUG = !!process.env.DEBUG;
+    function isPostgresJsSql(dbPool) {
+      if (typeof dbPool !== "function")
+        return false;
+      const { options } = dbPool;
+      return typeof options === "object" && options !== null && "idle_timeout" in options;
+    }
+    function getIdleTimeout(dbPool) {
+      if (isPostgresJsSql(dbPool)) {
+        return (dbPool.options.idle_timeout || 0) * 1e3;
+      }
+      if ("options" in dbPool && dbPool.options) {
+        if ("idleTimeoutMillis" in dbPool.options) {
+          return typeof dbPool.options.idleTimeoutMillis === "number" ? dbPool.options.idleTimeoutMillis : 1e4;
+        }
+        if ("maxIdleTimeMS" in dbPool.options) {
+          return typeof dbPool.options.maxIdleTimeMS === "number" ? dbPool.options.maxIdleTimeMS : 0;
+        }
+        if ("status" in dbPool) {
+          return 5e3;
+        }
+        if ("connect" in dbPool && "execute" in dbPool) {
+          return 3e4;
+        }
+      }
+      if ("config" in dbPool && dbPool.config) {
+        if ("connectionConfig" in dbPool.config && dbPool.config.connectionConfig) {
+          return dbPool.config.connectionConfig.idleTimeout || 6e4;
+        }
+        if ("idleTimeout" in dbPool.config) {
+          return typeof dbPool.config.idleTimeout === "number" ? dbPool.config.idleTimeout : 6e4;
+        }
+      }
+      if ("poolTimeout" in dbPool) {
+        return typeof dbPool.poolTimeout === "number" ? dbPool.poolTimeout : 6e4;
+      }
+      if ("idleTimeout" in dbPool) {
+        return typeof dbPool.idleTimeout === "number" ? dbPool.idleTimeout : 0;
+      }
+      return 1e4;
+    }
+    var fallbackDuration = 15 * 60 * 1e3;
+    function captureRequest() {
+      const context2 = (0, import_get_context.getContext)();
+      return {
+        waitUntil: context2.waitUntil?.bind(context2),
+        deadline: (0, import_deadline.getDeadline)()?.getTime()
+      };
+    }
+    var idleTimeouts = /* @__PURE__ */ new WeakMap();
+    var attachedPgPools = /* @__PURE__ */ new WeakSet();
+    function trackPgRequests(pgPool) {
+      if (typeof pgPool.connect !== "function")
+        return;
+      const requests = /* @__PURE__ */ new WeakMap();
+      const connect = pgPool.connect.bind(pgPool);
+      function connectWithContext(callback) {
+        const request = captureRequest();
+        if (callback) {
+          return connect(function(...args2) {
+            const [error, client] = args2;
+            if (!error && client)
+              requests.set(client, request);
+            callback.apply(this, args2);
+          });
+        }
+        return connect().then((client) => {
+          requests.set(client, request);
+          return client;
+        });
+      }
+      pgPool.connect = connectWithContext;
+      return requests;
+    }
+    function isVercelFunction() {
+      return !!process.env.VERCEL_URL && !!process.env.VERCEL_REGION;
+    }
+    function waitUntilIdleTimeout(dbPool, request = captureRequest()) {
+      if (!isVercelFunction()) {
+        return;
+      }
+      if (!request?.waitUntil) {
+        console.warn("Pool release event triggered outside of request scope.");
+        return;
+      }
+      let { waitUntil: waitUntil3 } = request;
+      let deadline = request.deadline ?? Date.now() + fallbackDuration;
+      const previous = idleTimeouts.get(dbPool);
+      if (previous) {
+        if (previous.deadline > deadline) {
+          waitUntil3 = previous.waitUntil;
+          deadline = previous.deadline;
+        }
+        clearTimeout(previous.timeout);
+        previous.resolve();
+      }
+      const idleMargin = "options" in dbPool && dbPool.options && "maxIdleTimeMS" in dbPool.options ? 200 : 100;
+      const waitTime = Math.min(
+        getIdleTimeout(dbPool) + idleMargin,
+        Math.max(100, deadline - Date.now() - 1e3)
+      );
+      const promise = new Promise((resolve) => {
+        const timeout = setTimeout(() => {
+          if (idleTimeouts.get(dbPool)?.timeout === timeout) {
+            idleTimeouts.delete(dbPool);
+          }
+          resolve();
+          if (DEBUG) {
+            console.log(
+              "Database pool idle timeout reached. Releasing connections."
+            );
+          }
+        }, waitTime);
+        idleTimeouts.set(dbPool, { timeout, resolve, waitUntil: waitUntil3, deadline });
+      });
+      waitUntil3(promise);
+    }
+    var attachedPostgresJsPools = /* @__PURE__ */ new Set();
+    var postgresJsQueryRequests = /* @__PURE__ */ new WeakMap();
+    var postgresJsConnections = /* @__PURE__ */ new Map();
+    var postgresJsSubscribed = false;
+    var warnedAmbiguousPostgresJsPools = false;
+    function getDiagnosticsChannel() {
+      const dc = globalThis.process?.getBuiltinModule?.("node:diagnostics_channel");
+      return typeof dc?.tracingChannel === "function" ? dc : void 0;
+    }
+    function matchPostgresJsPools(trace2) {
+      const matches = [];
+      for (const ref of attachedPostgresJsPools) {
+        const sql = ref.deref();
+        if (!sql) {
+          attachedPostgresJsPools.delete(ref);
+          continue;
+        }
+        if (sql.stats?.connections === 0)
+          continue;
+        const { database: database2, user, host, port } = sql.options;
+        if (database2 !== trace2.database)
+          continue;
+        if (trace2.user != null && typeof user === "string" && user !== trace2.user) {
+          continue;
+        }
+        if (trace2.host != null && Array.isArray(host) && !host.some(
+          (h, i) => h === trace2.host && (trace2.port == null || !Array.isArray(port) || (port[i] || port[0]) === trace2.port)
+        )) {
+          continue;
+        }
+        matches.push(sql);
+      }
+      return matches;
+    }
+    function holdPostgresJsConnection(info) {
+      for (const pool of info.pools) {
+        waitUntilIdleTimeout(pool, info.request);
+      }
+    }
+    function subscribePostgresJs(dc) {
+      if (postgresJsSubscribed)
+        return;
+      postgresJsSubscribed = true;
+      dc.tracingChannel("postgres:query").subscribe({
+        // `start` runs in the request issuing the query, before the query has a
+        // connection. Capture the request against the trace object. This runs
+        // before any I/O, including in prerenders, so it must not read the clock.
+        start(trace2) {
+          postgresJsQueryRequests.set(trace2, captureRequest());
+        },
+        // `asyncEnd` runs in the socket's async context, which can belong to an
+        // earlier request, but the trace now carries the connection ID. Move the
+        // captured request onto that connection.
+        asyncEnd(trace2) {
+          const request = postgresJsQueryRequests.get(trace2);
+          postgresJsQueryRequests.delete(trace2);
+          const { connection: connection2 } = trace2;
+          if (connection2 == null || !request)
+            return;
+          let info = postgresJsConnections.get(connection2);
+          if (info) {
+            info.request = request;
+          } else {
+            const pools = matchPostgresJsPools(trace2);
+            if (pools.length === 0)
+              return;
+            if (pools.length > 1 && !warnedAmbiguousPostgresJsPools) {
+              warnedAmbiguousPostgresJsPools = true;
+              console.warn(
+                "Multiple attached postgres.js pools share the same database, user, host, and port. The function may stay alive longer than necessary."
+              );
+            }
+            info = { pools, database: trace2.database, request };
+            postgresJsConnections.set(connection2, info);
+          }
+          if (request.waitUntil)
+            holdPostgresJsConnection(info);
+        }
+      });
+      dc.subscribe("postgres:pool", (message) => {
+        const { event, connection: connection2, database: database2 } = message ?? {};
+        if (connection2 == null)
+          return;
+        if (event === "close") {
+          postgresJsConnections.delete(connection2);
+          return;
+        }
+        if (event !== "idle")
+          return;
+        const info = postgresJsConnections.get(connection2);
+        if (!info || info.database !== database2)
+          return;
+        if (DEBUG) {
+          console.log("postgres.js connection idle");
+        }
+        holdPostgresJsConnection(info);
+      });
+    }
+    function attachPostgresJsPool(sql) {
+      for (const ref of attachedPostgresJsPools) {
+        if (ref.deref() === sql)
+          return;
+      }
+      if (sql.stats === void 0) {
+        throw new Error(
+          "Unsupported postgres.js version. attachDatabasePool requires postgres.js v4 or later."
+        );
+      }
+      if (!sql.options.idle_timeout) {
+        console.warn(
+          "postgres.js pool has no idle_timeout set, so idle connections are never closed. Set idle_timeout to use attachDatabasePool."
+        );
+        return;
+      }
+      if (!isVercelFunction())
+        return;
+      const dc = getDiagnosticsChannel();
+      if (!dc) {
+        console.warn(
+          "attachDatabasePool could not load node:diagnostics_channel, which postgres.js support requires."
+        );
+        return;
+      }
+      attachedPostgresJsPools.add(new WeakRef(sql));
+      subscribePostgresJs(dc);
+    }
+    function attachDatabasePool2(dbPool) {
+      if (isPostgresJsSql(dbPool)) {
+        attachPostgresJsPool(dbPool);
+        return;
+      }
+      if ("on" in dbPool && dbPool.on && "options" in dbPool && "idleTimeoutMillis" in dbPool.options) {
+        const pgPool = dbPool;
+        if (attachedPgPools.has(pgPool))
+          return;
+        const requests = trackPgRequests(pgPool);
+        pgPool.on("release", (_error, client) => {
+          if (DEBUG) {
+            console.log("Client released from pool");
+          }
+          const request = requests ? (client && requests.get(client)) ?? null : captureRequest();
+          if (client)
+            requests?.delete(client);
+          waitUntilIdleTimeout(dbPool, request);
+        });
+        attachedPgPools.add(pgPool);
+        return;
+      } else if ("on" in dbPool && dbPool.on && "config" in dbPool && dbPool.config && "connectionConfig" in dbPool.config) {
+        const mysqlPool = dbPool;
+        mysqlPool.on("release", () => {
+          if (DEBUG) {
+            console.log("MySQL client released from pool");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      } else if ("on" in dbPool && dbPool.on && "config" in dbPool && dbPool.config && "idleTimeout" in dbPool.config) {
+        const mysql2Pool = dbPool;
+        mysql2Pool.on("release", () => {
+          if (DEBUG) {
+            console.log("MySQL2/MariaDB client released from pool");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      }
+      if ("on" in dbPool && dbPool.on && "options" in dbPool && dbPool.options && "maxIdleTimeMS" in dbPool.options) {
+        const mongoPool = dbPool;
+        mongoPool.on("connectionCheckedIn", () => {
+          if (DEBUG) {
+            console.log("MongoDB connection checked in");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      }
+      if ("on" in dbPool && dbPool.on && "options" in dbPool && dbPool.options && "socket" in dbPool.options) {
+        const redisPool = dbPool;
+        redisPool.on("end", () => {
+          if (DEBUG) {
+            console.log("Redis connection ended");
+          }
+          waitUntilIdleTimeout(dbPool);
+        });
+        return;
+      }
+      throw new Error("Unsupported database pool type");
+    }
+    var experimental_attachDatabasePool2 = attachDatabasePool2;
+  }
+});
+
+// node_modules/@vercel/functions/purge/index.js
+var require_purge = __commonJS({
+  "node_modules/@vercel/functions/purge/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var purge_exports = {};
+    __export2(purge_exports, {
+      dangerouslyDeleteBySrcImage: () => dangerouslyDeleteBySrcImage2,
+      dangerouslyDeleteByTag: () => dangerouslyDeleteByTag2,
+      invalidateBySrcImage: () => invalidateBySrcImage2,
+      invalidateByTag: () => invalidateByTag2
+    });
+    module2.exports = __toCommonJS2(purge_exports);
+    var import_get_context = require_get_context();
+    var invalidateByTag2 = (tag) => {
+      const api = (0, import_get_context.getContext)().purge;
+      if (api) {
+        return api.invalidateByTag(tag);
+      }
+      return Promise.resolve();
+    };
+    var dangerouslyDeleteByTag2 = (tag, options) => {
+      const api = (0, import_get_context.getContext)().purge;
+      if (api) {
+        return api.dangerouslyDeleteByTag(tag, options);
+      }
+      return Promise.resolve();
+    };
+    var invalidateBySrcImage2 = (src) => {
+      const api = (0, import_get_context.getContext)().purge;
+      return api ? api.invalidateBySrcImage(src) : Promise.resolve();
+    };
+    var dangerouslyDeleteBySrcImage2 = (src, options) => {
+      const api = (0, import_get_context.getContext)().purge;
+      return api ? api.dangerouslyDeleteBySrcImage(src, options) : Promise.resolve();
+    };
+  }
+});
+
+// node_modules/@vercel/functions/addcachetag/index.js
+var require_addcachetag = __commonJS({
+  "node_modules/@vercel/functions/addcachetag/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var addcachetag_exports = {};
+    __export2(addcachetag_exports, {
+      addCacheTag: () => addCacheTag2
+    });
+    module2.exports = __toCommonJS2(addcachetag_exports);
+    var import_get_context = require_get_context();
+    var addCacheTag2 = (tag) => {
+      const addCacheTag22 = (0, import_get_context.getContext)().addCacheTag;
+      if (addCacheTag22) {
+        return addCacheTag22(tag);
+      }
+      return Promise.resolve();
+    };
+  }
+});
+
+// node_modules/ws/lib/constants.js
+var require_constants = __commonJS({
+  "node_modules/ws/lib/constants.js"(exports2, module2) {
+    "use strict";
+    var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
+    var hasBlob = typeof Blob !== "undefined";
+    if (hasBlob) BINARY_TYPES.push("blob");
+    module2.exports = {
+      BINARY_TYPES,
+      CLOSE_TIMEOUT: 3e4,
+      EMPTY_BUFFER: Buffer.alloc(0),
+      GUID: "258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
+      hasBlob,
+      kForOnEventAttribute: /* @__PURE__ */ Symbol("kIsForOnEventAttribute"),
+      kListener: /* @__PURE__ */ Symbol("kListener"),
+      kStatusCode: /* @__PURE__ */ Symbol("status-code"),
+      kWebSocket: /* @__PURE__ */ Symbol("websocket"),
+      NOOP: () => {
+      }
+    };
+  }
+});
+
+// node_modules/ws/lib/buffer-util.js
+var require_buffer_util = __commonJS({
+  "node_modules/ws/lib/buffer-util.js"(exports2, module2) {
+    "use strict";
+    var { EMPTY_BUFFER } = require_constants();
+    var FastBuffer = Buffer[Symbol.species];
+    function concat(list3, totalLength) {
+      if (list3.length === 0) return EMPTY_BUFFER;
+      if (list3.length === 1) return list3[0];
+      const target = Buffer.allocUnsafe(totalLength);
+      let offset = 0;
+      for (let i = 0; i < list3.length; i++) {
+        const buf = list3[i];
+        target.set(buf, offset);
+        offset += buf.length;
+      }
+      if (offset < totalLength) {
+        return new FastBuffer(target.buffer, target.byteOffset, offset);
+      }
+      return target;
+    }
+    function _mask(source, mask, output, offset, length) {
+      for (let i = 0; i < length; i++) {
+        output[offset + i] = source[i] ^ mask[i & 3];
+      }
+    }
+    function _unmask(buffer2, mask) {
+      for (let i = 0; i < buffer2.length; i++) {
+        buffer2[i] ^= mask[i & 3];
+      }
+    }
+    function toArrayBuffer(buf) {
+      if (buf.length === buf.buffer.byteLength) {
+        return buf.buffer;
+      }
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+    }
+    function toBuffer(data) {
+      toBuffer.readOnly = true;
+      if (Buffer.isBuffer(data)) return data;
+      let buf;
+      if (data instanceof ArrayBuffer) {
+        buf = new FastBuffer(data);
+      } else if (ArrayBuffer.isView(data)) {
+        buf = new FastBuffer(data.buffer, data.byteOffset, data.byteLength);
+      } else {
+        buf = Buffer.from(data);
+        toBuffer.readOnly = false;
+      }
+      return buf;
+    }
+    module2.exports = {
+      concat,
+      mask: _mask,
+      toArrayBuffer,
+      toBuffer,
+      unmask: _unmask
+    };
+    if (!process.env.WS_NO_BUFFER_UTIL) {
+      try {
+        const bufferUtil = require("bufferutil");
+        module2.exports.mask = function(source, mask, output, offset, length) {
+          if (length < 48) _mask(source, mask, output, offset, length);
+          else bufferUtil.mask(source, mask, output, offset, length);
+        };
+        module2.exports.unmask = function(buffer2, mask) {
+          if (buffer2.length < 32) _unmask(buffer2, mask);
+          else bufferUtil.unmask(buffer2, mask);
+        };
+      } catch (e) {
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/limiter.js
+var require_limiter = __commonJS({
+  "node_modules/ws/lib/limiter.js"(exports2, module2) {
+    "use strict";
+    var kDone = /* @__PURE__ */ Symbol("kDone");
+    var kRun = /* @__PURE__ */ Symbol("kRun");
+    var Limiter = class {
+      /**
+       * Creates a new `Limiter`.
+       *
+       * @param {Number} [concurrency=Infinity] The maximum number of jobs allowed
+       *     to run concurrently
+       */
+      constructor(concurrency) {
+        this[kDone] = () => {
+          this.pending--;
+          this[kRun]();
+        };
+        this.concurrency = concurrency || Infinity;
+        this.jobs = [];
+        this.pending = 0;
+      }
+      /**
+       * Adds a job to the queue.
+       *
+       * @param {Function} job The job to run
+       * @public
+       */
+      add(job) {
+        this.jobs.push(job);
+        this[kRun]();
+      }
+      /**
+       * Removes a job from the queue and runs it if possible.
+       *
+       * @private
+       */
+      [kRun]() {
+        if (this.pending === this.concurrency) return;
+        if (this.jobs.length) {
+          const job = this.jobs.shift();
+          this.pending++;
+          job(this[kDone]);
+        }
+      }
+    };
+    module2.exports = Limiter;
+  }
+});
+
+// node_modules/ws/lib/permessage-deflate.js
+var require_permessage_deflate = __commonJS({
+  "node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
+    "use strict";
+    var zlib2 = require("zlib");
+    var bufferUtil = require_buffer_util();
+    var Limiter = require_limiter();
+    var { kStatusCode } = require_constants();
+    var FastBuffer = Buffer[Symbol.species];
+    var TRAILER = Buffer.from([0, 0, 255, 255]);
+    var kPerMessageDeflate = /* @__PURE__ */ Symbol("permessage-deflate");
+    var kTotalLength = /* @__PURE__ */ Symbol("total-length");
+    var kCallback = /* @__PURE__ */ Symbol("callback");
+    var kBuffers = /* @__PURE__ */ Symbol("buffers");
+    var kError = /* @__PURE__ */ Symbol("error");
+    var zlibLimiter;
+    var PerMessageDeflate2 = class {
+      /**
+       * Creates a PerMessageDeflate instance.
+       *
+       * @param {Object} [options] Configuration options
+       * @param {(Boolean|Number)} [options.clientMaxWindowBits] Advertise support
+       *     for, or request, a custom client window size
+       * @param {Boolean} [options.clientNoContextTakeover=false] Advertise/
+       *     acknowledge disabling of client context takeover
+       * @param {Number} [options.concurrencyLimit=10] The number of concurrent
+       *     calls to zlib
+       * @param {Boolean} [options.isServer=false] Create the instance in either
+       *     server or client mode
+       * @param {Number} [options.maxPayload=0] The maximum allowed message length
+       * @param {(Boolean|Number)} [options.serverMaxWindowBits] Request/confirm the
+       *     use of a custom server window size
+       * @param {Boolean} [options.serverNoContextTakeover=false] Request/accept
+       *     disabling of server context takeover
+       * @param {Number} [options.threshold=1024] Size (in bytes) below which
+       *     messages should not be compressed if context takeover is disabled
+       * @param {Object} [options.zlibDeflateOptions] Options to pass to zlib on
+       *     deflate
+       * @param {Object} [options.zlibInflateOptions] Options to pass to zlib on
+       *     inflate
+       */
+      constructor(options) {
+        this._options = options || {};
+        this._threshold = this._options.threshold !== void 0 ? this._options.threshold : 1024;
+        this._maxPayload = this._options.maxPayload | 0;
+        this._isServer = !!this._options.isServer;
+        this._deflate = null;
+        this._inflate = null;
+        this.params = null;
+        if (!zlibLimiter) {
+          const concurrency = this._options.concurrencyLimit !== void 0 ? this._options.concurrencyLimit : 10;
+          zlibLimiter = new Limiter(concurrency);
+        }
+      }
+      /**
+       * @type {String}
+       */
+      static get extensionName() {
+        return "permessage-deflate";
+      }
+      /**
+       * Create an extension negotiation offer.
+       *
+       * @return {Object} Extension parameters
+       * @public
+       */
+      offer() {
+        const params = {};
+        if (this._options.serverNoContextTakeover) {
+          params.server_no_context_takeover = true;
+        }
+        if (this._options.clientNoContextTakeover) {
+          params.client_no_context_takeover = true;
+        }
+        if (this._options.serverMaxWindowBits) {
+          params.server_max_window_bits = this._options.serverMaxWindowBits;
+        }
+        if (this._options.clientMaxWindowBits) {
+          params.client_max_window_bits = this._options.clientMaxWindowBits;
+        } else if (this._options.clientMaxWindowBits == null) {
+          params.client_max_window_bits = true;
+        }
+        return params;
+      }
+      /**
+       * Accept an extension negotiation offer/response.
+       *
+       * @param {Array} configurations The extension negotiation offers/reponse
+       * @return {Object} Accepted configuration
+       * @public
+       */
+      accept(configurations) {
+        configurations = this.normalizeParams(configurations);
+        this.params = this._isServer ? this.acceptAsServer(configurations) : this.acceptAsClient(configurations);
+        return this.params;
+      }
+      /**
+       * Releases all resources used by the extension.
+       *
+       * @public
+       */
+      cleanup() {
+        if (this._inflate) {
+          this._inflate.close();
+          this._inflate = null;
+        }
+        if (this._deflate) {
+          const callback = this._deflate[kCallback];
+          this._deflate.close();
+          this._deflate = null;
+          if (callback) {
+            callback(
+              new Error(
+                "The deflate stream was closed while data was being processed"
+              )
+            );
+          }
+        }
+      }
+      /**
+       *  Accept an extension negotiation offer.
+       *
+       * @param {Array} offers The extension negotiation offers
+       * @return {Object} Accepted configuration
+       * @private
+       */
+      acceptAsServer(offers) {
+        const opts = this._options;
+        const accepted = offers.find((params) => {
+          if (opts.serverNoContextTakeover === false && params.server_no_context_takeover || params.server_max_window_bits && (opts.serverMaxWindowBits === false || typeof opts.serverMaxWindowBits === "number" && opts.serverMaxWindowBits > params.server_max_window_bits) || typeof opts.clientMaxWindowBits === "number" && !params.client_max_window_bits) {
+            return false;
+          }
+          return true;
+        });
+        if (!accepted) {
+          throw new Error("None of the extension offers can be accepted");
+        }
+        if (opts.serverNoContextTakeover) {
+          accepted.server_no_context_takeover = true;
+        }
+        if (opts.clientNoContextTakeover) {
+          accepted.client_no_context_takeover = true;
+        }
+        if (typeof opts.serverMaxWindowBits === "number") {
+          accepted.server_max_window_bits = opts.serverMaxWindowBits;
+        }
+        if (typeof opts.clientMaxWindowBits === "number") {
+          accepted.client_max_window_bits = opts.clientMaxWindowBits;
+        } else if (accepted.client_max_window_bits === true || opts.clientMaxWindowBits === false) {
+          delete accepted.client_max_window_bits;
+        }
+        return accepted;
+      }
+      /**
+       * Accept the extension negotiation response.
+       *
+       * @param {Array} response The extension negotiation response
+       * @return {Object} Accepted configuration
+       * @private
+       */
+      acceptAsClient(response) {
+        const params = response[0];
+        if (this._options.clientNoContextTakeover === false && params.client_no_context_takeover) {
+          throw new Error('Unexpected parameter "client_no_context_takeover"');
+        }
+        if (!params.client_max_window_bits) {
+          if (typeof this._options.clientMaxWindowBits === "number") {
+            params.client_max_window_bits = this._options.clientMaxWindowBits;
+          }
+        } else if (this._options.clientMaxWindowBits === false || typeof this._options.clientMaxWindowBits === "number" && params.client_max_window_bits > this._options.clientMaxWindowBits) {
+          throw new Error(
+            'Unexpected or invalid parameter "client_max_window_bits"'
+          );
+        }
+        return params;
+      }
+      /**
+       * Normalize parameters.
+       *
+       * @param {Array} configurations The extension negotiation offers/reponse
+       * @return {Array} The offers/response with normalized parameters
+       * @private
+       */
+      normalizeParams(configurations) {
+        configurations.forEach((params) => {
+          Object.keys(params).forEach((key) => {
+            let value = params[key];
+            if (value.length > 1) {
+              throw new Error(`Parameter "${key}" must have only a single value`);
+            }
+            value = value[0];
+            if (key === "client_max_window_bits") {
+              if (value !== true) {
+                const num = +value;
+                if (!Number.isInteger(num) || num < 8 || num > 15) {
+                  throw new TypeError(
+                    `Invalid value for parameter "${key}": ${value}`
+                  );
+                }
+                value = num;
+              } else if (!this._isServer) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+            } else if (key === "server_max_window_bits") {
+              const num = +value;
+              if (!Number.isInteger(num) || num < 8 || num > 15) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+              value = num;
+            } else if (key === "client_no_context_takeover" || key === "server_no_context_takeover") {
+              if (value !== true) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+            } else {
+              throw new Error(`Unknown parameter "${key}"`);
+            }
+            params[key] = value;
+          });
+        });
+        return configurations;
+      }
+      /**
+       * Decompress data. Concurrency limited.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @public
+       */
+      decompress(data, fin, callback) {
+        zlibLimiter.add((done) => {
+          this._decompress(data, fin, (err, result) => {
+            done();
+            callback(err, result);
+          });
+        });
+      }
+      /**
+       * Compress data. Concurrency limited.
+       *
+       * @param {(Buffer|String)} data Data to compress
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @public
+       */
+      compress(data, fin, callback) {
+        zlibLimiter.add((done) => {
+          this._compress(data, fin, (err, result) => {
+            done();
+            callback(err, result);
+          });
+        });
+      }
+      /**
+       * Decompress data.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @private
+       */
+      _decompress(data, fin, callback) {
+        const endpoint = this._isServer ? "client" : "server";
+        if (!this._inflate) {
+          const key = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key] !== "number" ? zlib2.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._inflate = zlib2.createInflateRaw({
+            ...this._options.zlibInflateOptions,
+            windowBits
+          });
+          this._inflate[kPerMessageDeflate] = this;
+          this._inflate[kTotalLength] = 0;
+          this._inflate[kBuffers] = [];
+          this._inflate.on("error", inflateOnError);
+          this._inflate.on("data", inflateOnData);
+        }
+        this._inflate[kCallback] = callback;
+        this._inflate.write(data);
+        if (fin) this._inflate.write(TRAILER);
+        this._inflate.flush(() => {
+          const err = this._inflate[kError];
+          if (err) {
+            this._inflate.close();
+            this._inflate = null;
+            callback(err);
+            return;
+          }
+          const data2 = bufferUtil.concat(
+            this._inflate[kBuffers],
+            this._inflate[kTotalLength]
+          );
+          if (this._inflate._readableState.endEmitted) {
+            this._inflate.close();
+            this._inflate = null;
+          } else {
+            this._inflate[kTotalLength] = 0;
+            this._inflate[kBuffers] = [];
+            if (fin && this.params[`${endpoint}_no_context_takeover`]) {
+              this._inflate.reset();
+            }
+          }
+          callback(null, data2);
+        });
+      }
+      /**
+       * Compress data.
+       *
+       * @param {(Buffer|String)} data Data to compress
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @private
+       */
+      _compress(data, fin, callback) {
+        const endpoint = this._isServer ? "server" : "client";
+        if (!this._deflate) {
+          const key = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key] !== "number" ? zlib2.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._deflate = zlib2.createDeflateRaw({
+            ...this._options.zlibDeflateOptions,
+            windowBits
+          });
+          this._deflate[kTotalLength] = 0;
+          this._deflate[kBuffers] = [];
+          this._deflate.on("data", deflateOnData);
+        }
+        this._deflate[kCallback] = callback;
+        this._deflate.write(data);
+        this._deflate.flush(zlib2.Z_SYNC_FLUSH, () => {
+          if (!this._deflate) {
+            return;
+          }
+          let data2 = bufferUtil.concat(
+            this._deflate[kBuffers],
+            this._deflate[kTotalLength]
+          );
+          if (fin) {
+            data2 = new FastBuffer(data2.buffer, data2.byteOffset, data2.length - 4);
+          }
+          this._deflate[kCallback] = null;
+          this._deflate[kTotalLength] = 0;
+          this._deflate[kBuffers] = [];
+          if (fin && this.params[`${endpoint}_no_context_takeover`]) {
+            this._deflate.reset();
+          }
+          callback(null, data2);
+        });
+      }
+    };
+    module2.exports = PerMessageDeflate2;
+    function deflateOnData(chunk) {
+      this[kBuffers].push(chunk);
+      this[kTotalLength] += chunk.length;
+    }
+    function inflateOnData(chunk) {
+      this[kTotalLength] += chunk.length;
+      if (this[kPerMessageDeflate]._maxPayload < 1 || this[kTotalLength] <= this[kPerMessageDeflate]._maxPayload) {
+        this[kBuffers].push(chunk);
+        return;
+      }
+      this[kError] = new RangeError("Max payload size exceeded");
+      this[kError].code = "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH";
+      this[kError][kStatusCode] = 1009;
+      this.removeListener("data", inflateOnData);
+      this.reset();
+    }
+    function inflateOnError(err) {
+      this[kPerMessageDeflate]._inflate = null;
+      if (this[kError]) {
+        this[kCallback](this[kError]);
+        return;
+      }
+      err[kStatusCode] = 1007;
+      this[kCallback](err);
+    }
+  }
+});
+
+// node_modules/ws/lib/validation.js
+var require_validation = __commonJS({
+  "node_modules/ws/lib/validation.js"(exports2, module2) {
+    "use strict";
+    var { isUtf8 } = require("buffer");
+    var { hasBlob } = require_constants();
+    var tokenChars = [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 0 - 15
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 16 - 31
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      0,
+      // 32 - 47
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 48 - 63
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      // 64 - 79
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1,
+      // 80 - 95
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      // 96 - 111
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0
+      // 112 - 127
+    ];
+    function isValidStatusCode(code) {
+      return code >= 1e3 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006 || code >= 3e3 && code <= 4999;
+    }
+    function _isValidUTF8(buf) {
+      const len = buf.length;
+      let i = 0;
+      while (i < len) {
+        if ((buf[i] & 128) === 0) {
+          i++;
+        } else if ((buf[i] & 224) === 192) {
+          if (i + 1 === len || (buf[i + 1] & 192) !== 128 || (buf[i] & 254) === 192) {
+            return false;
+          }
+          i += 2;
+        } else if ((buf[i] & 240) === 224) {
+          if (i + 2 >= len || (buf[i + 1] & 192) !== 128 || (buf[i + 2] & 192) !== 128 || buf[i] === 224 && (buf[i + 1] & 224) === 128 || // Overlong
+          buf[i] === 237 && (buf[i + 1] & 224) === 160) {
+            return false;
+          }
+          i += 3;
+        } else if ((buf[i] & 248) === 240) {
+          if (i + 3 >= len || (buf[i + 1] & 192) !== 128 || (buf[i + 2] & 192) !== 128 || (buf[i + 3] & 192) !== 128 || buf[i] === 240 && (buf[i + 1] & 240) === 128 || // Overlong
+          buf[i] === 244 && buf[i + 1] > 143 || buf[i] > 244) {
+            return false;
+          }
+          i += 4;
+        } else {
+          return false;
+        }
+      }
+      return true;
+    }
+    function isBlob(value) {
+      return hasBlob && typeof value === "object" && typeof value.arrayBuffer === "function" && typeof value.type === "string" && typeof value.stream === "function" && (value[Symbol.toStringTag] === "Blob" || value[Symbol.toStringTag] === "File");
+    }
+    module2.exports = {
+      isBlob,
+      isValidStatusCode,
+      isValidUTF8: _isValidUTF8,
+      tokenChars
+    };
+    if (isUtf8) {
+      module2.exports.isValidUTF8 = function(buf) {
+        return buf.length < 24 ? _isValidUTF8(buf) : isUtf8(buf);
+      };
+    } else if (!process.env.WS_NO_UTF_8_VALIDATE) {
+      try {
+        const isValidUTF8 = require("utf-8-validate");
+        module2.exports.isValidUTF8 = function(buf) {
+          return buf.length < 32 ? _isValidUTF8(buf) : isValidUTF8(buf);
+        };
+      } catch (e) {
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/receiver.js
+var require_receiver = __commonJS({
+  "node_modules/ws/lib/receiver.js"(exports2, module2) {
+    "use strict";
+    var { Writable } = require("stream");
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var {
+      BINARY_TYPES,
+      EMPTY_BUFFER,
+      kStatusCode,
+      kWebSocket
+    } = require_constants();
+    var { concat, toArrayBuffer, unmask } = require_buffer_util();
+    var { isValidStatusCode, isValidUTF8 } = require_validation();
+    var FastBuffer = Buffer[Symbol.species];
+    var GET_INFO = 0;
+    var GET_PAYLOAD_LENGTH_16 = 1;
+    var GET_PAYLOAD_LENGTH_64 = 2;
+    var GET_MASK = 3;
+    var GET_DATA = 4;
+    var INFLATING = 5;
+    var DEFER_EVENT = 6;
+    var Receiver2 = class extends Writable {
+      /**
+       * Creates a Receiver instance.
+       *
+       * @param {Object} [options] Options object
+       * @param {Boolean} [options.allowSynchronousEvents=true] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {String} [options.binaryType=nodebuffer] The type for binary data
+       * @param {Object} [options.extensions] An object containing the negotiated
+       *     extensions
+       * @param {Boolean} [options.isServer=false] Specifies whether to operate in
+       *     client or server mode
+       * @param {Number} [options.maxBufferedChunks=0] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=0] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=0] The maximum allowed message length
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       */
+      constructor(options = {}) {
+        super();
+        this._allowSynchronousEvents = options.allowSynchronousEvents !== void 0 ? options.allowSynchronousEvents : true;
+        this._binaryType = options.binaryType || BINARY_TYPES[0];
+        this._extensions = options.extensions || {};
+        this._isServer = !!options.isServer;
+        this._maxBufferedChunks = options.maxBufferedChunks | 0;
+        this._maxFragments = options.maxFragments | 0;
+        this._maxPayload = options.maxPayload | 0;
+        this._skipUTF8Validation = !!options.skipUTF8Validation;
+        this[kWebSocket] = void 0;
+        this._bufferedBytes = 0;
+        this._buffers = [];
+        this._compressed = false;
+        this._payloadLength = 0;
+        this._mask = void 0;
+        this._fragmented = 0;
+        this._masked = false;
+        this._fin = false;
+        this._opcode = 0;
+        this._totalPayloadLength = 0;
+        this._messageLength = 0;
+        this._fragments = [];
+        this._errored = false;
+        this._loop = false;
+        this._state = GET_INFO;
+      }
+      /**
+       * Implements `Writable.prototype._write()`.
+       *
+       * @param {Buffer} chunk The chunk of data to write
+       * @param {String} encoding The character encoding of `chunk`
+       * @param {Function} cb Callback
+       * @private
+       */
+      _write(chunk, encoding, cb) {
+        if (this._opcode === 8 && this._state == GET_INFO) return cb();
+        if (this._maxBufferedChunks > 0 && this._buffers.length >= this._maxBufferedChunks) {
+          cb(
+            this.createError(
+              RangeError,
+              "Too many buffered chunks",
+              false,
+              1008,
+              "WS_ERR_TOO_MANY_BUFFERED_PARTS"
+            )
+          );
+          return;
+        }
+        this._bufferedBytes += chunk.length;
+        this._buffers.push(chunk);
+        this.startLoop(cb);
+      }
+      /**
+       * Consumes `n` bytes from the buffered data.
+       *
+       * @param {Number} n The number of bytes to consume
+       * @return {Buffer} The consumed bytes
+       * @private
+       */
+      consume(n) {
+        this._bufferedBytes -= n;
+        if (n === this._buffers[0].length) return this._buffers.shift();
+        if (n < this._buffers[0].length) {
+          const buf = this._buffers[0];
+          this._buffers[0] = new FastBuffer(
+            buf.buffer,
+            buf.byteOffset + n,
+            buf.length - n
+          );
+          return new FastBuffer(buf.buffer, buf.byteOffset, n);
+        }
+        const dst = Buffer.allocUnsafe(n);
+        do {
+          const buf = this._buffers[0];
+          const offset = dst.length - n;
+          if (n >= buf.length) {
+            dst.set(this._buffers.shift(), offset);
+          } else {
+            dst.set(new Uint8Array(buf.buffer, buf.byteOffset, n), offset);
+            this._buffers[0] = new FastBuffer(
+              buf.buffer,
+              buf.byteOffset + n,
+              buf.length - n
+            );
+          }
+          n -= buf.length;
+        } while (n > 0);
+        return dst;
+      }
+      /**
+       * Starts the parsing loop.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      startLoop(cb) {
+        this._loop = true;
+        do {
+          switch (this._state) {
+            case GET_INFO:
+              this.getInfo(cb);
+              break;
+            case GET_PAYLOAD_LENGTH_16:
+              this.getPayloadLength16(cb);
+              break;
+            case GET_PAYLOAD_LENGTH_64:
+              this.getPayloadLength64(cb);
+              break;
+            case GET_MASK:
+              this.getMask();
+              break;
+            case GET_DATA:
+              this.getData(cb);
+              break;
+            case INFLATING:
+            case DEFER_EVENT:
+              this._loop = false;
+              return;
+          }
+        } while (this._loop);
+        if (!this._errored) cb();
+      }
+      /**
+       * Reads the first two bytes of a frame.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getInfo(cb) {
+        if (this._bufferedBytes < 2) {
+          this._loop = false;
+          return;
+        }
+        const buf = this.consume(2);
+        if ((buf[0] & 48) !== 0) {
+          const error = this.createError(
+            RangeError,
+            "RSV2 and RSV3 must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_RSV_2_3"
+          );
+          cb(error);
+          return;
+        }
+        const compressed = (buf[0] & 64) === 64;
+        if (compressed && !this._extensions[PerMessageDeflate2.extensionName]) {
+          const error = this.createError(
+            RangeError,
+            "RSV1 must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_RSV_1"
+          );
+          cb(error);
+          return;
+        }
+        this._fin = (buf[0] & 128) === 128;
+        this._opcode = buf[0] & 15;
+        this._payloadLength = buf[1] & 127;
+        if (this._opcode === 0) {
+          if (compressed) {
+            const error = this.createError(
+              RangeError,
+              "RSV1 must be clear",
+              true,
+              1002,
+              "WS_ERR_UNEXPECTED_RSV_1"
+            );
+            cb(error);
+            return;
+          }
+          if (!this._fragmented) {
+            const error = this.createError(
+              RangeError,
+              "invalid opcode 0",
+              true,
+              1002,
+              "WS_ERR_INVALID_OPCODE"
+            );
+            cb(error);
+            return;
+          }
+          this._opcode = this._fragmented;
+        } else if (this._opcode === 1 || this._opcode === 2) {
+          if (this._fragmented) {
+            const error = this.createError(
+              RangeError,
+              `invalid opcode ${this._opcode}`,
+              true,
+              1002,
+              "WS_ERR_INVALID_OPCODE"
+            );
+            cb(error);
+            return;
+          }
+          this._compressed = compressed;
+        } else if (this._opcode > 7 && this._opcode < 11) {
+          if (!this._fin) {
+            const error = this.createError(
+              RangeError,
+              "FIN must be set",
+              true,
+              1002,
+              "WS_ERR_EXPECTED_FIN"
+            );
+            cb(error);
+            return;
+          }
+          if (compressed) {
+            const error = this.createError(
+              RangeError,
+              "RSV1 must be clear",
+              true,
+              1002,
+              "WS_ERR_UNEXPECTED_RSV_1"
+            );
+            cb(error);
+            return;
+          }
+          if (this._payloadLength > 125 || this._opcode === 8 && this._payloadLength === 1) {
+            const error = this.createError(
+              RangeError,
+              `invalid payload length ${this._payloadLength}`,
+              true,
+              1002,
+              "WS_ERR_INVALID_CONTROL_PAYLOAD_LENGTH"
+            );
+            cb(error);
+            return;
+          }
+        } else {
+          const error = this.createError(
+            RangeError,
+            `invalid opcode ${this._opcode}`,
+            true,
+            1002,
+            "WS_ERR_INVALID_OPCODE"
+          );
+          cb(error);
+          return;
+        }
+        if (!this._fin && !this._fragmented) this._fragmented = this._opcode;
+        this._masked = (buf[1] & 128) === 128;
+        if (this._isServer) {
+          if (!this._masked) {
+            const error = this.createError(
+              RangeError,
+              "MASK must be set",
+              true,
+              1002,
+              "WS_ERR_EXPECTED_MASK"
+            );
+            cb(error);
+            return;
+          }
+        } else if (this._masked) {
+          const error = this.createError(
+            RangeError,
+            "MASK must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_MASK"
+          );
+          cb(error);
+          return;
+        }
+        if (this._payloadLength === 126) this._state = GET_PAYLOAD_LENGTH_16;
+        else if (this._payloadLength === 127) this._state = GET_PAYLOAD_LENGTH_64;
+        else this.haveLength(cb);
+      }
+      /**
+       * Gets extended payload length (7+16).
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getPayloadLength16(cb) {
+        if (this._bufferedBytes < 2) {
+          this._loop = false;
+          return;
+        }
+        this._payloadLength = this.consume(2).readUInt16BE(0);
+        this.haveLength(cb);
+      }
+      /**
+       * Gets extended payload length (7+64).
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getPayloadLength64(cb) {
+        if (this._bufferedBytes < 8) {
+          this._loop = false;
+          return;
+        }
+        const buf = this.consume(8);
+        const num = buf.readUInt32BE(0);
+        if (num > Math.pow(2, 53 - 32) - 1) {
+          const error = this.createError(
+            RangeError,
+            "Unsupported WebSocket frame: payload length > 2^53 - 1",
+            false,
+            1009,
+            "WS_ERR_UNSUPPORTED_DATA_PAYLOAD_LENGTH"
+          );
+          cb(error);
+          return;
+        }
+        this._payloadLength = num * Math.pow(2, 32) + buf.readUInt32BE(4);
+        this.haveLength(cb);
+      }
+      /**
+       * Payload length has been read.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      haveLength(cb) {
+        if (this._payloadLength && this._opcode < 8) {
+          this._totalPayloadLength += this._payloadLength;
+          if (this._totalPayloadLength > this._maxPayload && this._maxPayload > 0) {
+            const error = this.createError(
+              RangeError,
+              "Max payload size exceeded",
+              false,
+              1009,
+              "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH"
+            );
+            cb(error);
+            return;
+          }
+        }
+        if (this._masked) this._state = GET_MASK;
+        else this._state = GET_DATA;
+      }
+      /**
+       * Reads mask bytes.
+       *
+       * @private
+       */
+      getMask() {
+        if (this._bufferedBytes < 4) {
+          this._loop = false;
+          return;
+        }
+        this._mask = this.consume(4);
+        this._state = GET_DATA;
+      }
+      /**
+       * Reads data bytes.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getData(cb) {
+        let data = EMPTY_BUFFER;
+        if (this._payloadLength) {
+          if (this._bufferedBytes < this._payloadLength) {
+            this._loop = false;
+            return;
+          }
+          data = this.consume(this._payloadLength);
+          if (this._masked && (this._mask[0] | this._mask[1] | this._mask[2] | this._mask[3]) !== 0) {
+            unmask(data, this._mask);
+          }
+        }
+        if (this._opcode > 7) {
+          this.controlMessage(data, cb);
+          return;
+        }
+        if (this._compressed) {
+          this._state = INFLATING;
+          this.decompress(data, cb);
+          return;
+        }
+        if (data.length) {
+          if (this._maxFragments > 0 && this._fragments.length >= this._maxFragments) {
+            const error = this.createError(
+              RangeError,
+              "Too many message fragments",
+              false,
+              1008,
+              "WS_ERR_TOO_MANY_BUFFERED_PARTS"
+            );
+            cb(error);
+            return;
+          }
+          this._messageLength = this._totalPayloadLength;
+          this._fragments.push(data);
+        }
+        this.dataMessage(cb);
+      }
+      /**
+       * Decompresses data.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Function} cb Callback
+       * @private
+       */
+      decompress(data, cb) {
+        const perMessageDeflate = this._extensions[PerMessageDeflate2.extensionName];
+        perMessageDeflate.decompress(data, this._fin, (err, buf) => {
+          if (err) return cb(err);
+          if (buf.length) {
+            this._messageLength += buf.length;
+            if (this._messageLength > this._maxPayload && this._maxPayload > 0) {
+              const error = this.createError(
+                RangeError,
+                "Max payload size exceeded",
+                false,
+                1009,
+                "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH"
+              );
+              cb(error);
+              return;
+            }
+            if (this._maxFragments > 0 && this._fragments.length >= this._maxFragments) {
+              const error = this.createError(
+                RangeError,
+                "Too many message fragments",
+                false,
+                1008,
+                "WS_ERR_TOO_MANY_BUFFERED_PARTS"
+              );
+              cb(error);
+              return;
+            }
+            this._fragments.push(buf);
+          }
+          this.dataMessage(cb);
+          if (this._state === GET_INFO) this.startLoop(cb);
+        });
+      }
+      /**
+       * Handles a data message.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      dataMessage(cb) {
+        if (!this._fin) {
+          this._state = GET_INFO;
+          return;
+        }
+        const messageLength = this._messageLength;
+        const fragments = this._fragments;
+        this._totalPayloadLength = 0;
+        this._messageLength = 0;
+        this._fragmented = 0;
+        this._fragments = [];
+        if (this._opcode === 2) {
+          let data;
+          if (this._binaryType === "nodebuffer") {
+            data = concat(fragments, messageLength);
+          } else if (this._binaryType === "arraybuffer") {
+            data = toArrayBuffer(concat(fragments, messageLength));
+          } else if (this._binaryType === "blob") {
+            data = new Blob(fragments);
+          } else {
+            data = fragments;
+          }
+          if (this._allowSynchronousEvents) {
+            this.emit("message", data, true);
+            this._state = GET_INFO;
+          } else {
+            this._state = DEFER_EVENT;
+            setImmediate(() => {
+              this.emit("message", data, true);
+              this._state = GET_INFO;
+              this.startLoop(cb);
+            });
+          }
+        } else {
+          const buf = concat(fragments, messageLength);
+          if (!this._skipUTF8Validation && !isValidUTF8(buf)) {
+            const error = this.createError(
+              Error,
+              "invalid UTF-8 sequence",
+              true,
+              1007,
+              "WS_ERR_INVALID_UTF8"
+            );
+            cb(error);
+            return;
+          }
+          if (this._state === INFLATING || this._allowSynchronousEvents) {
+            this.emit("message", buf, false);
+            this._state = GET_INFO;
+          } else {
+            this._state = DEFER_EVENT;
+            setImmediate(() => {
+              this.emit("message", buf, false);
+              this._state = GET_INFO;
+              this.startLoop(cb);
+            });
+          }
+        }
+      }
+      /**
+       * Handles a control message.
+       *
+       * @param {Buffer} data Data to handle
+       * @return {(Error|RangeError|undefined)} A possible error
+       * @private
+       */
+      controlMessage(data, cb) {
+        if (this._opcode === 8) {
+          if (data.length === 0) {
+            this._loop = false;
+            this.emit("conclude", 1005, EMPTY_BUFFER);
+            this.end();
+          } else {
+            const code = data.readUInt16BE(0);
+            if (!isValidStatusCode(code)) {
+              const error = this.createError(
+                RangeError,
+                `invalid status code ${code}`,
+                true,
+                1002,
+                "WS_ERR_INVALID_CLOSE_CODE"
+              );
+              cb(error);
+              return;
+            }
+            const buf = new FastBuffer(
+              data.buffer,
+              data.byteOffset + 2,
+              data.length - 2
+            );
+            if (!this._skipUTF8Validation && !isValidUTF8(buf)) {
+              const error = this.createError(
+                Error,
+                "invalid UTF-8 sequence",
+                true,
+                1007,
+                "WS_ERR_INVALID_UTF8"
+              );
+              cb(error);
+              return;
+            }
+            this._loop = false;
+            this.emit("conclude", code, buf);
+            this.end();
+          }
+          this._state = GET_INFO;
+          return;
+        }
+        if (this._allowSynchronousEvents) {
+          this.emit(this._opcode === 9 ? "ping" : "pong", data);
+          this._state = GET_INFO;
+        } else {
+          this._state = DEFER_EVENT;
+          setImmediate(() => {
+            this.emit(this._opcode === 9 ? "ping" : "pong", data);
+            this._state = GET_INFO;
+            this.startLoop(cb);
+          });
+        }
+      }
+      /**
+       * Builds an error object.
+       *
+       * @param {function(new:Error|RangeError)} ErrorCtor The error constructor
+       * @param {String} message The error message
+       * @param {Boolean} prefix Specifies whether or not to add a default prefix to
+       *     `message`
+       * @param {Number} statusCode The status code
+       * @param {String} errorCode The exposed error code
+       * @return {(Error|RangeError)} The error
+       * @private
+       */
+      createError(ErrorCtor, message, prefix, statusCode, errorCode) {
+        this._loop = false;
+        this._errored = true;
+        const err = new ErrorCtor(
+          prefix ? `Invalid WebSocket frame: ${message}` : message
+        );
+        Error.captureStackTrace(err, this.createError);
+        err.code = errorCode;
+        err[kStatusCode] = statusCode;
+        return err;
+      }
+    };
+    module2.exports = Receiver2;
+  }
+});
+
+// node_modules/ws/lib/sender.js
+var require_sender = __commonJS({
+  "node_modules/ws/lib/sender.js"(exports2, module2) {
+    "use strict";
+    var { Duplex } = require("stream");
+    var { randomFillSync } = require("crypto");
+    var {
+      types: { isUint8Array }
+    } = require("util");
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var { EMPTY_BUFFER, kWebSocket, NOOP } = require_constants();
+    var { isBlob, isValidStatusCode } = require_validation();
+    var { mask: applyMask, toBuffer } = require_buffer_util();
+    var kByteLength = /* @__PURE__ */ Symbol("kByteLength");
+    var maskBuffer = Buffer.alloc(4);
+    var RANDOM_POOL_SIZE = 8 * 1024;
+    var randomPool;
+    var randomPoolPointer = RANDOM_POOL_SIZE;
+    var DEFAULT = 0;
+    var DEFLATING = 1;
+    var GET_BLOB_DATA = 2;
+    var Sender2 = class _Sender {
+      /**
+       * Creates a Sender instance.
+       *
+       * @param {Duplex} socket The connection socket
+       * @param {Object} [extensions] An object containing the negotiated extensions
+       * @param {Function} [generateMask] The function used to generate the masking
+       *     key
+       */
+      constructor(socket, extensions, generateMask) {
+        this._extensions = extensions || {};
+        if (generateMask) {
+          this._generateMask = generateMask;
+          this._maskBuffer = Buffer.alloc(4);
+        }
+        this._socket = socket;
+        this._firstFragment = true;
+        this._compress = false;
+        this._bufferedBytes = 0;
+        this._queue = [];
+        this._state = DEFAULT;
+        this.onerror = NOOP;
+        this[kWebSocket] = void 0;
+      }
+      /**
+       * Frames a piece of data according to the HyBi WebSocket protocol.
+       *
+       * @param {(Buffer|String)} data The data to frame
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @return {(Buffer|String)[]} The framed data
+       * @public
+       */
+      static frame(data, options) {
+        let mask;
+        let merge = false;
+        let offset = 2;
+        let skipMasking = false;
+        if (options.mask) {
+          mask = options.maskBuffer || maskBuffer;
+          if (options.generateMask) {
+            options.generateMask(mask);
+          } else {
+            if (randomPoolPointer === RANDOM_POOL_SIZE) {
+              if (randomPool === void 0) {
+                randomPool = Buffer.alloc(RANDOM_POOL_SIZE);
+              }
+              randomFillSync(randomPool, 0, RANDOM_POOL_SIZE);
+              randomPoolPointer = 0;
+            }
+            mask[0] = randomPool[randomPoolPointer++];
+            mask[1] = randomPool[randomPoolPointer++];
+            mask[2] = randomPool[randomPoolPointer++];
+            mask[3] = randomPool[randomPoolPointer++];
+          }
+          skipMasking = (mask[0] | mask[1] | mask[2] | mask[3]) === 0;
+          offset = 6;
+        }
+        let dataLength;
+        if (typeof data === "string") {
+          if ((!options.mask || skipMasking) && options[kByteLength] !== void 0) {
+            dataLength = options[kByteLength];
+          } else {
+            data = Buffer.from(data);
+            dataLength = data.length;
+          }
+        } else {
+          dataLength = data.length;
+          merge = options.mask && options.readOnly && !skipMasking;
+        }
+        let payloadLength = dataLength;
+        if (dataLength >= 65536) {
+          offset += 8;
+          payloadLength = 127;
+        } else if (dataLength > 125) {
+          offset += 2;
+          payloadLength = 126;
+        }
+        const target = Buffer.allocUnsafe(merge ? dataLength + offset : offset);
+        target[0] = options.fin ? options.opcode | 128 : options.opcode;
+        if (options.rsv1) target[0] |= 64;
+        target[1] = payloadLength;
+        if (payloadLength === 126) {
+          target.writeUInt16BE(dataLength, 2);
+        } else if (payloadLength === 127) {
+          target[2] = target[3] = 0;
+          target.writeUIntBE(dataLength, 4, 6);
+        }
+        if (!options.mask) return [target, data];
+        target[1] |= 128;
+        target[offset - 4] = mask[0];
+        target[offset - 3] = mask[1];
+        target[offset - 2] = mask[2];
+        target[offset - 1] = mask[3];
+        if (skipMasking) return [target, data];
+        if (merge) {
+          applyMask(data, mask, target, offset, dataLength);
+          return [target];
+        }
+        applyMask(data, mask, data, 0, dataLength);
+        return [target, data];
+      }
+      /**
+       * Sends a close message to the other peer.
+       *
+       * @param {Number} [code] The status code component of the body
+       * @param {(String|Buffer)} [data] The message component of the body
+       * @param {Boolean} [mask=false] Specifies whether or not to mask the message
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      close(code, data, mask, cb) {
+        let buf;
+        if (code === void 0) {
+          buf = EMPTY_BUFFER;
+        } else if (typeof code !== "number" || !isValidStatusCode(code)) {
+          throw new TypeError("First argument must be a valid error code number");
+        } else if (data === void 0 || !data.length) {
+          buf = Buffer.allocUnsafe(2);
+          buf.writeUInt16BE(code, 0);
+        } else {
+          const length = Buffer.byteLength(data);
+          if (length > 123) {
+            throw new RangeError("The message must not be greater than 123 bytes");
+          }
+          buf = Buffer.allocUnsafe(2 + length);
+          buf.writeUInt16BE(code, 0);
+          if (typeof data === "string") {
+            buf.write(data, 2);
+          } else if (isUint8Array(data)) {
+            buf.set(data, 2);
+          } else {
+            throw new TypeError("Second argument must be a string or a Uint8Array");
+          }
+        }
+        const options = {
+          [kByteLength]: buf.length,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 8,
+          readOnly: false,
+          rsv1: false
+        };
+        if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, buf, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(buf, options), cb);
+        }
+      }
+      /**
+       * Sends a ping message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Boolean} [mask=false] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      ping(data, mask, cb) {
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (byteLength > 125) {
+          throw new RangeError("The data size must not be greater than 125 bytes");
+        }
+        const options = {
+          [kByteLength]: byteLength,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 9,
+          readOnly,
+          rsv1: false
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, false, options, cb]);
+          } else {
+            this.getBlobData(data, false, options, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(data, options), cb);
+        }
+      }
+      /**
+       * Sends a pong message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Boolean} [mask=false] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      pong(data, mask, cb) {
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (byteLength > 125) {
+          throw new RangeError("The data size must not be greater than 125 bytes");
+        }
+        const options = {
+          [kByteLength]: byteLength,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 10,
+          readOnly,
+          rsv1: false
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, false, options, cb]);
+          } else {
+            this.getBlobData(data, false, options, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(data, options), cb);
+        }
+      }
+      /**
+       * Sends a data message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Object} options Options object
+       * @param {Boolean} [options.binary=false] Specifies whether `data` is binary
+       *     or text
+       * @param {Boolean} [options.compress=false] Specifies whether or not to
+       *     compress `data`
+       * @param {Boolean} [options.fin=false] Specifies whether the fragment is the
+       *     last one
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      send(data, options, cb) {
+        const perMessageDeflate = this._extensions[PerMessageDeflate2.extensionName];
+        let opcode = options.binary ? 2 : 1;
+        let rsv1 = options.compress;
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (this._firstFragment) {
+          this._firstFragment = false;
+          if (rsv1 && perMessageDeflate && perMessageDeflate.params[perMessageDeflate._isServer ? "server_no_context_takeover" : "client_no_context_takeover"]) {
+            rsv1 = byteLength >= perMessageDeflate._threshold;
+          }
+          this._compress = rsv1;
+        } else {
+          rsv1 = false;
+          opcode = 0;
+        }
+        if (options.fin) this._firstFragment = true;
+        const opts = {
+          [kByteLength]: byteLength,
+          fin: options.fin,
+          generateMask: this._generateMask,
+          mask: options.mask,
+          maskBuffer: this._maskBuffer,
+          opcode,
+          readOnly,
+          rsv1
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, this._compress, opts, cb]);
+          } else {
+            this.getBlobData(data, this._compress, opts, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, this._compress, opts, cb]);
+        } else {
+          this.dispatch(data, this._compress, opts, cb);
+        }
+      }
+      /**
+       * Gets the contents of a blob as binary data.
+       *
+       * @param {Blob} blob The blob
+       * @param {Boolean} [compress=false] Specifies whether or not to compress
+       *     the data
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      getBlobData(blob, compress, options, cb) {
+        this._bufferedBytes += options[kByteLength];
+        this._state = GET_BLOB_DATA;
+        blob.arrayBuffer().then((arrayBuffer) => {
+          if (this._socket.destroyed) {
+            const err = new Error(
+              "The socket was closed while the blob was being read"
+            );
+            process.nextTick(callCallbacks, this, err, cb);
+            return;
+          }
+          this._bufferedBytes -= options[kByteLength];
+          const data = toBuffer(arrayBuffer);
+          if (!compress) {
+            this._state = DEFAULT;
+            this.sendFrame(_Sender.frame(data, options), cb);
+            this.dequeue();
+          } else {
+            this.dispatch(data, compress, options, cb);
+          }
+        }).catch((err) => {
+          process.nextTick(onError, this, err, cb);
+        });
+      }
+      /**
+       * Dispatches a message.
+       *
+       * @param {(Buffer|String)} data The message to send
+       * @param {Boolean} [compress=false] Specifies whether or not to compress
+       *     `data`
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      dispatch(data, compress, options, cb) {
+        if (!compress) {
+          this.sendFrame(_Sender.frame(data, options), cb);
+          return;
+        }
+        const perMessageDeflate = this._extensions[PerMessageDeflate2.extensionName];
+        this._bufferedBytes += options[kByteLength];
+        this._state = DEFLATING;
+        perMessageDeflate.compress(data, options.fin, (_, buf) => {
+          if (this._socket.destroyed) {
+            const err = new Error(
+              "The socket was closed while data was being compressed"
+            );
+            callCallbacks(this, err, cb);
+            return;
+          }
+          this._bufferedBytes -= options[kByteLength];
+          this._state = DEFAULT;
+          options.readOnly = false;
+          this.sendFrame(_Sender.frame(buf, options), cb);
+          this.dequeue();
+        });
+      }
+      /**
+       * Executes queued send operations.
+       *
+       * @private
+       */
+      dequeue() {
+        while (this._state === DEFAULT && this._queue.length) {
+          const params = this._queue.shift();
+          this._bufferedBytes -= params[3][kByteLength];
+          Reflect.apply(params[0], this, params.slice(1));
+        }
+      }
+      /**
+       * Enqueues a send operation.
+       *
+       * @param {Array} params Send operation parameters.
+       * @private
+       */
+      enqueue(params) {
+        this._bufferedBytes += params[3][kByteLength];
+        this._queue.push(params);
+      }
+      /**
+       * Sends a frame.
+       *
+       * @param {(Buffer | String)[]} list The frame to send
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      sendFrame(list3, cb) {
+        if (list3.length === 2) {
+          this._socket.cork();
+          this._socket.write(list3[0]);
+          this._socket.write(list3[1], cb);
+          this._socket.uncork();
+        } else {
+          this._socket.write(list3[0], cb);
+        }
+      }
+    };
+    module2.exports = Sender2;
+    function callCallbacks(sender, err, cb) {
+      if (typeof cb === "function") cb(err);
+      for (let i = 0; i < sender._queue.length; i++) {
+        const params = sender._queue[i];
+        const callback = params[params.length - 1];
+        if (typeof callback === "function") callback(err);
+      }
+    }
+    function onError(sender, err, cb) {
+      callCallbacks(sender, err, cb);
+      sender.onerror(err);
+    }
+  }
+});
+
+// node_modules/ws/lib/event-target.js
+var require_event_target = __commonJS({
+  "node_modules/ws/lib/event-target.js"(exports2, module2) {
+    "use strict";
+    var { kForOnEventAttribute, kListener } = require_constants();
+    var kCode = /* @__PURE__ */ Symbol("kCode");
+    var kData = /* @__PURE__ */ Symbol("kData");
+    var kError = /* @__PURE__ */ Symbol("kError");
+    var kMessage = /* @__PURE__ */ Symbol("kMessage");
+    var kReason = /* @__PURE__ */ Symbol("kReason");
+    var kTarget = /* @__PURE__ */ Symbol("kTarget");
+    var kType = /* @__PURE__ */ Symbol("kType");
+    var kWasClean = /* @__PURE__ */ Symbol("kWasClean");
+    var Event = class {
+      /**
+       * Create a new `Event`.
+       *
+       * @param {String} type The name of the event
+       * @throws {TypeError} If the `type` argument is not specified
+       */
+      constructor(type) {
+        this[kTarget] = null;
+        this[kType] = type;
+      }
+      /**
+       * @type {*}
+       */
+      get target() {
+        return this[kTarget];
+      }
+      /**
+       * @type {String}
+       */
+      get type() {
+        return this[kType];
+      }
+    };
+    Object.defineProperty(Event.prototype, "target", { enumerable: true });
+    Object.defineProperty(Event.prototype, "type", { enumerable: true });
+    var CloseEvent = class extends Event {
+      /**
+       * Create a new `CloseEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {Number} [options.code=0] The status code explaining why the
+       *     connection was closed
+       * @param {String} [options.reason=''] A human-readable string explaining why
+       *     the connection was closed
+       * @param {Boolean} [options.wasClean=false] Indicates whether or not the
+       *     connection was cleanly closed
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kCode] = options.code === void 0 ? 0 : options.code;
+        this[kReason] = options.reason === void 0 ? "" : options.reason;
+        this[kWasClean] = options.wasClean === void 0 ? false : options.wasClean;
+      }
+      /**
+       * @type {Number}
+       */
+      get code() {
+        return this[kCode];
+      }
+      /**
+       * @type {String}
+       */
+      get reason() {
+        return this[kReason];
+      }
+      /**
+       * @type {Boolean}
+       */
+      get wasClean() {
+        return this[kWasClean];
+      }
+    };
+    Object.defineProperty(CloseEvent.prototype, "code", { enumerable: true });
+    Object.defineProperty(CloseEvent.prototype, "reason", { enumerable: true });
+    Object.defineProperty(CloseEvent.prototype, "wasClean", { enumerable: true });
+    var ErrorEvent = class extends Event {
+      /**
+       * Create a new `ErrorEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {*} [options.error=null] The error that generated this event
+       * @param {String} [options.message=''] The error message
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kError] = options.error === void 0 ? null : options.error;
+        this[kMessage] = options.message === void 0 ? "" : options.message;
+      }
+      /**
+       * @type {*}
+       */
+      get error() {
+        return this[kError];
+      }
+      /**
+       * @type {String}
+       */
+      get message() {
+        return this[kMessage];
+      }
+    };
+    Object.defineProperty(ErrorEvent.prototype, "error", { enumerable: true });
+    Object.defineProperty(ErrorEvent.prototype, "message", { enumerable: true });
+    var MessageEvent = class extends Event {
+      /**
+       * Create a new `MessageEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {*} [options.data=null] The message content
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kData] = options.data === void 0 ? null : options.data;
+      }
+      /**
+       * @type {*}
+       */
+      get data() {
+        return this[kData];
+      }
+    };
+    Object.defineProperty(MessageEvent.prototype, "data", { enumerable: true });
+    var EventTarget = {
+      /**
+       * Register an event listener.
+       *
+       * @param {String} type A string representing the event type to listen for
+       * @param {(Function|Object)} handler The listener to add
+       * @param {Object} [options] An options object specifies characteristics about
+       *     the event listener
+       * @param {Boolean} [options.once=false] A `Boolean` indicating that the
+       *     listener should be invoked at most once after being added. If `true`,
+       *     the listener would be automatically removed when invoked.
+       * @public
+       */
+      addEventListener(type, handler, options = {}) {
+        for (const listener of this.listeners(type)) {
+          if (!options[kForOnEventAttribute] && listener[kListener] === handler && !listener[kForOnEventAttribute]) {
+            return;
+          }
+        }
+        let wrapper;
+        if (type === "message") {
+          wrapper = function onMessage(data, isBinary) {
+            const event = new MessageEvent("message", {
+              data: isBinary ? data : data.toString()
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "close") {
+          wrapper = function onClose(code, message) {
+            const event = new CloseEvent("close", {
+              code,
+              reason: message.toString(),
+              wasClean: this._closeFrameReceived && this._closeFrameSent
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "error") {
+          wrapper = function onError(error) {
+            const event = new ErrorEvent("error", {
+              error,
+              message: error.message
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "open") {
+          wrapper = function onOpen() {
+            const event = new Event("open");
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else {
+          return;
+        }
+        wrapper[kForOnEventAttribute] = !!options[kForOnEventAttribute];
+        wrapper[kListener] = handler;
+        if (options.once) {
+          this.once(type, wrapper);
+        } else {
+          this.on(type, wrapper);
+        }
+      },
+      /**
+       * Remove an event listener.
+       *
+       * @param {String} type A string representing the event type to remove
+       * @param {(Function|Object)} handler The listener to remove
+       * @public
+       */
+      removeEventListener(type, handler) {
+        for (const listener of this.listeners(type)) {
+          if (listener[kListener] === handler && !listener[kForOnEventAttribute]) {
+            this.removeListener(type, listener);
+            break;
+          }
+        }
+      }
+    };
+    module2.exports = {
+      CloseEvent,
+      ErrorEvent,
+      Event,
+      EventTarget,
+      MessageEvent
+    };
+    function callListener(listener, thisArg, event) {
+      if (typeof listener === "object" && listener.handleEvent) {
+        listener.handleEvent.call(listener, event);
+      } else {
+        listener.call(thisArg, event);
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/extension.js
+var require_extension = __commonJS({
+  "node_modules/ws/lib/extension.js"(exports2, module2) {
+    "use strict";
+    var { tokenChars } = require_validation();
+    function push(dest, name, elem) {
+      if (dest[name] === void 0) dest[name] = [elem];
+      else dest[name].push(elem);
+    }
+    function parse(header) {
+      const offers = /* @__PURE__ */ Object.create(null);
+      let params = /* @__PURE__ */ Object.create(null);
+      let mustUnescape = false;
+      let isEscaping = false;
+      let inQuotes = false;
+      let extensionName;
+      let paramName;
+      let start = -1;
+      let code = -1;
+      let end = -1;
+      let i = 0;
+      for (; i < header.length; i++) {
+        code = header.charCodeAt(i);
+        if (extensionName === void 0) {
+          if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1) start = i;
+          } else if (i !== 0 && (code === 32 || code === 9)) {
+            if (end === -1 && start !== -1) end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1) end = i;
+            const name = header.slice(start, end);
+            if (code === 44) {
+              push(offers, name, params);
+              params = /* @__PURE__ */ Object.create(null);
+            } else {
+              extensionName = name;
+            }
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        } else if (paramName === void 0) {
+          if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1) start = i;
+          } else if (code === 32 || code === 9) {
+            if (end === -1 && start !== -1) end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1) end = i;
+            push(params, header.slice(start, end), true);
+            if (code === 44) {
+              push(offers, extensionName, params);
+              params = /* @__PURE__ */ Object.create(null);
+              extensionName = void 0;
+            }
+            start = end = -1;
+          } else if (code === 61 && start !== -1 && end === -1) {
+            paramName = header.slice(start, i);
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        } else {
+          if (isEscaping) {
+            if (tokenChars[code] !== 1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (start === -1) start = i;
+            else if (!mustUnescape) mustUnescape = true;
+            isEscaping = false;
+          } else if (inQuotes) {
+            if (tokenChars[code] === 1) {
+              if (start === -1) start = i;
+            } else if (code === 34 && start !== -1) {
+              inQuotes = false;
+              end = i;
+            } else if (code === 92) {
+              isEscaping = true;
+            } else {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+          } else if (code === 34 && header.charCodeAt(i - 1) === 61) {
+            inQuotes = true;
+          } else if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1) start = i;
+          } else if (start !== -1 && (code === 32 || code === 9)) {
+            if (end === -1) end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1) end = i;
+            let value = header.slice(start, end);
+            if (mustUnescape) {
+              value = value.replace(/\\/g, "");
+              mustUnescape = false;
+            }
+            push(params, paramName, value);
+            if (code === 44) {
+              push(offers, extensionName, params);
+              params = /* @__PURE__ */ Object.create(null);
+              extensionName = void 0;
+            }
+            paramName = void 0;
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        }
+      }
+      if (start === -1 || inQuotes || code === 32 || code === 9) {
+        throw new SyntaxError("Unexpected end of input");
+      }
+      if (end === -1) end = i;
+      const token = header.slice(start, end);
+      if (extensionName === void 0) {
+        push(offers, token, params);
+      } else {
+        if (paramName === void 0) {
+          push(params, token, true);
+        } else if (mustUnescape) {
+          push(params, paramName, token.replace(/\\/g, ""));
+        } else {
+          push(params, paramName, token);
+        }
+        push(offers, extensionName, params);
+      }
+      return offers;
+    }
+    function format(extensions) {
+      return Object.keys(extensions).map((extension2) => {
+        let configurations = extensions[extension2];
+        if (!Array.isArray(configurations)) configurations = [configurations];
+        return configurations.map((params) => {
+          return [extension2].concat(
+            Object.keys(params).map((k) => {
+              let values = params[k];
+              if (!Array.isArray(values)) values = [values];
+              return values.map((v) => v === true ? k : `${k}=${v}`).join("; ");
+            })
+          ).join("; ");
+        }).join(", ");
+      }).join(", ");
+    }
+    module2.exports = { format, parse };
+  }
+});
+
+// node_modules/ws/lib/websocket.js
+var require_websocket = __commonJS({
+  "node_modules/ws/lib/websocket.js"(exports2, module2) {
+    "use strict";
+    var EventEmitter = require("events");
+    var https = require("https");
+    var http = require("http");
+    var net = require("net");
+    var tls = require("tls");
+    var { randomBytes, createHash } = require("crypto");
+    var { Duplex, Readable } = require("stream");
+    var { URL: URL2 } = require("url");
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var Receiver2 = require_receiver();
+    var Sender2 = require_sender();
+    var { isBlob } = require_validation();
+    var {
+      BINARY_TYPES,
+      CLOSE_TIMEOUT,
+      EMPTY_BUFFER,
+      GUID,
+      kForOnEventAttribute,
+      kListener,
+      kStatusCode,
+      kWebSocket,
+      NOOP
+    } = require_constants();
+    var {
+      EventTarget: { addEventListener, removeEventListener }
+    } = require_event_target();
+    var { format, parse } = require_extension();
+    var { toBuffer } = require_buffer_util();
+    var kAborted = /* @__PURE__ */ Symbol("kAborted");
+    var protocolVersions = [8, 13];
+    var readyStates = ["CONNECTING", "OPEN", "CLOSING", "CLOSED"];
+    var subprotocolRegex = /^[!#$%&'*+\-.0-9A-Z^_`|a-z~]+$/;
+    var WebSocket2 = class _WebSocket extends EventEmitter {
+      /**
+       * Create a new `WebSocket`.
+       *
+       * @param {(String|URL)} address The URL to which to connect
+       * @param {(String|String[])} [protocols] The subprotocols
+       * @param {Object} [options] Connection options
+       */
+      constructor(address, protocols, options) {
+        super();
+        this._binaryType = BINARY_TYPES[0];
+        this._closeCode = 1006;
+        this._closeFrameReceived = false;
+        this._closeFrameSent = false;
+        this._closeMessage = EMPTY_BUFFER;
+        this._closeTimer = null;
+        this._errorEmitted = false;
+        this._extensions = {};
+        this._paused = false;
+        this._protocol = "";
+        this._readyState = _WebSocket.CONNECTING;
+        this._receiver = null;
+        this._sender = null;
+        this._socket = null;
+        if (address !== null) {
+          this._bufferedAmount = 0;
+          this._isServer = false;
+          this._redirects = 0;
+          if (protocols === void 0) {
+            protocols = [];
+          } else if (!Array.isArray(protocols)) {
+            if (typeof protocols === "object" && protocols !== null) {
+              options = protocols;
+              protocols = [];
+            } else {
+              protocols = [protocols];
+            }
+          }
+          initAsClient(this, address, protocols, options);
+        } else {
+          this._autoPong = options.autoPong;
+          this._closeTimeout = options.closeTimeout;
+          this._isServer = true;
+        }
+      }
+      /**
+       * For historical reasons, the custom "nodebuffer" type is used by the default
+       * instead of "blob".
+       *
+       * @type {String}
+       */
+      get binaryType() {
+        return this._binaryType;
+      }
+      set binaryType(type) {
+        if (!BINARY_TYPES.includes(type)) return;
+        this._binaryType = type;
+        if (this._receiver) this._receiver._binaryType = type;
+      }
+      /**
+       * @type {Number}
+       */
+      get bufferedAmount() {
+        if (!this._socket) return this._bufferedAmount;
+        return this._socket._writableState.length + this._sender._bufferedBytes;
+      }
+      /**
+       * @type {String}
+       */
+      get extensions() {
+        return Object.keys(this._extensions).join();
+      }
+      /**
+       * @type {Boolean}
+       */
+      get isPaused() {
+        return this._paused;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onclose() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onerror() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onopen() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onmessage() {
+        return null;
+      }
+      /**
+       * @type {String}
+       */
+      get protocol() {
+        return this._protocol;
+      }
+      /**
+       * @type {Number}
+       */
+      get readyState() {
+        return this._readyState;
+      }
+      /**
+       * @type {String}
+       */
+      get url() {
+        return this._url;
+      }
+      /**
+       * Set up the socket and the internal resources.
+       *
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Object} options Options object
+       * @param {Boolean} [options.allowSynchronousEvents=false] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Number} [options.maxBufferedChunks=0] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=0] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=0] The maximum allowed message size
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       * @private
+       */
+      setSocket(socket, head, options) {
+        const receiver = new Receiver2({
+          allowSynchronousEvents: options.allowSynchronousEvents,
+          binaryType: this.binaryType,
+          extensions: this._extensions,
+          isServer: this._isServer,
+          maxBufferedChunks: options.maxBufferedChunks,
+          maxFragments: options.maxFragments,
+          maxPayload: options.maxPayload,
+          skipUTF8Validation: options.skipUTF8Validation
+        });
+        const sender = new Sender2(socket, this._extensions, options.generateMask);
+        this._receiver = receiver;
+        this._sender = sender;
+        this._socket = socket;
+        receiver[kWebSocket] = this;
+        sender[kWebSocket] = this;
+        socket[kWebSocket] = this;
+        receiver.on("conclude", receiverOnConclude);
+        receiver.on("drain", receiverOnDrain);
+        receiver.on("error", receiverOnError);
+        receiver.on("message", receiverOnMessage);
+        receiver.on("ping", receiverOnPing);
+        receiver.on("pong", receiverOnPong);
+        sender.onerror = senderOnError;
+        if (socket.setTimeout) socket.setTimeout(0);
+        if (socket.setNoDelay) socket.setNoDelay();
+        if (head.length > 0) socket.unshift(head);
+        socket.on("close", socketOnClose);
+        socket.on("data", socketOnData);
+        socket.on("end", socketOnEnd);
+        socket.on("error", socketOnError);
+        this._readyState = _WebSocket.OPEN;
+        this.emit("open");
+      }
+      /**
+       * Emit the `'close'` event.
+       *
+       * @private
+       */
+      emitClose() {
+        if (!this._socket) {
+          this._readyState = _WebSocket.CLOSED;
+          this.emit("close", this._closeCode, this._closeMessage);
+          return;
+        }
+        if (this._extensions[PerMessageDeflate2.extensionName]) {
+          this._extensions[PerMessageDeflate2.extensionName].cleanup();
+        }
+        this._receiver.removeAllListeners();
+        this._readyState = _WebSocket.CLOSED;
+        this.emit("close", this._closeCode, this._closeMessage);
+      }
+      /**
+       * Start a closing handshake.
+       *
+       *          +----------+   +-----------+   +----------+
+       *     - - -|ws.close()|-->|close frame|-->|ws.close()|- - -
+       *    |     +----------+   +-----------+   +----------+     |
+       *          +----------+   +-----------+         |
+       * CLOSING  |ws.close()|<--|close frame|<--+-----+       CLOSING
+       *          +----------+   +-----------+   |
+       *    |           |                        |   +---+        |
+       *                +------------------------+-->|fin| - - - -
+       *    |         +---+                      |   +---+
+       *     - - - - -|fin|<---------------------+
+       *              +---+
+       *
+       * @param {Number} [code] Status code explaining why the connection is closing
+       * @param {(String|Buffer)} [data] The reason why the connection is
+       *     closing
+       * @public
+       */
+      close(code, data) {
+        if (this.readyState === _WebSocket.CLOSED) return;
+        if (this.readyState === _WebSocket.CONNECTING) {
+          const msg = "WebSocket was closed before the connection was established";
+          abortHandshake(this, this._req, msg);
+          return;
+        }
+        if (this.readyState === _WebSocket.CLOSING) {
+          if (this._closeFrameSent && (this._closeFrameReceived || this._receiver._writableState.errorEmitted)) {
+            this._socket.end();
+          }
+          return;
+        }
+        this._readyState = _WebSocket.CLOSING;
+        this._sender.close(code, data, !this._isServer, (err) => {
+          if (err) return;
+          this._closeFrameSent = true;
+          if (this._closeFrameReceived || this._receiver._writableState.errorEmitted) {
+            this._socket.end();
+          }
+        });
+        setCloseTimer(this);
+      }
+      /**
+       * Pause the socket.
+       *
+       * @public
+       */
+      pause() {
+        if (this.readyState === _WebSocket.CONNECTING || this.readyState === _WebSocket.CLOSED) {
+          return;
+        }
+        this._paused = true;
+        this._socket.pause();
+      }
+      /**
+       * Send a ping.
+       *
+       * @param {*} [data] The data to send
+       * @param {Boolean} [mask] Indicates whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when the ping is sent
+       * @public
+       */
+      ping(data, mask, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof data === "function") {
+          cb = data;
+          data = mask = void 0;
+        } else if (typeof mask === "function") {
+          cb = mask;
+          mask = void 0;
+        }
+        if (typeof data === "number") data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        if (mask === void 0) mask = !this._isServer;
+        this._sender.ping(data || EMPTY_BUFFER, mask, cb);
+      }
+      /**
+       * Send a pong.
+       *
+       * @param {*} [data] The data to send
+       * @param {Boolean} [mask] Indicates whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when the pong is sent
+       * @public
+       */
+      pong(data, mask, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof data === "function") {
+          cb = data;
+          data = mask = void 0;
+        } else if (typeof mask === "function") {
+          cb = mask;
+          mask = void 0;
+        }
+        if (typeof data === "number") data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        if (mask === void 0) mask = !this._isServer;
+        this._sender.pong(data || EMPTY_BUFFER, mask, cb);
+      }
+      /**
+       * Resume the socket.
+       *
+       * @public
+       */
+      resume() {
+        if (this.readyState === _WebSocket.CONNECTING || this.readyState === _WebSocket.CLOSED) {
+          return;
+        }
+        this._paused = false;
+        if (!this._receiver._writableState.needDrain) this._socket.resume();
+      }
+      /**
+       * Send a data message.
+       *
+       * @param {*} data The message to send
+       * @param {Object} [options] Options object
+       * @param {Boolean} [options.binary] Specifies whether `data` is binary or
+       *     text
+       * @param {Boolean} [options.compress] Specifies whether or not to compress
+       *     `data`
+       * @param {Boolean} [options.fin=true] Specifies whether the fragment is the
+       *     last one
+       * @param {Boolean} [options.mask] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when data is written out
+       * @public
+       */
+      send(data, options, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof options === "function") {
+          cb = options;
+          options = {};
+        }
+        if (typeof data === "number") data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        const opts = {
+          binary: typeof data !== "string",
+          mask: !this._isServer,
+          compress: true,
+          fin: true,
+          ...options
+        };
+        if (!this._extensions[PerMessageDeflate2.extensionName]) {
+          opts.compress = false;
+        }
+        this._sender.send(data || EMPTY_BUFFER, opts, cb);
+      }
+      /**
+       * Forcibly close the connection.
+       *
+       * @public
+       */
+      terminate() {
+        if (this.readyState === _WebSocket.CLOSED) return;
+        if (this.readyState === _WebSocket.CONNECTING) {
+          const msg = "WebSocket was closed before the connection was established";
+          abortHandshake(this, this._req, msg);
+          return;
+        }
+        if (this._socket) {
+          this._readyState = _WebSocket.CLOSING;
+          this._socket.destroy();
+        }
+      }
+    };
+    Object.defineProperty(WebSocket2, "CONNECTING", {
+      enumerable: true,
+      value: readyStates.indexOf("CONNECTING")
+    });
+    Object.defineProperty(WebSocket2.prototype, "CONNECTING", {
+      enumerable: true,
+      value: readyStates.indexOf("CONNECTING")
+    });
+    Object.defineProperty(WebSocket2, "OPEN", {
+      enumerable: true,
+      value: readyStates.indexOf("OPEN")
+    });
+    Object.defineProperty(WebSocket2.prototype, "OPEN", {
+      enumerable: true,
+      value: readyStates.indexOf("OPEN")
+    });
+    Object.defineProperty(WebSocket2, "CLOSING", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSING")
+    });
+    Object.defineProperty(WebSocket2.prototype, "CLOSING", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSING")
+    });
+    Object.defineProperty(WebSocket2, "CLOSED", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSED")
+    });
+    Object.defineProperty(WebSocket2.prototype, "CLOSED", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSED")
+    });
+    [
+      "binaryType",
+      "bufferedAmount",
+      "extensions",
+      "isPaused",
+      "protocol",
+      "readyState",
+      "url"
+    ].forEach((property) => {
+      Object.defineProperty(WebSocket2.prototype, property, { enumerable: true });
+    });
+    ["open", "error", "close", "message"].forEach((method) => {
+      Object.defineProperty(WebSocket2.prototype, `on${method}`, {
+        enumerable: true,
+        get() {
+          for (const listener of this.listeners(method)) {
+            if (listener[kForOnEventAttribute]) return listener[kListener];
+          }
+          return null;
+        },
+        set(handler) {
+          for (const listener of this.listeners(method)) {
+            if (listener[kForOnEventAttribute]) {
+              this.removeListener(method, listener);
+              break;
+            }
+          }
+          if (typeof handler !== "function") return;
+          this.addEventListener(method, handler, {
+            [kForOnEventAttribute]: true
+          });
+        }
+      });
+    });
+    WebSocket2.prototype.addEventListener = addEventListener;
+    WebSocket2.prototype.removeEventListener = removeEventListener;
+    module2.exports = WebSocket2;
+    function initAsClient(websocket, address, protocols, options) {
+      const opts = {
+        allowSynchronousEvents: true,
+        autoPong: true,
+        closeTimeout: CLOSE_TIMEOUT,
+        protocolVersion: protocolVersions[1],
+        maxBufferedChunks: 1024 * 1024,
+        maxFragments: 128 * 1024,
+        maxPayload: 100 * 1024 * 1024,
+        skipUTF8Validation: false,
+        perMessageDeflate: true,
+        followRedirects: false,
+        maxRedirects: 10,
+        ...options,
+        socketPath: void 0,
+        hostname: void 0,
+        protocol: void 0,
+        timeout: void 0,
+        method: "GET",
+        host: void 0,
+        path: void 0,
+        port: void 0
+      };
+      websocket._autoPong = opts.autoPong;
+      websocket._closeTimeout = opts.closeTimeout;
+      if (!protocolVersions.includes(opts.protocolVersion)) {
+        throw new RangeError(
+          `Unsupported protocol version: ${opts.protocolVersion} (supported versions: ${protocolVersions.join(", ")})`
+        );
+      }
+      let parsedUrl;
+      if (address instanceof URL2) {
+        parsedUrl = address;
+      } else {
+        try {
+          parsedUrl = new URL2(address);
+        } catch {
+          throw new SyntaxError(`Invalid URL: ${address}`);
+        }
+      }
+      if (parsedUrl.protocol === "http:") {
+        parsedUrl.protocol = "ws:";
+      } else if (parsedUrl.protocol === "https:") {
+        parsedUrl.protocol = "wss:";
+      }
+      websocket._url = parsedUrl.href;
+      const isSecure = parsedUrl.protocol === "wss:";
+      const isIpcUrl = parsedUrl.protocol === "ws+unix:";
+      let invalidUrlMessage;
+      if (parsedUrl.protocol !== "ws:" && !isSecure && !isIpcUrl) {
+        invalidUrlMessage = `The URL's protocol must be one of "ws:", "wss:", "http:", "https:", or "ws+unix:"`;
+      } else if (isIpcUrl && !parsedUrl.pathname) {
+        invalidUrlMessage = "The URL's pathname is empty";
+      } else if (parsedUrl.hash) {
+        invalidUrlMessage = "The URL contains a fragment identifier";
+      }
+      if (invalidUrlMessage) {
+        const err = new SyntaxError(invalidUrlMessage);
+        if (websocket._redirects === 0) {
+          throw err;
+        } else {
+          emitErrorAndClose(websocket, err);
+          return;
+        }
+      }
+      const defaultPort = isSecure ? 443 : 80;
+      const key = randomBytes(16).toString("base64");
+      const request = isSecure ? https.request : http.request;
+      const protocolSet = /* @__PURE__ */ new Set();
+      let perMessageDeflate;
+      opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
+      opts.defaultPort = opts.defaultPort || defaultPort;
+      opts.port = parsedUrl.port || defaultPort;
+      opts.host = parsedUrl.hostname.startsWith("[") ? parsedUrl.hostname.slice(1, -1) : parsedUrl.hostname;
+      opts.headers = {
+        ...opts.headers,
+        "Sec-WebSocket-Version": opts.protocolVersion,
+        "Sec-WebSocket-Key": key,
+        Connection: "Upgrade",
+        Upgrade: "websocket"
+      };
+      opts.path = parsedUrl.pathname + parsedUrl.search;
+      opts.timeout = opts.handshakeTimeout;
+      if (opts.perMessageDeflate) {
+        perMessageDeflate = new PerMessageDeflate2({
+          ...opts.perMessageDeflate,
+          isServer: false,
+          maxPayload: opts.maxPayload
+        });
+        opts.headers["Sec-WebSocket-Extensions"] = format({
+          [PerMessageDeflate2.extensionName]: perMessageDeflate.offer()
+        });
+      }
+      if (protocols.length) {
+        for (const protocol of protocols) {
+          if (typeof protocol !== "string" || !subprotocolRegex.test(protocol) || protocolSet.has(protocol)) {
+            throw new SyntaxError(
+              "An invalid or duplicated subprotocol was specified"
+            );
+          }
+          protocolSet.add(protocol);
+        }
+        opts.headers["Sec-WebSocket-Protocol"] = protocols.join(",");
+      }
+      if (opts.origin) {
+        if (opts.protocolVersion < 13) {
+          opts.headers["Sec-WebSocket-Origin"] = opts.origin;
+        } else {
+          opts.headers.Origin = opts.origin;
+        }
+      }
+      if (parsedUrl.username || parsedUrl.password) {
+        opts.auth = `${parsedUrl.username}:${parsedUrl.password}`;
+      }
+      if (isIpcUrl) {
+        const parts = opts.path.split(":");
+        opts.socketPath = parts[0];
+        opts.path = parts[1];
+      }
+      let req;
+      if (opts.followRedirects) {
+        if (websocket._redirects === 0) {
+          websocket._originalIpc = isIpcUrl;
+          websocket._originalSecure = isSecure;
+          websocket._originalHostOrSocketPath = isIpcUrl ? opts.socketPath : parsedUrl.host;
+          const headers = options && options.headers;
+          options = { ...options, headers: {} };
+          if (headers) {
+            for (const [key2, value] of Object.entries(headers)) {
+              options.headers[key2.toLowerCase()] = value;
+            }
+          }
+        } else if (websocket.listenerCount("redirect") === 0) {
+          const isSameHost = isIpcUrl ? websocket._originalIpc ? opts.socketPath === websocket._originalHostOrSocketPath : false : websocket._originalIpc ? false : parsedUrl.host === websocket._originalHostOrSocketPath;
+          if (!isSameHost || websocket._originalSecure && !isSecure) {
+            delete opts.headers.authorization;
+            delete opts.headers.cookie;
+            if (!isSameHost) delete opts.headers.host;
+            opts.auth = void 0;
+          }
+        }
+        if (opts.auth && !options.headers.authorization) {
+          options.headers.authorization = "Basic " + Buffer.from(opts.auth).toString("base64");
+        }
+        req = websocket._req = request(opts);
+        if (websocket._redirects) {
+          websocket.emit("redirect", websocket.url, req);
+        }
+      } else {
+        req = websocket._req = request(opts);
+      }
+      if (opts.timeout) {
+        req.on("timeout", () => {
+          abortHandshake(websocket, req, "Opening handshake has timed out");
+        });
+      }
+      req.on("error", (err) => {
+        if (req === null || req[kAborted]) return;
+        req = websocket._req = null;
+        emitErrorAndClose(websocket, err);
+      });
+      req.on("response", (res) => {
+        const location = res.headers.location;
+        const statusCode = res.statusCode;
+        if (location && opts.followRedirects && statusCode >= 300 && statusCode < 400) {
+          if (++websocket._redirects > opts.maxRedirects) {
+            abortHandshake(websocket, req, "Maximum redirects exceeded");
+            return;
+          }
+          req.abort();
+          let addr;
+          try {
+            addr = new URL2(location, address);
+          } catch (e) {
+            const err = new SyntaxError(`Invalid URL: ${location}`);
+            emitErrorAndClose(websocket, err);
+            return;
+          }
+          initAsClient(websocket, addr, protocols, options);
+        } else if (!websocket.emit("unexpected-response", req, res)) {
+          abortHandshake(
+            websocket,
+            req,
+            `Unexpected server response: ${res.statusCode}`
+          );
+        }
+      });
+      req.on("upgrade", (res, socket, head) => {
+        websocket.emit("upgrade", res);
+        if (websocket.readyState !== WebSocket2.CONNECTING) return;
+        req = websocket._req = null;
+        const upgrade = res.headers.upgrade;
+        if (upgrade === void 0 || upgrade.toLowerCase() !== "websocket") {
+          abortHandshake(websocket, socket, "Invalid Upgrade header");
+          return;
+        }
+        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        if (res.headers["sec-websocket-accept"] !== digest) {
+          abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
+          return;
+        }
+        const serverProt = res.headers["sec-websocket-protocol"];
+        let protError;
+        if (serverProt !== void 0) {
+          if (!protocolSet.size) {
+            protError = "Server sent a subprotocol but none was requested";
+          } else if (!protocolSet.has(serverProt)) {
+            protError = "Server sent an invalid subprotocol";
+          }
+        } else if (protocolSet.size) {
+          protError = "Server sent no subprotocol";
+        }
+        if (protError) {
+          abortHandshake(websocket, socket, protError);
+          return;
+        }
+        if (serverProt) websocket._protocol = serverProt;
+        const secWebSocketExtensions = res.headers["sec-websocket-extensions"];
+        if (secWebSocketExtensions !== void 0) {
+          if (!perMessageDeflate) {
+            const message = "Server sent a Sec-WebSocket-Extensions header but no extension was requested";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          let extensions;
+          try {
+            extensions = parse(secWebSocketExtensions);
+          } catch (err) {
+            const message = "Invalid Sec-WebSocket-Extensions header";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          const extensionNames = Object.keys(extensions);
+          if (extensionNames.length !== 1 || extensionNames[0] !== PerMessageDeflate2.extensionName) {
+            const message = "Server indicated an extension that was not requested";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          try {
+            perMessageDeflate.accept(extensions[PerMessageDeflate2.extensionName]);
+          } catch (err) {
+            const message = "Invalid Sec-WebSocket-Extensions header";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          websocket._extensions[PerMessageDeflate2.extensionName] = perMessageDeflate;
+        }
+        websocket.setSocket(socket, head, {
+          allowSynchronousEvents: opts.allowSynchronousEvents,
+          generateMask: opts.generateMask,
+          maxBufferedChunks: opts.maxBufferedChunks,
+          maxFragments: opts.maxFragments,
+          maxPayload: opts.maxPayload,
+          skipUTF8Validation: opts.skipUTF8Validation
+        });
+      });
+      if (opts.finishRequest) {
+        opts.finishRequest(req, websocket);
+      } else {
+        req.end();
+      }
+    }
+    function emitErrorAndClose(websocket, err) {
+      websocket._readyState = WebSocket2.CLOSING;
+      websocket._errorEmitted = true;
+      websocket.emit("error", err);
+      websocket.emitClose();
+    }
+    function netConnect(options) {
+      options.path = options.socketPath;
+      return net.connect(options);
+    }
+    function tlsConnect(options) {
+      options.path = void 0;
+      if (!options.servername && options.servername !== "") {
+        options.servername = net.isIP(options.host) ? "" : options.host;
+      }
+      return tls.connect(options);
+    }
+    function abortHandshake(websocket, stream2, message) {
+      websocket._readyState = WebSocket2.CLOSING;
+      const err = new Error(message);
+      Error.captureStackTrace(err, abortHandshake);
+      if (stream2.setHeader) {
+        stream2[kAborted] = true;
+        stream2.abort();
+        if (stream2.socket && !stream2.socket.destroyed) {
+          stream2.socket.destroy();
+        }
+        process.nextTick(emitErrorAndClose, websocket, err);
+      } else {
+        stream2.destroy(err);
+        stream2.once("error", websocket.emit.bind(websocket, "error"));
+        stream2.once("close", websocket.emitClose.bind(websocket));
+      }
+    }
+    function sendAfterClose(websocket, data, cb) {
+      if (data) {
+        const length = isBlob(data) ? data.size : toBuffer(data).length;
+        if (websocket._socket) websocket._sender._bufferedBytes += length;
+        else websocket._bufferedAmount += length;
+      }
+      if (cb) {
+        const err = new Error(
+          `WebSocket is not open: readyState ${websocket.readyState} (${readyStates[websocket.readyState]})`
+        );
+        process.nextTick(cb, err);
+      }
+    }
+    function receiverOnConclude(code, reason) {
+      const websocket = this[kWebSocket];
+      websocket._closeFrameReceived = true;
+      websocket._closeMessage = reason;
+      websocket._closeCode = code;
+      if (websocket._socket[kWebSocket] === void 0) return;
+      websocket._socket.removeListener("data", socketOnData);
+      process.nextTick(resume, websocket._socket);
+      if (code === 1005) websocket.close();
+      else websocket.close(code, reason);
+    }
+    function receiverOnDrain() {
+      const websocket = this[kWebSocket];
+      if (!websocket.isPaused) websocket._socket.resume();
+    }
+    function receiverOnError(err) {
+      const websocket = this[kWebSocket];
+      if (websocket._socket[kWebSocket] !== void 0) {
+        websocket._socket.removeListener("data", socketOnData);
+        process.nextTick(resume, websocket._socket);
+        websocket.close(err[kStatusCode]);
+      }
+      if (!websocket._errorEmitted) {
+        websocket._errorEmitted = true;
+        websocket.emit("error", err);
+      }
+    }
+    function receiverOnFinish() {
+      this[kWebSocket].emitClose();
+    }
+    function receiverOnMessage(data, isBinary) {
+      this[kWebSocket].emit("message", data, isBinary);
+    }
+    function receiverOnPing(data) {
+      const websocket = this[kWebSocket];
+      if (websocket._autoPong) websocket.pong(data, !this._isServer, NOOP);
+      websocket.emit("ping", data);
+    }
+    function receiverOnPong(data) {
+      this[kWebSocket].emit("pong", data);
+    }
+    function resume(stream2) {
+      stream2.resume();
+    }
+    function senderOnError(err) {
+      const websocket = this[kWebSocket];
+      if (websocket.readyState === WebSocket2.CLOSED) return;
+      if (websocket.readyState === WebSocket2.OPEN) {
+        websocket._readyState = WebSocket2.CLOSING;
+        setCloseTimer(websocket);
+      }
+      this._socket.end();
+      if (!websocket._errorEmitted) {
+        websocket._errorEmitted = true;
+        websocket.emit("error", err);
+      }
+    }
+    function setCloseTimer(websocket) {
+      websocket._closeTimer = setTimeout(
+        websocket._socket.destroy.bind(websocket._socket),
+        websocket._closeTimeout
+      );
+    }
+    function socketOnClose() {
+      const websocket = this[kWebSocket];
+      this.removeListener("close", socketOnClose);
+      this.removeListener("data", socketOnData);
+      this.removeListener("end", socketOnEnd);
+      websocket._readyState = WebSocket2.CLOSING;
+      if (!this._readableState.endEmitted && !websocket._closeFrameReceived && !websocket._receiver._writableState.errorEmitted && this._readableState.length !== 0) {
+        const chunk = this.read(this._readableState.length);
+        websocket._receiver.write(chunk);
+      }
+      websocket._receiver.end();
+      this[kWebSocket] = void 0;
+      clearTimeout(websocket._closeTimer);
+      if (websocket._receiver._writableState.finished || websocket._receiver._writableState.errorEmitted) {
+        websocket.emitClose();
+      } else {
+        websocket._receiver.on("error", receiverOnFinish);
+        websocket._receiver.on("finish", receiverOnFinish);
+      }
+    }
+    function socketOnData(chunk) {
+      if (!this[kWebSocket]._receiver.write(chunk)) {
+        this.pause();
+      }
+    }
+    function socketOnEnd() {
+      const websocket = this[kWebSocket];
+      websocket._readyState = WebSocket2.CLOSING;
+      websocket._receiver.end();
+      this.end();
+    }
+    function socketOnError() {
+      const websocket = this[kWebSocket];
+      this.removeListener("error", socketOnError);
+      this.on("error", NOOP);
+      if (websocket) {
+        websocket._readyState = WebSocket2.CLOSING;
+        this.destroy();
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/stream.js
+var require_stream = __commonJS({
+  "node_modules/ws/lib/stream.js"(exports2, module2) {
+    "use strict";
+    var WebSocket2 = require_websocket();
+    var { Duplex } = require("stream");
+    function emitClose(stream2) {
+      stream2.emit("close");
+    }
+    function duplexOnEnd() {
+      if (!this.destroyed && this._writableState.finished) {
+        this.destroy();
+      }
+    }
+    function duplexOnError(err) {
+      this.removeListener("error", duplexOnError);
+      this.destroy();
+      if (this.listenerCount("error") === 0) {
+        this.emit("error", err);
+      }
+    }
+    function createWebSocketStream2(ws, options) {
+      let terminateOnDestroy = true;
+      const duplex = new Duplex({
+        ...options,
+        autoDestroy: false,
+        emitClose: false,
+        objectMode: false,
+        writableObjectMode: false
+      });
+      ws.on("message", function message(msg, isBinary) {
+        const data = !isBinary && duplex._readableState.objectMode ? msg.toString() : msg;
+        if (!duplex.push(data)) ws.pause();
+      });
+      ws.once("error", function error(err) {
+        if (duplex.destroyed) return;
+        terminateOnDestroy = false;
+        duplex.destroy(err);
+      });
+      ws.once("close", function close() {
+        if (duplex.destroyed) return;
+        duplex.push(null);
+      });
+      duplex._destroy = function(err, callback) {
+        if (ws.readyState === ws.CLOSED) {
+          callback(err);
+          process.nextTick(emitClose, duplex);
+          return;
+        }
+        let called = false;
+        ws.once("error", function error(err2) {
+          called = true;
+          callback(err2);
+        });
+        ws.once("close", function close() {
+          if (!called) callback(err);
+          process.nextTick(emitClose, duplex);
+        });
+        if (terminateOnDestroy) ws.terminate();
+      };
+      duplex._final = function(callback) {
+        if (ws.readyState === ws.CONNECTING) {
+          ws.once("open", function open() {
+            duplex._final(callback);
+          });
+          return;
+        }
+        if (ws._socket === null) return;
+        if (ws._socket._writableState.finished) {
+          callback();
+          if (duplex._readableState.endEmitted) duplex.destroy();
+        } else {
+          ws._socket.once("finish", function finish() {
+            callback();
+          });
+          ws.close();
+        }
+      };
+      duplex._read = function() {
+        if (ws.isPaused) ws.resume();
+      };
+      duplex._write = function(chunk, encoding, callback) {
+        if (ws.readyState === ws.CONNECTING) {
+          ws.once("open", function open() {
+            duplex._write(chunk, encoding, callback);
+          });
+          return;
+        }
+        ws.send(chunk, callback);
+      };
+      duplex.on("end", duplexOnEnd);
+      duplex.on("error", duplexOnError);
+      return duplex;
+    }
+    module2.exports = createWebSocketStream2;
+  }
+});
+
+// node_modules/ws/lib/subprotocol.js
+var require_subprotocol = __commonJS({
+  "node_modules/ws/lib/subprotocol.js"(exports2, module2) {
+    "use strict";
+    var { tokenChars } = require_validation();
+    function parse(header) {
+      const protocols = /* @__PURE__ */ new Set();
+      let start = -1;
+      let end = -1;
+      let i = 0;
+      for (i; i < header.length; i++) {
+        const code = header.charCodeAt(i);
+        if (end === -1 && tokenChars[code] === 1) {
+          if (start === -1) start = i;
+        } else if (i !== 0 && (code === 32 || code === 9)) {
+          if (end === -1 && start !== -1) end = i;
+        } else if (code === 44) {
+          if (start === -1) {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+          if (end === -1) end = i;
+          const protocol2 = header.slice(start, end);
+          if (protocols.has(protocol2)) {
+            throw new SyntaxError(`The "${protocol2}" subprotocol is duplicated`);
+          }
+          protocols.add(protocol2);
+          start = end = -1;
+        } else {
+          throw new SyntaxError(`Unexpected character at index ${i}`);
+        }
+      }
+      if (start === -1 || end !== -1) {
+        throw new SyntaxError("Unexpected end of input");
+      }
+      const protocol = header.slice(start, i);
+      if (protocols.has(protocol)) {
+        throw new SyntaxError(`The "${protocol}" subprotocol is duplicated`);
+      }
+      protocols.add(protocol);
+      return protocols;
+    }
+    module2.exports = { parse };
+  }
+});
+
+// node_modules/ws/lib/websocket-server.js
+var require_websocket_server = __commonJS({
+  "node_modules/ws/lib/websocket-server.js"(exports2, module2) {
+    "use strict";
+    var EventEmitter = require("events");
+    var http = require("http");
+    var { Duplex } = require("stream");
+    var { createHash } = require("crypto");
+    var extension2 = require_extension();
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var subprotocol2 = require_subprotocol();
+    var WebSocket2 = require_websocket();
+    var { CLOSE_TIMEOUT, GUID, kWebSocket } = require_constants();
+    var keyRegex = /^[+/0-9A-Za-z]{22}==$/;
+    var RUNNING = 0;
+    var CLOSING = 1;
+    var CLOSED = 2;
+    var WebSocketServer2 = class extends EventEmitter {
+      /**
+       * Create a `WebSocketServer` instance.
+       *
+       * @param {Object} options Configuration options
+       * @param {Boolean} [options.allowSynchronousEvents=true] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {Boolean} [options.autoPong=true] Specifies whether or not to
+       *     automatically send a pong in response to a ping
+       * @param {Number} [options.backlog=511] The maximum length of the queue of
+       *     pending connections
+       * @param {Boolean} [options.clientTracking=true] Specifies whether or not to
+       *     track clients
+       * @param {Number} [options.closeTimeout=30000] Duration in milliseconds to
+       *     wait for the closing handshake to finish after `websocket.close()` is
+       *     called
+       * @param {Function} [options.handleProtocols] A hook to handle protocols
+       * @param {String} [options.host] The hostname where to bind the server
+       * @param {Number} [options.maxBufferedChunks=1048576] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=131072] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=104857600] The maximum allowed message
+       *     size
+       * @param {Boolean} [options.noServer=false] Enable no server mode
+       * @param {String} [options.path] Accept only connections matching this path
+       * @param {(Boolean|Object)} [options.perMessageDeflate=false] Enable/disable
+       *     permessage-deflate
+       * @param {Number} [options.port] The port where to bind the server
+       * @param {(http.Server|https.Server)} [options.server] A pre-created HTTP/S
+       *     server to use
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       * @param {Function} [options.verifyClient] A hook to reject connections
+       * @param {Function} [options.WebSocket=WebSocket] Specifies the `WebSocket`
+       *     class to use. It must be the `WebSocket` class or class that extends it
+       * @param {Function} [callback] A listener for the `listening` event
+       */
+      constructor(options, callback) {
+        super();
+        options = {
+          allowSynchronousEvents: true,
+          autoPong: true,
+          maxBufferedChunks: 1024 * 1024,
+          maxFragments: 128 * 1024,
+          maxPayload: 100 * 1024 * 1024,
+          skipUTF8Validation: false,
+          perMessageDeflate: false,
+          handleProtocols: null,
+          clientTracking: true,
+          closeTimeout: CLOSE_TIMEOUT,
+          verifyClient: null,
+          noServer: false,
+          backlog: null,
+          // use default (511 as implemented in net.js)
+          server: null,
+          host: null,
+          path: null,
+          port: null,
+          WebSocket: WebSocket2,
+          ...options
+        };
+        if (options.port == null && !options.server && !options.noServer || options.port != null && (options.server || options.noServer) || options.server && options.noServer) {
+          throw new TypeError(
+            'One and only one of the "port", "server", or "noServer" options must be specified'
+          );
+        }
+        if (options.port != null) {
+          this._server = http.createServer((req, res) => {
+            const body = http.STATUS_CODES[426];
+            res.writeHead(426, {
+              "Content-Length": body.length,
+              "Content-Type": "text/plain"
+            });
+            res.end(body);
+          });
+          this._server.listen(
+            options.port,
+            options.host,
+            options.backlog,
+            callback
+          );
+        } else if (options.server) {
+          this._server = options.server;
+        }
+        if (this._server) {
+          const emitConnection = this.emit.bind(this, "connection");
+          this._removeListeners = addListeners(this._server, {
+            listening: this.emit.bind(this, "listening"),
+            error: this.emit.bind(this, "error"),
+            upgrade: (req, socket, head) => {
+              this.handleUpgrade(req, socket, head, emitConnection);
+            }
+          });
+        }
+        if (options.perMessageDeflate === true) options.perMessageDeflate = {};
+        if (options.clientTracking) {
+          this.clients = /* @__PURE__ */ new Set();
+          this._shouldEmitClose = false;
+        }
+        this.options = options;
+        this._state = RUNNING;
+      }
+      /**
+       * Returns the bound address, the address family name, and port of the server
+       * as reported by the operating system if listening on an IP socket.
+       * If the server is listening on a pipe or UNIX domain socket, the name is
+       * returned as a string.
+       *
+       * @return {(Object|String|null)} The address of the server
+       * @public
+       */
+      address() {
+        if (this.options.noServer) {
+          throw new Error('The server is operating in "noServer" mode');
+        }
+        if (!this._server) return null;
+        return this._server.address();
+      }
+      /**
+       * Stop the server from accepting new connections and emit the `'close'` event
+       * when all existing connections are closed.
+       *
+       * @param {Function} [cb] A one-time listener for the `'close'` event
+       * @public
+       */
+      close(cb) {
+        if (this._state === CLOSED) {
+          if (cb) {
+            this.once("close", () => {
+              cb(new Error("The server is not running"));
+            });
+          }
+          process.nextTick(emitClose, this);
+          return;
+        }
+        if (cb) this.once("close", cb);
+        if (this._state === CLOSING) return;
+        this._state = CLOSING;
+        if (this.options.noServer || this.options.server) {
+          if (this._server) {
+            this._removeListeners();
+            this._removeListeners = this._server = null;
+          }
+          if (this.clients) {
+            if (!this.clients.size) {
+              process.nextTick(emitClose, this);
+            } else {
+              this._shouldEmitClose = true;
+            }
+          } else {
+            process.nextTick(emitClose, this);
+          }
+        } else {
+          const server = this._server;
+          this._removeListeners();
+          this._removeListeners = this._server = null;
+          server.close(() => {
+            emitClose(this);
+          });
+        }
+      }
+      /**
+       * See if a given request should be handled by this server instance.
+       *
+       * @param {http.IncomingMessage} req Request object to inspect
+       * @return {Boolean} `true` if the request is valid, else `false`
+       * @public
+       */
+      shouldHandle(req) {
+        if (this.options.path) {
+          const index = req.url.indexOf("?");
+          const pathname = index !== -1 ? req.url.slice(0, index) : req.url;
+          if (pathname !== this.options.path) return false;
+        }
+        return true;
+      }
+      /**
+       * Handle a HTTP Upgrade request.
+       *
+       * @param {http.IncomingMessage} req The request object
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Function} cb Callback
+       * @public
+       */
+      handleUpgrade(req, socket, head, cb) {
+        socket.on("error", socketOnError);
+        const key = req.headers["sec-websocket-key"];
+        const upgrade = req.headers.upgrade;
+        const version = +req.headers["sec-websocket-version"];
+        if (req.method !== "GET") {
+          const message = "Invalid HTTP method";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 405, message);
+          return;
+        }
+        if (upgrade === void 0 || upgrade.toLowerCase() !== "websocket") {
+          const message = "Invalid Upgrade header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+          return;
+        }
+        if (key === void 0 || !keyRegex.test(key)) {
+          const message = "Missing or invalid Sec-WebSocket-Key header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+          return;
+        }
+        if (version !== 13 && version !== 8) {
+          const message = "Missing or invalid Sec-WebSocket-Version header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message, {
+            "Sec-WebSocket-Version": "13, 8"
+          });
+          return;
+        }
+        if (!this.shouldHandle(req)) {
+          abortHandshake(socket, 400);
+          return;
+        }
+        const secWebSocketProtocol = req.headers["sec-websocket-protocol"];
+        let protocols = /* @__PURE__ */ new Set();
+        if (secWebSocketProtocol !== void 0) {
+          try {
+            protocols = subprotocol2.parse(secWebSocketProtocol);
+          } catch (err) {
+            const message = "Invalid Sec-WebSocket-Protocol header";
+            abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+            return;
+          }
+        }
+        const secWebSocketExtensions = req.headers["sec-websocket-extensions"];
+        const extensions = {};
+        if (this.options.perMessageDeflate && secWebSocketExtensions !== void 0) {
+          const perMessageDeflate = new PerMessageDeflate2({
+            ...this.options.perMessageDeflate,
+            isServer: true,
+            maxPayload: this.options.maxPayload
+          });
+          try {
+            const offers = extension2.parse(secWebSocketExtensions);
+            if (offers[PerMessageDeflate2.extensionName]) {
+              perMessageDeflate.accept(offers[PerMessageDeflate2.extensionName]);
+              extensions[PerMessageDeflate2.extensionName] = perMessageDeflate;
+            }
+          } catch (err) {
+            const message = "Invalid or unacceptable Sec-WebSocket-Extensions header";
+            abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+            return;
+          }
+        }
+        if (this.options.verifyClient) {
+          const info = {
+            origin: req.headers[`${version === 8 ? "sec-websocket-origin" : "origin"}`],
+            secure: !!(req.socket.authorized || req.socket.encrypted),
+            req
+          };
+          if (this.options.verifyClient.length === 2) {
+            this.options.verifyClient(info, (verified, code, message, headers) => {
+              if (!verified) {
+                return abortHandshake(socket, code || 401, message, headers);
+              }
+              this.completeUpgrade(
+                extensions,
+                key,
+                protocols,
+                req,
+                socket,
+                head,
+                cb
+              );
+            });
+            return;
+          }
+          if (!this.options.verifyClient(info)) return abortHandshake(socket, 401);
+        }
+        this.completeUpgrade(extensions, key, protocols, req, socket, head, cb);
+      }
+      /**
+       * Upgrade the connection to WebSocket.
+       *
+       * @param {Object} extensions The accepted extensions
+       * @param {String} key The value of the `Sec-WebSocket-Key` header
+       * @param {Set} protocols The subprotocols
+       * @param {http.IncomingMessage} req The request object
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Function} cb Callback
+       * @throws {Error} If called more than once with the same socket
+       * @private
+       */
+      completeUpgrade(extensions, key, protocols, req, socket, head, cb) {
+        if (!socket.readable || !socket.writable) return socket.destroy();
+        if (socket[kWebSocket]) {
+          throw new Error(
+            "server.handleUpgrade() was called more than once with the same socket, possibly due to a misconfiguration"
+          );
+        }
+        if (this._state > RUNNING) return abortHandshake(socket, 503);
+        const digest = createHash("sha1").update(key + GUID).digest("base64");
+        const headers = [
+          "HTTP/1.1 101 Switching Protocols",
+          "Upgrade: websocket",
+          "Connection: Upgrade",
+          `Sec-WebSocket-Accept: ${digest}`
+        ];
+        const ws = new this.options.WebSocket(null, void 0, this.options);
+        if (protocols.size) {
+          const protocol = this.options.handleProtocols ? this.options.handleProtocols(protocols, req) : protocols.values().next().value;
+          if (protocol) {
+            headers.push(`Sec-WebSocket-Protocol: ${protocol}`);
+            ws._protocol = protocol;
+          }
+        }
+        if (extensions[PerMessageDeflate2.extensionName]) {
+          const params = extensions[PerMessageDeflate2.extensionName].params;
+          const value = extension2.format({
+            [PerMessageDeflate2.extensionName]: [params]
+          });
+          headers.push(`Sec-WebSocket-Extensions: ${value}`);
+          ws._extensions = extensions;
+        }
+        this.emit("headers", headers, req);
+        socket.write(headers.concat("\r\n").join("\r\n"));
+        socket.removeListener("error", socketOnError);
+        ws.setSocket(socket, head, {
+          allowSynchronousEvents: this.options.allowSynchronousEvents,
+          maxBufferedChunks: this.options.maxBufferedChunks,
+          maxFragments: this.options.maxFragments,
+          maxPayload: this.options.maxPayload,
+          skipUTF8Validation: this.options.skipUTF8Validation
+        });
+        if (this.clients) {
+          this.clients.add(ws);
+          ws.on("close", () => {
+            this.clients.delete(ws);
+            if (this._shouldEmitClose && !this.clients.size) {
+              process.nextTick(emitClose, this);
+            }
+          });
+        }
+        cb(ws, req);
+      }
+    };
+    module2.exports = WebSocketServer2;
+    function addListeners(server, map) {
+      for (const event of Object.keys(map)) server.on(event, map[event]);
+      return function removeListeners() {
+        for (const event of Object.keys(map)) {
+          server.removeListener(event, map[event]);
+        }
+      };
+    }
+    function emitClose(server) {
+      server._state = CLOSED;
+      server.emit("close");
+    }
+    function socketOnError() {
+      this.destroy();
+    }
+    function abortHandshake(socket, code, message, headers) {
+      message = message || http.STATUS_CODES[code];
+      headers = {
+        Connection: "close",
+        "Content-Type": "text/html",
+        "Content-Length": Buffer.byteLength(message),
+        ...headers
+      };
+      socket.once("finish", socket.destroy);
+      socket.end(
+        `HTTP/1.1 ${code} ${http.STATUS_CODES[code]}\r
+` + Object.keys(headers).map((h) => `${h}: ${headers[h]}`).join("\r\n") + "\r\n\r\n" + message
+      );
+    }
+    function abortHandshakeOrEmitwsClientError(server, req, socket, code, message, headers) {
+      if (server.listenerCount("wsClientError")) {
+        const err = new Error(message);
+        Error.captureStackTrace(err, abortHandshakeOrEmitwsClientError);
+        server.emit("wsClientError", err, socket, req);
+      } else {
+        abortHandshake(socket, code, message, headers);
+      }
+    }
+  }
+});
+
+// node_modules/ws/wrapper.mjs
+var wrapper_exports = {};
+__export(wrapper_exports, {
+  PerMessageDeflate: () => import_permessage_deflate.default,
+  Receiver: () => import_receiver.default,
+  Sender: () => import_sender.default,
+  WebSocket: () => import_websocket.default,
+  WebSocketServer: () => import_websocket_server.default,
+  createWebSocketStream: () => import_stream.default,
+  default: () => wrapper_default,
+  extension: () => import_extension.default,
+  subprotocol: () => import_subprotocol.default
+});
+var import_stream, import_extension, import_permessage_deflate, import_receiver, import_sender, import_subprotocol, import_websocket, import_websocket_server, wrapper_default;
+var init_wrapper = __esm({
+  "node_modules/ws/wrapper.mjs"() {
+    import_stream = __toESM(require_stream(), 1);
+    import_extension = __toESM(require_extension(), 1);
+    import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
+    import_receiver = __toESM(require_receiver(), 1);
+    import_sender = __toESM(require_sender(), 1);
+    import_subprotocol = __toESM(require_subprotocol(), 1);
+    import_websocket = __toESM(require_websocket(), 1);
+    import_websocket_server = __toESM(require_websocket_server(), 1);
+    wrapper_default = import_websocket.default;
+  }
+});
+
+// node_modules/@vercel/functions/websocket/index.js
+var require_websocket2 = __commonJS({
+  "node_modules/@vercel/functions/websocket/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var websocket_exports = {};
+    __export2(websocket_exports, {
+      experimental_upgradeWebSocket: () => experimental_upgradeWebSocket2,
+      upgradeWebSocket: () => upgradeWebSocket2
+    });
+    module2.exports = __toCommonJS2(websocket_exports);
+    var import_get_context = require_get_context();
+    var DEFAULT_MAX_PAYLOAD = 256 * 1024;
+    async function loadWebSocketServer() {
+      try {
+        const ws = await Promise.resolve().then(() => (init_wrapper(), wrapper_exports));
+        return ws.WebSocketServer;
+      } catch {
+        throw new Error(
+          'The "ws" package is required for upgradeWebSocket(). Install it with: npm install ws'
+        );
+      }
+    }
+    async function upgradeWebSocket2(handler, options = {}) {
+      const ctx = (0, import_get_context.getContext)();
+      if (typeof ctx.upgradeWebSocket !== "function") {
+        throw new Error(
+          "upgradeWebSocket is not available in the current runtime environment. This feature requires a Vercel runtime that supports WebSocket upgrades."
+        );
+      }
+      const WebSocketServer2 = await loadWebSocketServer();
+      const { req, socket, head } = ctx.upgradeWebSocket();
+      const wss = new WebSocketServer2({
+        noServer: true,
+        maxPayload: options.maxPayload ?? DEFAULT_MAX_PAYLOAD
+      });
+      const ws = await new Promise((resolve, reject) => {
+        const cleanup = () => {
+          socket.removeListener("error", onError);
+          socket.removeListener("close", onClose);
+        };
+        const rejectUpgrade = (err) => {
+          cleanup();
+          if (err instanceof Error) {
+            reject(err);
+            return;
+          }
+          const error = new Error("WebSocket upgrade failed");
+          error.cause = err;
+          reject(error);
+        };
+        const resolveUpgrade = (ws2) => {
+          cleanup();
+          resolve(ws2);
+        };
+        const onError = (err) => rejectUpgrade(err);
+        const onClose = () => rejectUpgrade(
+          new Error("socket closed before the WebSocket upgrade completed")
+        );
+        socket.once("error", onError);
+        socket.once("close", onClose);
+        try {
+          wss.handleUpgrade(req, socket, head, resolveUpgrade);
+        } catch (err) {
+          rejectUpgrade(err);
+        }
+      });
+      try {
+        await handler(ws);
+      } catch (err) {
+        ws.close(1011, "WebSocket handler failed");
+        throw err;
+      }
+      return new Response(null, { status: 204 });
+    }
+    var experimental_upgradeWebSocket2 = upgradeWebSocket2;
+  }
+});
+
+// node_modules/@vercel/oidc/dist/until-aborted.js
+var require_until_aborted = __commonJS({
+  "node_modules/@vercel/oidc/dist/until-aborted.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var until_aborted_exports = {};
+    __export2(until_aborted_exports, {
+      untilAborted: () => untilAborted
+    });
+    module2.exports = __toCommonJS2(until_aborted_exports);
+    function untilAborted(promise, signal) {
+      return new Promise((resolve, reject) => {
+        const onAbort = () => reject(signal.reason);
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
+        promise.then(
+          (value) => {
+            signal.removeEventListener("abort", onAbort);
+            resolve(value);
+          },
+          (error) => {
+            signal.removeEventListener("abort", onAbort);
+            reject(error);
+          }
+        );
+      });
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/version.js
+var require_version = __commonJS({
+  "node_modules/@vercel/oidc/dist/version.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var version_exports = {};
+    __export2(version_exports, {
+      version: () => version
+    });
+    module2.exports = __toCommonJS2(version_exports);
+    var version = "6.0.8";
+  }
+});
+
+// node_modules/@vercel/oidc/dist/exchange-vercel-oidc-token.js
+var require_exchange_vercel_oidc_token = __commonJS({
+  "node_modules/@vercel/oidc/dist/exchange-vercel-oidc-token.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var exchange_vercel_oidc_token_exports = {};
+    __export2(exchange_vercel_oidc_token_exports, {
+      exchangePlatformVercelOidcToken: () => exchangePlatformVercelOidcToken,
+      exchangeVercelOidcToken: () => exchangeVercelOidcToken2
+    });
+    module2.exports = __toCommonJS2(exchange_vercel_oidc_token_exports);
+    var import_until_aborted = require_until_aborted();
+    var import_version7 = require_version();
+    var TokenCache2 = class {
+      constructor(maxEntries) {
+        this.maxEntries = maxEntries;
+        this.entries = /* @__PURE__ */ new Map();
+      }
+      /**
+       * Returns the entry for the key when present and unexpired, refreshing its
+       * recency for LRU eviction. Expired entries are removed on access.
+       */
+      get(key) {
+        const entry = this.entries.get(key);
+        if (entry === void 0) {
+          return void 0;
+        }
+        if (entry.expiresAt <= Date.now()) {
+          this.entries.delete(key);
+          return void 0;
+        }
+        this.entries.delete(key);
+        this.entries.set(key, entry);
+        return entry;
+      }
+      /**
+       * Stores an entry under the key and evicts the least-recently-used entries
+       * once the cache exceeds its size limit.
+       */
+      set(key, entry) {
+        this.entries.delete(key);
+        this.entries.set(key, entry);
+        while (this.entries.size > this.maxEntries) {
+          const oldest = this.entries.keys().next().value;
+          if (oldest === void 0) {
+            break;
+          }
+          this.entries.delete(oldest);
+        }
+      }
+    };
+    var MAX_CACHE_ENTRIES = 1e3;
+    var tokenCache = new TokenCache2(MAX_CACHE_ENTRIES);
+    async function getCacheKey(source, options) {
+      const input = JSON.stringify([source, options.audience, options.jti]);
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(input)
+      );
+      return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+    var REFRESH_MARGIN_MS = 60 * 60 * 1e3;
+    var REFRESH_JITTER_MS = 5 * 60 * 1e3;
+    var MIN_REMAINING_MS = 5 * 60 * 1e3;
+    var RATE_LIMIT_RETRIES = 3;
+    var RETRY_DELAY_MS = 3500;
+    var RETRY_JITTER_MS = 1500;
+    var REFRESH_RETRY_DELAY_MS = 5e3;
+    var MAX_REFRESH_RETRY_DELAY_MS = 3e4;
+    var inFlight = /* @__PURE__ */ new Map();
+    async function exchangeVercelOidcToken2(options) {
+      return exchange(options, void 0, 0);
+    }
+    async function exchangePlatformVercelOidcToken(options) {
+      return exchange(
+        options,
+        readPlatformToken(options.token),
+        Math.max(MIN_REMAINING_MS, options.expirationBufferMs ?? 0)
+      );
+    }
+    function readPlatformToken(token) {
+      try {
+        const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+        const { iat, nbf, exp, ...claims } = JSON.parse(atob(payload));
+        if (typeof exp === "number") {
+          return { claims: JSON.stringify(claims), expiresAt: exp * 1e3 };
+        }
+      } catch (_error) {
+      }
+      return void 0;
+    }
+    async function exchange(options, platform, minRemainingMs) {
+      if (options.signal?.aborted) {
+        throw options.signal.reason;
+      }
+      const cacheKey = await getCacheKey(
+        platform === void 0 ? `token:${options.token}` : `claims:${platform.claims}`,
+        options
+      );
+      const cached = options.skipCache ? void 0 : tokenCache.get(cacheKey);
+      if (cached !== void 0) {
+        if (platform === void 0 || cached.expiresAt >= platform.expiresAt) {
+          return cached.token;
+        }
+        const now = Date.now();
+        if (cached.expiresAt - now >= minRemainingMs) {
+          if (now >= cached.refreshAt) {
+            exchangeShared(cacheKey, options);
+          }
+          return cached.token;
+        }
+      }
+      const request = exchangeShared(cacheKey, options);
+      return options.signal ? (0, import_until_aborted.untilAborted)(request, options.signal) : request;
+    }
+    function exchangeShared(cacheKey, options) {
+      let request = inFlight.get(cacheKey);
+      if (request === void 0) {
+        request = requestExchange(options).then(
+          ({ token, expiry }) => {
+            const expiresAt = (expiry ?? 0) * 1e3;
+            if (expiresAt > Date.now()) {
+              const refreshAt = expiresAt - REFRESH_MARGIN_MS - Math.random() * REFRESH_JITTER_MS;
+              tokenCache.set(cacheKey, {
+                token,
+                expiresAt,
+                refreshAt,
+                failures: 0
+              });
+            }
+            return token;
+          },
+          (error) => {
+            const cached = tokenCache.get(cacheKey);
+            if (cached !== void 0) {
+              cached.failures += 1;
+              cached.refreshAt = Date.now() + getRefreshRetryDelayMs(cached.failures);
+            }
+            throw error;
+          }
+        ).finally(() => {
+          inFlight.delete(cacheKey);
+        });
+        request.catch(() => {
+        });
+        inFlight.set(cacheKey, request);
+      }
+      return request;
+    }
+    function getRefreshRetryDelayMs(failures) {
+      return Math.min(
+        REFRESH_RETRY_DELAY_MS * 2 ** (failures - 1),
+        MAX_REFRESH_RETRY_DELAY_MS
+      ) * (0.5 + Math.random());
+    }
+    async function requestExchange(options) {
+      for (let attempt = 0; ; attempt++) {
+        const response = await fetch("https://oidc.vercel.com/~token", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+            "User-Agent": `@vercel/oidc@${import_version7.version}`
+          },
+          body: JSON.stringify({
+            token: options.token,
+            aud: options.audience,
+            ...options.jti ? { jti: options.jti } : void 0
+          })
+        });
+        if (response.status === 429 && attempt < RATE_LIMIT_RETRIES) {
+          await response.body?.cancel().catch(() => {
+          });
+          const delay = RETRY_DELAY_MS + Math.random() * RETRY_JITTER_MS;
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
+        if (!response.ok) {
+          throw new Error(
+            `Failed to exchange token: ${await readErrorMessage(response)}`
+          );
+        }
+        let data;
+        try {
+          data = await response.json();
+        } catch (_error) {
+          throw new Error("Failed to exchange token: response was not valid JSON");
+        }
+        if (!data || typeof data !== "object" || !("token" in data) || typeof data.token !== "string") {
+          throw new Error(
+            "Failed to exchange token: response did not contain a token"
+          );
+        }
+        const expiry = "expiry" in data && typeof data.expiry === "number" ? data.expiry : void 0;
+        return { token: data.token, expiry };
+      }
+    }
+    async function readErrorMessage(response) {
+      try {
+        const data = await response.json();
+        if (data && typeof data === "object" && "error" in data && typeof data.error === "string") {
+          return data.error;
+        }
+      } catch (_error) {
+      }
+      return response.statusText || `HTTP ${response.status}`;
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/get-context.js
+var require_get_context2 = __commonJS({
+  "node_modules/@vercel/oidc/dist/get-context.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var get_context_exports = {};
+    __export2(get_context_exports, {
+      SYMBOL_FOR_REQ_CONTEXT: () => SYMBOL_FOR_REQ_CONTEXT,
+      getContext: () => getContext2
+    });
+    module2.exports = __toCommonJS2(get_context_exports);
+    var SYMBOL_FOR_REQ_CONTEXT = /* @__PURE__ */ Symbol.for("@vercel/request-context");
+    function getContext2() {
+      const fromSymbol = globalThis;
+      return fromSymbol[SYMBOL_FOR_REQ_CONTEXT]?.get?.() ?? {};
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/get-vercel-oidc-token-sync.js
+var require_get_vercel_oidc_token_sync = __commonJS({
+  "node_modules/@vercel/oidc/dist/get-vercel-oidc-token-sync.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var get_vercel_oidc_token_sync_exports = {};
+    __export2(get_vercel_oidc_token_sync_exports, {
+      getVercelOidcTokenSync: () => getVercelOidcTokenSync2
+    });
+    module2.exports = __toCommonJS2(get_vercel_oidc_token_sync_exports);
+    var import_get_context = require_get_context2();
+    function getVercelOidcTokenSync2() {
+      const token = (0, import_get_context.getContext)().headers?.["x-vercel-oidc-token"] ?? process.env.VERCEL_OIDC_TOKEN;
+      if (!token) {
+        throw new Error(
+          `The 'x-vercel-oidc-token' header is missing from the request.`
+        );
+      }
+      return token;
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/token-error.js
+var require_token_error = __commonJS({
+  "node_modules/@vercel/oidc/dist/token-error.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var token_error_exports = {};
+    __export2(token_error_exports, {
+      VercelOidcTokenError: () => VercelOidcTokenError
+    });
+    module2.exports = __toCommonJS2(token_error_exports);
+    var VercelOidcTokenError = class extends Error {
+      constructor(message, cause) {
+        super(message);
+        this.name = "VercelOidcTokenError";
+        this.cause = cause;
+      }
+      toString() {
+        if (this.cause) {
+          return `${this.name}: ${this.message}: ${this.cause}`;
+        }
+        return `${this.name}: ${this.message}`;
+      }
+    };
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/errors.js
+var require_errors = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/errors.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var errors_exports = {};
+    __export2(errors_exports, {
+      VercelCliError: () => VercelCliError2,
+      assertValidCwd: () => assertValidCwd,
+      getCliNotFoundMessage: () => getCliNotFoundMessage,
+      toVercelCliError: () => toVercelCliError
+    });
+    module2.exports = __toCommonJS2(errors_exports);
+    var import_promises = require("node:fs/promises");
+    var VercelCliError2 = class extends Error {
+      constructor(options) {
+        super(options.message);
+        this.name = "VercelCliError";
+        this.code = options.code;
+        this.invocation = options.invocation;
+        this.stdout = options.stdout;
+        this.stderr = options.stderr;
+        this.exitCode = options.exitCode;
+        if (options.cause !== void 0) {
+          this.cause = options.cause;
+        }
+      }
+    };
+    function getCliNotFoundMessage(diagnostics) {
+      const details = [];
+      const { localBinSearch } = diagnostics;
+      if (localBinSearch.stopReason === "project-root-marker") {
+        details.push(
+          `Local bin lookup stopped at ${JSON.stringify(localBinSearch.stoppedAt)} (${JSON.stringify(localBinSearch.markerPath)}).`
+        );
+      } else if (localBinSearch.stopReason === "filesystem-root") {
+        details.push(
+          `No project root marker was found from ${JSON.stringify(localBinSearch.searchRoot)}; local bin lookup reached the filesystem root.`
+        );
+      }
+      for (const skippedNodeModules of localBinSearch.skippedNodeModules) {
+        details.push(
+          `Skipped ${JSON.stringify(skippedNodeModules.directory)}: ${skippedNodeModules.reason}.`
+        );
+      }
+      for (const skippedLocalBin of diagnostics.skippedLocalBins) {
+        details.push(
+          `Skipped ${JSON.stringify(skippedLocalBin.candidate)}: ${skippedLocalBin.reason}.`
+        );
+      }
+      if (details.length === 0) {
+        return "Unable to find a usable Vercel CLI installation.";
+      }
+      return ["Unable to find a usable Vercel CLI installation.", ...details].join(
+        "\n"
+      );
+    }
+    async function assertValidCwd(cwd) {
+      try {
+        if (!(await (0, import_promises.stat)(cwd)).isDirectory()) {
+          throw new Error("not a directory");
+        }
+      } catch {
+        throw new VercelCliError2({
+          code: "VERCEL_CLI_INVALID_CWD",
+          message: `Working directory ${JSON.stringify(cwd)} does not exist or is not a directory.`
+        });
+      }
+    }
+    function toVercelCliError(invocation, error) {
+      if (typeof error === "object" && error !== null) {
+        const execaError = error;
+        if (execaError.code === "ENOENT") {
+          return new VercelCliError2({
+            code: "VERCEL_CLI_NOT_FOUND",
+            message: `Unable to find Vercel CLI command ${JSON.stringify(invocation.command)}.`,
+            invocation,
+            cause: error
+          });
+        }
+        if (execaError.code === "EACCES" || execaError.code === "EPERM") {
+          return new VercelCliError2({
+            code: "VERCEL_CLI_PERMISSION_DENIED",
+            message: `Permission denied while executing Vercel CLI command ${JSON.stringify(invocation.command)}.`,
+            invocation,
+            cause: error
+          });
+        }
+        if (execaError.timedOut) {
+          return new VercelCliError2({
+            code: "VERCEL_CLI_TIMED_OUT",
+            message: `Timed out while executing Vercel CLI command ${JSON.stringify(invocation.command)}.`,
+            invocation,
+            stdout: execaError.stdout,
+            stderr: execaError.stderr,
+            cause: error
+          });
+        }
+        if (execaError.isCanceled) {
+          return new VercelCliError2({
+            code: "VERCEL_CLI_CANCELED",
+            message: `Canceled while executing Vercel CLI command ${JSON.stringify(invocation.command)}.`,
+            invocation,
+            stdout: execaError.stdout,
+            stderr: execaError.stderr,
+            cause: error
+          });
+        }
+        if (execaError.signal) {
+          return new VercelCliError2({
+            code: "VERCEL_CLI_SIGNALED",
+            message: `Vercel CLI command ${JSON.stringify(invocation.command)} exited due to signal ${execaError.signal}.`,
+            invocation,
+            stdout: execaError.stdout,
+            stderr: execaError.stderr,
+            cause: error
+          });
+        }
+        if (typeof execaError.exitCode === "number") {
+          return new VercelCliError2({
+            code: "VERCEL_CLI_ERRORED",
+            message: execaError.shortMessage ?? execaError.message ?? `Vercel CLI command ${JSON.stringify(invocation.command)} exited with code ${execaError.exitCode}.`,
+            invocation,
+            stdout: execaError.stdout,
+            stderr: execaError.stderr,
+            exitCode: execaError.exitCode,
+            cause: error
+          });
+        }
+      }
+      return new VercelCliError2({
+        code: "VERCEL_CLI_EXEC_FAILED",
+        message: `Could not execute Vercel CLI command ${JSON.stringify(invocation.command)}.`,
+        invocation,
+        cause: error
+      });
+    }
+  }
+});
+
+// node_modules/isexe/windows.js
+var require_windows = __commonJS({
+  "node_modules/isexe/windows.js"(exports2, module2) {
+    module2.exports = isexe;
+    isexe.sync = sync;
+    var fs4 = require("fs");
+    function checkPathExt(path5, options) {
+      var pathext = options.pathExt !== void 0 ? options.pathExt : process.env.PATHEXT;
+      if (!pathext) {
+        return true;
+      }
+      pathext = pathext.split(";");
+      if (pathext.indexOf("") !== -1) {
+        return true;
+      }
+      for (var i = 0; i < pathext.length; i++) {
+        var p = pathext[i].toLowerCase();
+        if (p && path5.substr(-p.length).toLowerCase() === p) {
+          return true;
+        }
+      }
+      return false;
+    }
+    function checkStat(stat, path5, options) {
+      if (!stat.isSymbolicLink() && !stat.isFile()) {
+        return false;
+      }
+      return checkPathExt(path5, options);
+    }
+    function isexe(path5, options, cb) {
+      fs4.stat(path5, function(er, stat) {
+        cb(er, er ? false : checkStat(stat, path5, options));
+      });
+    }
+    function sync(path5, options) {
+      return checkStat(fs4.statSync(path5), path5, options);
+    }
+  }
+});
+
+// node_modules/isexe/mode.js
+var require_mode = __commonJS({
+  "node_modules/isexe/mode.js"(exports2, module2) {
+    module2.exports = isexe;
+    isexe.sync = sync;
+    var fs4 = require("fs");
+    function isexe(path5, options, cb) {
+      fs4.stat(path5, function(er, stat) {
+        cb(er, er ? false : checkStat(stat, options));
+      });
+    }
+    function sync(path5, options) {
+      return checkStat(fs4.statSync(path5), options);
+    }
+    function checkStat(stat, options) {
+      return stat.isFile() && checkMode(stat, options);
+    }
+    function checkMode(stat, options) {
+      var mod = stat.mode;
+      var uid = stat.uid;
+      var gid = stat.gid;
+      var myUid = options.uid !== void 0 ? options.uid : process.getuid && process.getuid();
+      var myGid = options.gid !== void 0 ? options.gid : process.getgid && process.getgid();
+      var u = parseInt("100", 8);
+      var g = parseInt("010", 8);
+      var o = parseInt("001", 8);
+      var ug = u | g;
+      var ret = mod & o || mod & g && gid === myGid || mod & u && uid === myUid || mod & ug && myUid === 0;
+      return ret;
+    }
+  }
+});
+
+// node_modules/isexe/index.js
+var require_isexe = __commonJS({
+  "node_modules/isexe/index.js"(exports2, module2) {
+    var fs4 = require("fs");
+    var core;
+    if (process.platform === "win32" || global.TESTING_WINDOWS) {
+      core = require_windows();
+    } else {
+      core = require_mode();
+    }
+    module2.exports = isexe;
+    isexe.sync = sync;
+    function isexe(path5, options, cb) {
+      if (typeof options === "function") {
+        cb = options;
+        options = {};
+      }
+      if (!cb) {
+        if (typeof Promise !== "function") {
+          throw new TypeError("callback not provided");
+        }
+        return new Promise(function(resolve, reject) {
+          isexe(path5, options || {}, function(er, is) {
+            if (er) {
+              reject(er);
+            } else {
+              resolve(is);
+            }
+          });
+        });
+      }
+      core(path5, options || {}, function(er, is) {
+        if (er) {
+          if (er.code === "EACCES" || options && options.ignoreErrors) {
+            er = null;
+            is = false;
+          }
+        }
+        cb(er, is);
+      });
+    }
+    function sync(path5, options) {
+      try {
+        return core.sync(path5, options || {});
+      } catch (er) {
+        if (options && options.ignoreErrors || er.code === "EACCES") {
+          return false;
+        } else {
+          throw er;
+        }
+      }
+    }
+  }
+});
+
+// node_modules/which/which.js
+var require_which = __commonJS({
+  "node_modules/which/which.js"(exports2, module2) {
+    var isWindows = process.platform === "win32" || process.env.OSTYPE === "cygwin" || process.env.OSTYPE === "msys";
+    var path5 = require("path");
+    var COLON = isWindows ? ";" : ":";
+    var isexe = require_isexe();
+    var getNotFoundError = (cmd) => Object.assign(new Error(`not found: ${cmd}`), { code: "ENOENT" });
+    var getPathInfo = (cmd, opt) => {
+      const colon = opt.colon || COLON;
+      const pathEnv = cmd.match(/\//) || isWindows && cmd.match(/\\/) ? [""] : [
+        // windows always checks the cwd first
+        ...isWindows ? [process.cwd()] : [],
+        ...(opt.path || process.env.PATH || /* istanbul ignore next: very unusual */
+        "").split(colon)
+      ];
+      const pathExtExe = isWindows ? opt.pathExt || process.env.PATHEXT || ".EXE;.CMD;.BAT;.COM" : "";
+      const pathExt = isWindows ? pathExtExe.split(colon) : [""];
+      if (isWindows) {
+        if (cmd.indexOf(".") !== -1 && pathExt[0] !== "")
+          pathExt.unshift("");
+      }
+      return {
+        pathEnv,
+        pathExt,
+        pathExtExe
+      };
+    };
+    var which = (cmd, opt, cb) => {
+      if (typeof opt === "function") {
+        cb = opt;
+        opt = {};
+      }
+      if (!opt)
+        opt = {};
+      const { pathEnv, pathExt, pathExtExe } = getPathInfo(cmd, opt);
+      const found = [];
+      const step = (i) => new Promise((resolve, reject) => {
+        if (i === pathEnv.length)
+          return opt.all && found.length ? resolve(found) : reject(getNotFoundError(cmd));
+        const ppRaw = pathEnv[i];
+        const pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw;
+        const pCmd = path5.join(pathPart, cmd);
+        const p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
+        resolve(subStep(p, i, 0));
+      });
+      const subStep = (p, i, ii) => new Promise((resolve, reject) => {
+        if (ii === pathExt.length)
+          return resolve(step(i + 1));
+        const ext = pathExt[ii];
+        isexe(p + ext, { pathExt: pathExtExe }, (er, is) => {
+          if (!er && is) {
+            if (opt.all)
+              found.push(p + ext);
+            else
+              return resolve(p + ext);
+          }
+          return resolve(subStep(p, i, ii + 1));
+        });
+      });
+      return cb ? step(0).then((res) => cb(null, res), cb) : step(0);
+    };
+    var whichSync = (cmd, opt) => {
+      opt = opt || {};
+      const { pathEnv, pathExt, pathExtExe } = getPathInfo(cmd, opt);
+      const found = [];
+      for (let i = 0; i < pathEnv.length; i++) {
+        const ppRaw = pathEnv[i];
+        const pathPart = /^".*"$/.test(ppRaw) ? ppRaw.slice(1, -1) : ppRaw;
+        const pCmd = path5.join(pathPart, cmd);
+        const p = !pathPart && /^\.[\\\/]/.test(cmd) ? cmd.slice(0, 2) + pCmd : pCmd;
+        for (let j = 0; j < pathExt.length; j++) {
+          const cur = p + pathExt[j];
+          try {
+            const is = isexe.sync(cur, { pathExt: pathExtExe });
+            if (is) {
+              if (opt.all)
+                found.push(cur);
+              else
+                return cur;
+            }
+          } catch (ex) {
+          }
+        }
+      }
+      if (opt.all && found.length)
+        return found;
+      if (opt.nothrow)
+        return null;
+      throw getNotFoundError(cmd);
+    };
+    module2.exports = which;
+    which.sync = whichSync;
+  }
+});
+
+// node_modules/path-key/index.js
+var require_path_key = __commonJS({
+  "node_modules/path-key/index.js"(exports2, module2) {
+    "use strict";
+    var pathKey = (options = {}) => {
+      const environment = options.env || process.env;
+      const platform = options.platform || process.platform;
+      if (platform !== "win32") {
+        return "PATH";
+      }
+      return Object.keys(environment).reverse().find((key) => key.toUpperCase() === "PATH") || "Path";
+    };
+    module2.exports = pathKey;
+    module2.exports.default = pathKey;
+  }
+});
+
+// node_modules/cross-spawn/lib/util/resolveCommand.js
+var require_resolveCommand = __commonJS({
+  "node_modules/cross-spawn/lib/util/resolveCommand.js"(exports2, module2) {
+    "use strict";
+    var path5 = require("path");
+    var which = require_which();
+    var getPathKey = require_path_key();
+    function getPathExt(env2) {
+      const key = Object.keys(env2).find((name) => name.toUpperCase() === "PATHEXT");
+      return key ? env2[key] : void 0;
+    }
+    function resolveCommandAttempt(parsed, withoutPathExt) {
+      const env2 = parsed.options.env || process.env;
+      const cwd = process.cwd();
+      const hasCustomCwd = parsed.options.cwd != null;
+      const shouldSwitchCwd = hasCustomCwd && process.chdir !== void 0 && !process.chdir.disabled;
+      if (shouldSwitchCwd) {
+        try {
+          process.chdir(parsed.options.cwd);
+        } catch (err) {
+        }
+      }
+      let resolved;
+      try {
+        resolved = which.sync(parsed.command, {
+          path: env2[getPathKey({ env: env2 })],
+          pathExt: withoutPathExt ? path5.delimiter : getPathExt(env2)
+        });
+      } catch (e) {
+      } finally {
+        if (shouldSwitchCwd) {
+          process.chdir(cwd);
+        }
+      }
+      if (resolved) {
+        resolved = path5.resolve(hasCustomCwd ? parsed.options.cwd : "", resolved);
+      }
+      return resolved;
+    }
+    function resolveCommand(parsed) {
+      return resolveCommandAttempt(parsed) || resolveCommandAttempt(parsed, true);
+    }
+    module2.exports = resolveCommand;
+  }
+});
+
+// node_modules/cross-spawn/lib/util/escape.js
+var require_escape = __commonJS({
+  "node_modules/cross-spawn/lib/util/escape.js"(exports2, module2) {
+    "use strict";
+    var metaCharsRegExp = /([()\][!^"`<>&|;, *?])/g;
+    var lineBreakRegExp = /[\r\n]/;
+    function assertNoLineBreaks(arg) {
+      if (lineBreakRegExp.test(arg)) {
+        throw new TypeError("The command and its arguments cannot contain line breaks when executed through cmd.exe");
+      }
+    }
+    function escapePercent(arg) {
+      return arg.replace(/%/g, "%%cd:~,%");
+    }
+    function quoteArgument(arg, escapedQuote) {
+      let quoted = '"';
+      let backslashes = 0;
+      for (const char of arg) {
+        if (char === "\\") {
+          backslashes += 1;
+          continue;
+        }
+        if (char === '"') {
+          quoted += "\\".repeat(backslashes * 2) + escapedQuote;
+        } else {
+          quoted += "\\".repeat(backslashes) + char;
+        }
+        backslashes = 0;
+      }
+      return `${quoted}${"\\".repeat(backslashes * 2)}"`;
+    }
+    function escapeCommand(arg) {
+      assertNoLineBreaks(arg);
+      return `"${escapePercent(arg)}"`;
+    }
+    function escapeArgument(arg) {
+      arg = `${arg}`;
+      assertNoLineBreaks(arg);
+      arg = quoteArgument(arg, '\\"');
+      arg = escapePercent(arg.replace(metaCharsRegExp, "^$1"));
+      return arg;
+    }
+    function escapeBatchCommand(arg) {
+      assertNoLineBreaks(arg);
+      return `"${escapePercent(arg)}"`;
+    }
+    function escapeBatchArgument(arg) {
+      arg = `${arg}`;
+      assertNoLineBreaks(arg);
+      return escapePercent(quoteArgument(arg, '""'));
+    }
+    module2.exports.command = escapeCommand;
+    module2.exports.argument = escapeArgument;
+    module2.exports.batchCommand = escapeBatchCommand;
+    module2.exports.batchArgument = escapeBatchArgument;
+  }
+});
+
+// node_modules/shebang-regex/index.js
+var require_shebang_regex = __commonJS({
+  "node_modules/shebang-regex/index.js"(exports2, module2) {
+    "use strict";
+    module2.exports = /^#!(.*)/;
+  }
+});
+
+// node_modules/shebang-command/index.js
+var require_shebang_command = __commonJS({
+  "node_modules/shebang-command/index.js"(exports2, module2) {
+    "use strict";
+    var shebangRegex = require_shebang_regex();
+    module2.exports = (string = "") => {
+      const match = string.match(shebangRegex);
+      if (!match) {
+        return null;
+      }
+      const [path5, argument] = match[0].replace(/#! ?/, "").split(" ");
+      const binary = path5.split("/").pop();
+      if (binary === "env") {
+        return argument;
+      }
+      return argument ? `${binary} ${argument}` : binary;
+    };
+  }
+});
+
+// node_modules/cross-spawn/lib/util/readShebang.js
+var require_readShebang = __commonJS({
+  "node_modules/cross-spawn/lib/util/readShebang.js"(exports2, module2) {
+    "use strict";
+    var fs4 = require("fs");
+    var shebangCommand = require_shebang_command();
+    function readShebang(command) {
+      const size = 150;
+      const buffer2 = Buffer.alloc(size);
+      let fd;
+      try {
+        fd = fs4.openSync(command, "r");
+        fs4.readSync(fd, buffer2, 0, size, 0);
+      } catch (e) {
+      } finally {
+        if (fd !== void 0) {
+          try {
+            fs4.closeSync(fd);
+          } catch (e) {
+          }
+        }
+      }
+      return shebangCommand(buffer2.toString());
+    }
+    module2.exports = readShebang;
+  }
+});
+
+// node_modules/cross-spawn/lib/parse.js
+var require_parse = __commonJS({
+  "node_modules/cross-spawn/lib/parse.js"(exports2, module2) {
+    "use strict";
+    var path5 = require("path");
+    var resolveCommand = require_resolveCommand();
+    var escape2 = require_escape();
+    var readShebang = require_readShebang();
+    var isWin = process.platform === "win32";
+    var isExecutableRegExp = /\.(?:com|exe)$/i;
+    var isBatchFileRegExp = /\.(?:bat|cmd)$/i;
+    var trailingDotsAndSpacesRegExp = /[.\s]+$/;
+    function detectShebang(parsed) {
+      parsed.file = resolveCommand(parsed);
+      const shebang = parsed.file && readShebang(parsed.file);
+      if (shebang) {
+        parsed.args.unshift(parsed.file);
+        parsed.command = shebang;
+        return resolveCommand(parsed);
+      }
+      return parsed.file;
+    }
+    function isBatchFile(parsed, commandFile) {
+      if (commandFile) {
+        return isBatchFileRegExp.test(commandFile.replace(trailingDotsAndSpacesRegExp, ""));
+      }
+      const command = parsed.command.replace(trailingDotsAndSpacesRegExp, "");
+      const file = command !== parsed.command ? resolveCommand(Object.assign({}, parsed, { command })) : null;
+      return isBatchFileRegExp.test(file || command);
+    }
+    function parseNonShell(parsed) {
+      if (!isWin) {
+        return parsed;
+      }
+      parsed.command = parsed.command.replace(/"/g, "");
+      const commandFile = detectShebang(parsed);
+      const needsShell = !isExecutableRegExp.test(commandFile);
+      if (parsed.options.forceShell || needsShell) {
+        parsed.command = path5.normalize(parsed.command);
+        if (isBatchFile(parsed, commandFile)) {
+          parsed.command = escape2.batchCommand(commandFile ? path5.normalize(commandFile) : parsed.command);
+          parsed.args = parsed.args.map((arg) => escape2.batchArgument(arg));
+        } else {
+          parsed.command = escape2.command(parsed.command);
+          parsed.args = parsed.args.map((arg) => escape2.argument(arg));
+        }
+        const shellCommand = [parsed.command].concat(parsed.args).join(" ");
+        parsed.args = ["/d", "/e:on", "/v:off", "/s", "/c", `"${shellCommand}"`];
+        parsed.command = process.env.comspec || "cmd.exe";
+        parsed.options.windowsVerbatimArguments = true;
+      }
+      return parsed;
+    }
+    function parse(command, args2, options) {
+      if (args2 && !Array.isArray(args2)) {
+        options = args2;
+        args2 = null;
+      }
+      args2 = args2 ? args2.slice(0) : [];
+      options = Object.assign({}, options);
+      const parsed = {
+        command,
+        args: args2,
+        options,
+        file: void 0,
+        original: {
+          command,
+          args: args2
+        }
+      };
+      return options.shell ? parsed : parseNonShell(parsed);
+    }
+    module2.exports = parse;
+  }
+});
+
+// node_modules/cross-spawn/lib/enoent.js
+var require_enoent = __commonJS({
+  "node_modules/cross-spawn/lib/enoent.js"(exports2, module2) {
+    "use strict";
+    var isWin = process.platform === "win32";
+    function notFoundError(original, syscall) {
+      return Object.assign(new Error(`${syscall} ${original.command} ENOENT`), {
+        code: "ENOENT",
+        errno: "ENOENT",
+        syscall: `${syscall} ${original.command}`,
+        path: original.command,
+        spawnargs: original.args
+      });
+    }
+    function hookChildProcess(cp, parsed) {
+      if (!isWin) {
+        return;
+      }
+      const originalEmit = cp.emit;
+      cp.emit = function(name, arg1) {
+        if (name === "exit") {
+          const err = verifyENOENT(arg1, parsed);
+          if (err) {
+            return originalEmit.call(cp, "error", err);
+          }
+        }
+        return originalEmit.apply(cp, arguments);
+      };
+    }
+    function verifyENOENT(status, parsed) {
+      if (isWin && status === 1 && !parsed.file) {
+        return notFoundError(parsed.original, "spawn");
+      }
+      return null;
+    }
+    function verifyENOENTSync(status, parsed) {
+      if (isWin && status === 1 && !parsed.file) {
+        return notFoundError(parsed.original, "spawnSync");
+      }
+      return null;
+    }
+    module2.exports = {
+      hookChildProcess,
+      verifyENOENT,
+      verifyENOENTSync,
+      notFoundError
+    };
+  }
+});
+
+// node_modules/cross-spawn/index.js
+var require_cross_spawn = __commonJS({
+  "node_modules/cross-spawn/index.js"(exports2, module2) {
+    "use strict";
+    var cp = require("child_process");
+    var parse = require_parse();
+    var enoent = require_enoent();
+    function spawn(command, args2, options) {
+      const parsed = parse(command, args2, options);
+      const spawned = cp.spawn(parsed.command, parsed.args, parsed.options);
+      enoent.hookChildProcess(spawned, parsed);
+      return spawned;
+    }
+    function spawnSync(command, args2, options) {
+      const parsed = parse(command, args2, options);
+      const result = cp.spawnSync(parsed.command, parsed.args, parsed.options);
+      result.error = result.error || enoent.verifyENOENTSync(result.status, parsed);
+      return result;
+    }
+    module2.exports = spawn;
+    module2.exports.spawn = spawn;
+    module2.exports.sync = spawnSync;
+    module2.exports._parse = parse;
+    module2.exports._enoent = enoent;
+  }
+});
+
+// node_modules/strip-final-newline/index.js
+var require_strip_final_newline = __commonJS({
+  "node_modules/strip-final-newline/index.js"(exports2, module2) {
+    "use strict";
+    module2.exports = (input) => {
+      const LF = typeof input === "string" ? "\n" : "\n".charCodeAt();
+      const CR = typeof input === "string" ? "\r" : "\r".charCodeAt();
+      if (input[input.length - 1] === LF) {
+        input = input.slice(0, input.length - 1);
+      }
+      if (input[input.length - 1] === CR) {
+        input = input.slice(0, input.length - 1);
+      }
+      return input;
+    };
+  }
+});
+
+// node_modules/npm-run-path/index.js
+var require_npm_run_path = __commonJS({
+  "node_modules/npm-run-path/index.js"(exports2, module2) {
+    "use strict";
+    var path5 = require("path");
+    var pathKey = require_path_key();
+    var npmRunPath = (options) => {
+      options = {
+        cwd: process.cwd(),
+        path: process.env[pathKey()],
+        execPath: process.execPath,
+        ...options
+      };
+      let previous;
+      let cwdPath = path5.resolve(options.cwd);
+      const result = [];
+      while (previous !== cwdPath) {
+        result.push(path5.join(cwdPath, "node_modules/.bin"));
+        previous = cwdPath;
+        cwdPath = path5.resolve(cwdPath, "..");
+      }
+      const execPathDir = path5.resolve(options.cwd, options.execPath, "..");
+      result.push(execPathDir);
+      return result.concat(options.path).join(path5.delimiter);
+    };
+    module2.exports = npmRunPath;
+    module2.exports.default = npmRunPath;
+    module2.exports.env = (options) => {
+      options = {
+        env: process.env,
+        ...options
+      };
+      const env2 = { ...options.env };
+      const path6 = pathKey({ env: env2 });
+      options.path = env2[path6];
+      env2[path6] = module2.exports(options);
+      return env2;
+    };
+  }
+});
+
+// node_modules/mimic-fn/index.js
+var require_mimic_fn = __commonJS({
+  "node_modules/mimic-fn/index.js"(exports2, module2) {
+    "use strict";
+    var mimicFn = (to, from) => {
+      for (const prop of Reflect.ownKeys(from)) {
+        Object.defineProperty(to, prop, Object.getOwnPropertyDescriptor(from, prop));
+      }
+      return to;
+    };
+    module2.exports = mimicFn;
+    module2.exports.default = mimicFn;
+  }
+});
+
+// node_modules/onetime/index.js
+var require_onetime = __commonJS({
+  "node_modules/onetime/index.js"(exports2, module2) {
+    "use strict";
+    var mimicFn = require_mimic_fn();
+    var calledFunctions = /* @__PURE__ */ new WeakMap();
+    var onetime = (function_, options = {}) => {
+      if (typeof function_ !== "function") {
+        throw new TypeError("Expected a function");
+      }
+      let returnValue;
+      let callCount = 0;
+      const functionName = function_.displayName || function_.name || "<anonymous>";
+      const onetime2 = function(...arguments_) {
+        calledFunctions.set(onetime2, ++callCount);
+        if (callCount === 1) {
+          returnValue = function_.apply(this, arguments_);
+          function_ = null;
+        } else if (options.throw === true) {
+          throw new Error(`Function \`${functionName}\` can only be called once`);
+        }
+        return returnValue;
+      };
+      mimicFn(onetime2, function_);
+      calledFunctions.set(onetime2, callCount);
+      return onetime2;
+    };
+    module2.exports = onetime;
+    module2.exports.default = onetime;
+    module2.exports.callCount = (function_) => {
+      if (!calledFunctions.has(function_)) {
+        throw new Error(`The given function \`${function_.name}\` is not wrapped by the \`onetime\` package`);
+      }
+      return calledFunctions.get(function_);
+    };
+  }
+});
+
+// node_modules/human-signals/build/src/core.js
+var require_core = __commonJS({
+  "node_modules/human-signals/build/src/core.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.SIGNALS = void 0;
+    var SIGNALS = [
+      {
+        name: "SIGHUP",
+        number: 1,
+        action: "terminate",
+        description: "Terminal closed",
+        standard: "posix"
+      },
+      {
+        name: "SIGINT",
+        number: 2,
+        action: "terminate",
+        description: "User interruption with CTRL-C",
+        standard: "ansi"
+      },
+      {
+        name: "SIGQUIT",
+        number: 3,
+        action: "core",
+        description: "User interruption with CTRL-\\",
+        standard: "posix"
+      },
+      {
+        name: "SIGILL",
+        number: 4,
+        action: "core",
+        description: "Invalid machine instruction",
+        standard: "ansi"
+      },
+      {
+        name: "SIGTRAP",
+        number: 5,
+        action: "core",
+        description: "Debugger breakpoint",
+        standard: "posix"
+      },
+      {
+        name: "SIGABRT",
+        number: 6,
+        action: "core",
+        description: "Aborted",
+        standard: "ansi"
+      },
+      {
+        name: "SIGIOT",
+        number: 6,
+        action: "core",
+        description: "Aborted",
+        standard: "bsd"
+      },
+      {
+        name: "SIGBUS",
+        number: 7,
+        action: "core",
+        description: "Bus error due to misaligned, non-existing address or paging error",
+        standard: "bsd"
+      },
+      {
+        name: "SIGEMT",
+        number: 7,
+        action: "terminate",
+        description: "Command should be emulated but is not implemented",
+        standard: "other"
+      },
+      {
+        name: "SIGFPE",
+        number: 8,
+        action: "core",
+        description: "Floating point arithmetic error",
+        standard: "ansi"
+      },
+      {
+        name: "SIGKILL",
+        number: 9,
+        action: "terminate",
+        description: "Forced termination",
+        standard: "posix",
+        forced: true
+      },
+      {
+        name: "SIGUSR1",
+        number: 10,
+        action: "terminate",
+        description: "Application-specific signal",
+        standard: "posix"
+      },
+      {
+        name: "SIGSEGV",
+        number: 11,
+        action: "core",
+        description: "Segmentation fault",
+        standard: "ansi"
+      },
+      {
+        name: "SIGUSR2",
+        number: 12,
+        action: "terminate",
+        description: "Application-specific signal",
+        standard: "posix"
+      },
+      {
+        name: "SIGPIPE",
+        number: 13,
+        action: "terminate",
+        description: "Broken pipe or socket",
+        standard: "posix"
+      },
+      {
+        name: "SIGALRM",
+        number: 14,
+        action: "terminate",
+        description: "Timeout or timer",
+        standard: "posix"
+      },
+      {
+        name: "SIGTERM",
+        number: 15,
+        action: "terminate",
+        description: "Termination",
+        standard: "ansi"
+      },
+      {
+        name: "SIGSTKFLT",
+        number: 16,
+        action: "terminate",
+        description: "Stack is empty or overflowed",
+        standard: "other"
+      },
+      {
+        name: "SIGCHLD",
+        number: 17,
+        action: "ignore",
+        description: "Child process terminated, paused or unpaused",
+        standard: "posix"
+      },
+      {
+        name: "SIGCLD",
+        number: 17,
+        action: "ignore",
+        description: "Child process terminated, paused or unpaused",
+        standard: "other"
+      },
+      {
+        name: "SIGCONT",
+        number: 18,
+        action: "unpause",
+        description: "Unpaused",
+        standard: "posix",
+        forced: true
+      },
+      {
+        name: "SIGSTOP",
+        number: 19,
+        action: "pause",
+        description: "Paused",
+        standard: "posix",
+        forced: true
+      },
+      {
+        name: "SIGTSTP",
+        number: 20,
+        action: "pause",
+        description: 'Paused using CTRL-Z or "suspend"',
+        standard: "posix"
+      },
+      {
+        name: "SIGTTIN",
+        number: 21,
+        action: "pause",
+        description: "Background process cannot read terminal input",
+        standard: "posix"
+      },
+      {
+        name: "SIGBREAK",
+        number: 21,
+        action: "terminate",
+        description: "User interruption with CTRL-BREAK",
+        standard: "other"
+      },
+      {
+        name: "SIGTTOU",
+        number: 22,
+        action: "pause",
+        description: "Background process cannot write to terminal output",
+        standard: "posix"
+      },
+      {
+        name: "SIGURG",
+        number: 23,
+        action: "ignore",
+        description: "Socket received out-of-band data",
+        standard: "bsd"
+      },
+      {
+        name: "SIGXCPU",
+        number: 24,
+        action: "core",
+        description: "Process timed out",
+        standard: "bsd"
+      },
+      {
+        name: "SIGXFSZ",
+        number: 25,
+        action: "core",
+        description: "File too big",
+        standard: "bsd"
+      },
+      {
+        name: "SIGVTALRM",
+        number: 26,
+        action: "terminate",
+        description: "Timeout or timer",
+        standard: "bsd"
+      },
+      {
+        name: "SIGPROF",
+        number: 27,
+        action: "terminate",
+        description: "Timeout or timer",
+        standard: "bsd"
+      },
+      {
+        name: "SIGWINCH",
+        number: 28,
+        action: "ignore",
+        description: "Terminal window size changed",
+        standard: "bsd"
+      },
+      {
+        name: "SIGIO",
+        number: 29,
+        action: "terminate",
+        description: "I/O is available",
+        standard: "other"
+      },
+      {
+        name: "SIGPOLL",
+        number: 29,
+        action: "terminate",
+        description: "Watched event",
+        standard: "other"
+      },
+      {
+        name: "SIGINFO",
+        number: 29,
+        action: "ignore",
+        description: "Request for process information",
+        standard: "other"
+      },
+      {
+        name: "SIGPWR",
+        number: 30,
+        action: "terminate",
+        description: "Device running out of power",
+        standard: "systemv"
+      },
+      {
+        name: "SIGSYS",
+        number: 31,
+        action: "core",
+        description: "Invalid system call",
+        standard: "other"
+      },
+      {
+        name: "SIGUNUSED",
+        number: 31,
+        action: "terminate",
+        description: "Invalid system call",
+        standard: "other"
+      }
+    ];
+    exports2.SIGNALS = SIGNALS;
+  }
+});
+
+// node_modules/human-signals/build/src/realtime.js
+var require_realtime = __commonJS({
+  "node_modules/human-signals/build/src/realtime.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.SIGRTMAX = exports2.getRealtimeSignals = void 0;
+    var getRealtimeSignals = function() {
+      const length = SIGRTMAX - SIGRTMIN + 1;
+      return Array.from({ length }, getRealtimeSignal);
+    };
+    exports2.getRealtimeSignals = getRealtimeSignals;
+    var getRealtimeSignal = function(value, index) {
+      return {
+        name: `SIGRT${index + 1}`,
+        number: SIGRTMIN + index,
+        action: "terminate",
+        description: "Application-specific signal (realtime)",
+        standard: "posix"
+      };
+    };
+    var SIGRTMIN = 34;
+    var SIGRTMAX = 64;
+    exports2.SIGRTMAX = SIGRTMAX;
+  }
+});
+
+// node_modules/human-signals/build/src/signals.js
+var require_signals = __commonJS({
+  "node_modules/human-signals/build/src/signals.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.getSignals = void 0;
+    var _os = require("os");
+    var _core = require_core();
+    var _realtime = require_realtime();
+    var getSignals = function() {
+      const realtimeSignals = (0, _realtime.getRealtimeSignals)();
+      const signals = [..._core.SIGNALS, ...realtimeSignals].map(normalizeSignal);
+      return signals;
+    };
+    exports2.getSignals = getSignals;
+    var normalizeSignal = function({
+      name,
+      number: defaultNumber,
+      description,
+      action,
+      forced = false,
+      standard
+    }) {
+      const {
+        signals: { [name]: constantSignal }
+      } = _os.constants;
+      const supported = constantSignal !== void 0;
+      const number = supported ? constantSignal : defaultNumber;
+      return { name, number, description, supported, action, forced, standard };
+    };
+  }
+});
+
+// node_modules/human-signals/build/src/main.js
+var require_main2 = __commonJS({
+  "node_modules/human-signals/build/src/main.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.signalsByNumber = exports2.signalsByName = void 0;
+    var _os = require("os");
+    var _signals = require_signals();
+    var _realtime = require_realtime();
+    var getSignalsByName = function() {
+      const signals = (0, _signals.getSignals)();
+      return signals.reduce(getSignalByName, {});
+    };
+    var getSignalByName = function(signalByNameMemo, { name, number, description, supported, action, forced, standard }) {
+      return {
+        ...signalByNameMemo,
+        [name]: { name, number, description, supported, action, forced, standard }
+      };
+    };
+    var signalsByName = getSignalsByName();
+    exports2.signalsByName = signalsByName;
+    var getSignalsByNumber = function() {
+      const signals = (0, _signals.getSignals)();
+      const length = _realtime.SIGRTMAX + 1;
+      const signalsA = Array.from({ length }, (value, number) => getSignalByNumber(number, signals));
+      return Object.assign({}, ...signalsA);
+    };
+    var getSignalByNumber = function(number, signals) {
+      const signal = findSignalByNumber(number, signals);
+      if (signal === void 0) {
+        return {};
+      }
+      const { name, description, supported, action, forced, standard } = signal;
+      return {
+        [number]: {
+          name,
+          number,
+          description,
+          supported,
+          action,
+          forced,
+          standard
+        }
+      };
+    };
+    var findSignalByNumber = function(number, signals) {
+      const signal = signals.find(({ name }) => _os.constants.signals[name] === number);
+      if (signal !== void 0) {
+        return signal;
+      }
+      return signals.find((signalA) => signalA.number === number);
+    };
+    var signalsByNumber = getSignalsByNumber();
+    exports2.signalsByNumber = signalsByNumber;
+  }
+});
+
+// node_modules/execa/lib/error.js
+var require_error = __commonJS({
+  "node_modules/execa/lib/error.js"(exports2, module2) {
+    "use strict";
+    var { signalsByName } = require_main2();
+    var getErrorPrefix = ({ timedOut, timeout, errorCode, signal, signalDescription, exitCode, isCanceled }) => {
+      if (timedOut) {
+        return `timed out after ${timeout} milliseconds`;
+      }
+      if (isCanceled) {
+        return "was canceled";
+      }
+      if (errorCode !== void 0) {
+        return `failed with ${errorCode}`;
+      }
+      if (signal !== void 0) {
+        return `was killed with ${signal} (${signalDescription})`;
+      }
+      if (exitCode !== void 0) {
+        return `failed with exit code ${exitCode}`;
+      }
+      return "failed";
+    };
+    var makeError = ({
+      stdout,
+      stderr,
+      all,
+      error,
+      signal,
+      exitCode,
+      command,
+      escapedCommand,
+      timedOut,
+      isCanceled,
+      killed,
+      parsed: { options: { timeout } }
+    }) => {
+      exitCode = exitCode === null ? void 0 : exitCode;
+      signal = signal === null ? void 0 : signal;
+      const signalDescription = signal === void 0 ? void 0 : signalsByName[signal].description;
+      const errorCode = error && error.code;
+      const prefix = getErrorPrefix({ timedOut, timeout, errorCode, signal, signalDescription, exitCode, isCanceled });
+      const execaMessage = `Command ${prefix}: ${command}`;
+      const isError = Object.prototype.toString.call(error) === "[object Error]";
+      const shortMessage = isError ? `${execaMessage}
+${error.message}` : execaMessage;
+      const message = [shortMessage, stderr, stdout].filter(Boolean).join("\n");
+      if (isError) {
+        error.originalMessage = error.message;
+        error.message = message;
+      } else {
+        error = new Error(message);
+      }
+      error.shortMessage = shortMessage;
+      error.command = command;
+      error.escapedCommand = escapedCommand;
+      error.exitCode = exitCode;
+      error.signal = signal;
+      error.signalDescription = signalDescription;
+      error.stdout = stdout;
+      error.stderr = stderr;
+      if (all !== void 0) {
+        error.all = all;
+      }
+      if ("bufferedData" in error) {
+        delete error.bufferedData;
+      }
+      error.failed = true;
+      error.timedOut = Boolean(timedOut);
+      error.isCanceled = isCanceled;
+      error.killed = killed && !timedOut;
+      return error;
+    };
+    module2.exports = makeError;
+  }
+});
+
+// node_modules/execa/lib/stdio.js
+var require_stdio = __commonJS({
+  "node_modules/execa/lib/stdio.js"(exports2, module2) {
+    "use strict";
+    var aliases = ["stdin", "stdout", "stderr"];
+    var hasAlias = (options) => aliases.some((alias) => options[alias] !== void 0);
+    var normalizeStdio = (options) => {
+      if (!options) {
+        return;
+      }
+      const { stdio } = options;
+      if (stdio === void 0) {
+        return aliases.map((alias) => options[alias]);
+      }
+      if (hasAlias(options)) {
+        throw new Error(`It's not possible to provide \`stdio\` in combination with one of ${aliases.map((alias) => `\`${alias}\``).join(", ")}`);
+      }
+      if (typeof stdio === "string") {
+        return stdio;
+      }
+      if (!Array.isArray(stdio)) {
+        throw new TypeError(`Expected \`stdio\` to be of type \`string\` or \`Array\`, got \`${typeof stdio}\``);
+      }
+      const length = Math.max(stdio.length, aliases.length);
+      return Array.from({ length }, (value, index) => stdio[index]);
+    };
+    module2.exports = normalizeStdio;
+    module2.exports.node = (options) => {
+      const stdio = normalizeStdio(options);
+      if (stdio === "ipc") {
+        return "ipc";
+      }
+      if (stdio === void 0 || typeof stdio === "string") {
+        return [stdio, stdio, stdio, "ipc"];
+      }
+      if (stdio.includes("ipc")) {
+        return stdio;
+      }
+      return [...stdio, "ipc"];
+    };
+  }
+});
+
+// node_modules/signal-exit/signals.js
+var require_signals2 = __commonJS({
+  "node_modules/signal-exit/signals.js"(exports2, module2) {
+    module2.exports = [
+      "SIGABRT",
+      "SIGALRM",
+      "SIGHUP",
+      "SIGINT",
+      "SIGTERM"
+    ];
+    if (process.platform !== "win32") {
+      module2.exports.push(
+        "SIGVTALRM",
+        "SIGXCPU",
+        "SIGXFSZ",
+        "SIGUSR2",
+        "SIGTRAP",
+        "SIGSYS",
+        "SIGQUIT",
+        "SIGIOT"
+        // should detect profiler and enable/disable accordingly.
+        // see #21
+        // 'SIGPROF'
+      );
+    }
+    if (process.platform === "linux") {
+      module2.exports.push(
+        "SIGIO",
+        "SIGPOLL",
+        "SIGPWR",
+        "SIGSTKFLT",
+        "SIGUNUSED"
+      );
+    }
+  }
+});
+
+// node_modules/signal-exit/index.js
+var require_signal_exit = __commonJS({
+  "node_modules/signal-exit/index.js"(exports2, module2) {
+    var process2 = global.process;
+    var processOk = function(process3) {
+      return process3 && typeof process3 === "object" && typeof process3.removeListener === "function" && typeof process3.emit === "function" && typeof process3.reallyExit === "function" && typeof process3.listeners === "function" && typeof process3.kill === "function" && typeof process3.pid === "number" && typeof process3.on === "function";
+    };
+    if (!processOk(process2)) {
+      module2.exports = function() {
+        return function() {
+        };
+      };
+    } else {
+      assert = require("assert");
+      signals = require_signals2();
+      isWin = /^win/i.test(process2.platform);
+      EE = require("events");
+      if (typeof EE !== "function") {
+        EE = EE.EventEmitter;
+      }
+      if (process2.__signal_exit_emitter__) {
+        emitter = process2.__signal_exit_emitter__;
+      } else {
+        emitter = process2.__signal_exit_emitter__ = new EE();
+        emitter.count = 0;
+        emitter.emitted = {};
+      }
+      if (!emitter.infinite) {
+        emitter.setMaxListeners(Infinity);
+        emitter.infinite = true;
+      }
+      module2.exports = function(cb, opts) {
+        if (!processOk(global.process)) {
+          return function() {
+          };
+        }
+        assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
+        if (loaded === false) {
+          load();
+        }
+        var ev = "exit";
+        if (opts && opts.alwaysLast) {
+          ev = "afterexit";
+        }
+        var remove = function() {
+          emitter.removeListener(ev, cb);
+          if (emitter.listeners("exit").length === 0 && emitter.listeners("afterexit").length === 0) {
+            unload();
+          }
+        };
+        emitter.on(ev, cb);
+        return remove;
+      };
+      unload = function unload2() {
+        if (!loaded || !processOk(global.process)) {
+          return;
+        }
+        loaded = false;
+        signals.forEach(function(sig) {
+          try {
+            process2.removeListener(sig, sigListeners[sig]);
+          } catch (er) {
+          }
+        });
+        process2.emit = originalProcessEmit;
+        process2.reallyExit = originalProcessReallyExit;
+        emitter.count -= 1;
+      };
+      module2.exports.unload = unload;
+      emit = function emit2(event, code, signal) {
+        if (emitter.emitted[event]) {
+          return;
+        }
+        emitter.emitted[event] = true;
+        emitter.emit(event, code, signal);
+      };
+      sigListeners = {};
+      signals.forEach(function(sig) {
+        sigListeners[sig] = function listener() {
+          if (!processOk(global.process)) {
+            return;
+          }
+          var listeners = process2.listeners(sig);
+          if (listeners.length === emitter.count) {
+            unload();
+            emit("exit", null, sig);
+            emit("afterexit", null, sig);
+            if (isWin && sig === "SIGHUP") {
+              sig = "SIGINT";
+            }
+            process2.kill(process2.pid, sig);
+          }
+        };
+      });
+      module2.exports.signals = function() {
+        return signals;
+      };
+      loaded = false;
+      load = function load2() {
+        if (loaded || !processOk(global.process)) {
+          return;
+        }
+        loaded = true;
+        emitter.count += 1;
+        signals = signals.filter(function(sig) {
+          try {
+            process2.on(sig, sigListeners[sig]);
+            return true;
+          } catch (er) {
+            return false;
+          }
+        });
+        process2.emit = processEmit;
+        process2.reallyExit = processReallyExit;
+      };
+      module2.exports.load = load;
+      originalProcessReallyExit = process2.reallyExit;
+      processReallyExit = function processReallyExit2(code) {
+        if (!processOk(global.process)) {
+          return;
+        }
+        process2.exitCode = code || /* istanbul ignore next */
+        0;
+        emit("exit", process2.exitCode, null);
+        emit("afterexit", process2.exitCode, null);
+        originalProcessReallyExit.call(process2, process2.exitCode);
+      };
+      originalProcessEmit = process2.emit;
+      processEmit = function processEmit2(ev, arg) {
+        if (ev === "exit" && processOk(global.process)) {
+          if (arg !== void 0) {
+            process2.exitCode = arg;
+          }
+          var ret = originalProcessEmit.apply(this, arguments);
+          emit("exit", process2.exitCode, null);
+          emit("afterexit", process2.exitCode, null);
+          return ret;
+        } else {
+          return originalProcessEmit.apply(this, arguments);
+        }
+      };
+    }
+    var assert;
+    var signals;
+    var isWin;
+    var EE;
+    var emitter;
+    var unload;
+    var emit;
+    var sigListeners;
+    var loaded;
+    var load;
+    var originalProcessReallyExit;
+    var processReallyExit;
+    var originalProcessEmit;
+    var processEmit;
+  }
+});
+
+// node_modules/execa/lib/kill.js
+var require_kill = __commonJS({
+  "node_modules/execa/lib/kill.js"(exports2, module2) {
+    "use strict";
+    var os2 = require("os");
+    var onExit = require_signal_exit();
+    var DEFAULT_FORCE_KILL_TIMEOUT = 1e3 * 5;
+    var spawnedKill = (kill, signal = "SIGTERM", options = {}) => {
+      const killResult = kill(signal);
+      setKillTimeout(kill, signal, options, killResult);
+      return killResult;
+    };
+    var setKillTimeout = (kill, signal, options, killResult) => {
+      if (!shouldForceKill(signal, options, killResult)) {
+        return;
+      }
+      const timeout = getForceKillAfterTimeout(options);
+      const t = setTimeout(() => {
+        kill("SIGKILL");
+      }, timeout);
+      if (t.unref) {
+        t.unref();
+      }
+    };
+    var shouldForceKill = (signal, { forceKillAfterTimeout }, killResult) => {
+      return isSigterm(signal) && forceKillAfterTimeout !== false && killResult;
+    };
+    var isSigterm = (signal) => {
+      return signal === os2.constants.signals.SIGTERM || typeof signal === "string" && signal.toUpperCase() === "SIGTERM";
+    };
+    var getForceKillAfterTimeout = ({ forceKillAfterTimeout = true }) => {
+      if (forceKillAfterTimeout === true) {
+        return DEFAULT_FORCE_KILL_TIMEOUT;
+      }
+      if (!Number.isFinite(forceKillAfterTimeout) || forceKillAfterTimeout < 0) {
+        throw new TypeError(`Expected the \`forceKillAfterTimeout\` option to be a non-negative integer, got \`${forceKillAfterTimeout}\` (${typeof forceKillAfterTimeout})`);
+      }
+      return forceKillAfterTimeout;
+    };
+    var spawnedCancel = (spawned, context2) => {
+      const killResult = spawned.kill();
+      if (killResult) {
+        context2.isCanceled = true;
+      }
+    };
+    var timeoutKill = (spawned, signal, reject) => {
+      spawned.kill(signal);
+      reject(Object.assign(new Error("Timed out"), { timedOut: true, signal }));
+    };
+    var setupTimeout = (spawned, { timeout, killSignal = "SIGTERM" }, spawnedPromise) => {
+      if (timeout === 0 || timeout === void 0) {
+        return spawnedPromise;
+      }
+      let timeoutId;
+      const timeoutPromise = new Promise((resolve, reject) => {
+        timeoutId = setTimeout(() => {
+          timeoutKill(spawned, killSignal, reject);
+        }, timeout);
+      });
+      const safeSpawnedPromise = spawnedPromise.finally(() => {
+        clearTimeout(timeoutId);
+      });
+      return Promise.race([timeoutPromise, safeSpawnedPromise]);
+    };
+    var validateTimeout = ({ timeout }) => {
+      if (timeout !== void 0 && (!Number.isFinite(timeout) || timeout < 0)) {
+        throw new TypeError(`Expected the \`timeout\` option to be a non-negative integer, got \`${timeout}\` (${typeof timeout})`);
+      }
+    };
+    var setExitHandler = async (spawned, { cleanup, detached }, timedPromise) => {
+      if (!cleanup || detached) {
+        return timedPromise;
+      }
+      const removeExitHandler = onExit(() => {
+        spawned.kill();
+      });
+      return timedPromise.finally(() => {
+        removeExitHandler();
+      });
+    };
+    module2.exports = {
+      spawnedKill,
+      spawnedCancel,
+      setupTimeout,
+      validateTimeout,
+      setExitHandler
+    };
+  }
+});
+
+// node_modules/is-stream/index.js
+var require_is_stream = __commonJS({
+  "node_modules/is-stream/index.js"(exports2, module2) {
+    "use strict";
+    var isStream = (stream2) => stream2 !== null && typeof stream2 === "object" && typeof stream2.pipe === "function";
+    isStream.writable = (stream2) => isStream(stream2) && stream2.writable !== false && typeof stream2._write === "function" && typeof stream2._writableState === "object";
+    isStream.readable = (stream2) => isStream(stream2) && stream2.readable !== false && typeof stream2._read === "function" && typeof stream2._readableState === "object";
+    isStream.duplex = (stream2) => isStream.writable(stream2) && isStream.readable(stream2);
+    isStream.transform = (stream2) => isStream.duplex(stream2) && typeof stream2._transform === "function";
+    module2.exports = isStream;
+  }
+});
+
+// node_modules/get-stream/buffer-stream.js
+var require_buffer_stream = __commonJS({
+  "node_modules/get-stream/buffer-stream.js"(exports2, module2) {
+    "use strict";
+    var { PassThrough: PassThroughStream } = require("stream");
+    module2.exports = (options) => {
+      options = { ...options };
+      const { array } = options;
+      let { encoding } = options;
+      const isBuffer = encoding === "buffer";
+      let objectMode = false;
+      if (array) {
+        objectMode = !(encoding || isBuffer);
+      } else {
+        encoding = encoding || "utf8";
+      }
+      if (isBuffer) {
+        encoding = null;
+      }
+      const stream2 = new PassThroughStream({ objectMode });
+      if (encoding) {
+        stream2.setEncoding(encoding);
+      }
+      let length = 0;
+      const chunks = [];
+      stream2.on("data", (chunk) => {
+        chunks.push(chunk);
+        if (objectMode) {
+          length = chunks.length;
+        } else {
+          length += chunk.length;
+        }
+      });
+      stream2.getBufferedValue = () => {
+        if (array) {
+          return chunks;
+        }
+        return isBuffer ? Buffer.concat(chunks, length) : chunks.join("");
+      };
+      stream2.getBufferedLength = () => length;
+      return stream2;
+    };
+  }
+});
+
+// node_modules/get-stream/index.js
+var require_get_stream = __commonJS({
+  "node_modules/get-stream/index.js"(exports2, module2) {
+    "use strict";
+    var { constants: BufferConstants } = require("buffer");
+    var stream2 = require("stream");
+    var { promisify } = require("util");
+    var bufferStream = require_buffer_stream();
+    var streamPipelinePromisified = promisify(stream2.pipeline);
+    var MaxBufferError = class extends Error {
+      constructor() {
+        super("maxBuffer exceeded");
+        this.name = "MaxBufferError";
+      }
+    };
+    async function getStream(inputStream, options) {
+      if (!inputStream) {
+        throw new Error("Expected a stream");
+      }
+      options = {
+        maxBuffer: Infinity,
+        ...options
+      };
+      const { maxBuffer } = options;
+      const stream3 = bufferStream(options);
+      await new Promise((resolve, reject) => {
+        const rejectPromise = (error) => {
+          if (error && stream3.getBufferedLength() <= BufferConstants.MAX_LENGTH) {
+            error.bufferedData = stream3.getBufferedValue();
+          }
+          reject(error);
+        };
+        (async () => {
+          try {
+            await streamPipelinePromisified(inputStream, stream3);
+            resolve();
+          } catch (error) {
+            rejectPromise(error);
+          }
+        })();
+        stream3.on("data", () => {
+          if (stream3.getBufferedLength() > maxBuffer) {
+            rejectPromise(new MaxBufferError());
+          }
+        });
+      });
+      return stream3.getBufferedValue();
+    }
+    module2.exports = getStream;
+    module2.exports.buffer = (stream3, options) => getStream(stream3, { ...options, encoding: "buffer" });
+    module2.exports.array = (stream3, options) => getStream(stream3, { ...options, array: true });
+    module2.exports.MaxBufferError = MaxBufferError;
+  }
+});
+
+// node_modules/merge-stream/index.js
+var require_merge_stream = __commonJS({
+  "node_modules/merge-stream/index.js"(exports2, module2) {
+    "use strict";
+    var { PassThrough } = require("stream");
+    module2.exports = function() {
+      var sources = [];
+      var output = new PassThrough({ objectMode: true });
+      output.setMaxListeners(0);
+      output.add = add;
+      output.isEmpty = isEmpty;
+      output.on("unpipe", remove);
+      Array.prototype.slice.call(arguments).forEach(add);
+      return output;
+      function add(source) {
+        if (Array.isArray(source)) {
+          source.forEach(add);
+          return this;
+        }
+        sources.push(source);
+        source.once("end", remove.bind(null, source));
+        source.once("error", output.emit.bind(output, "error"));
+        source.pipe(output, { end: false });
+        return this;
+      }
+      function isEmpty() {
+        return sources.length == 0;
+      }
+      function remove(source) {
+        sources = sources.filter(function(it) {
+          return it !== source;
+        });
+        if (!sources.length && output.readable) {
+          output.end();
+        }
+      }
+    };
+  }
+});
+
+// node_modules/execa/lib/stream.js
+var require_stream2 = __commonJS({
+  "node_modules/execa/lib/stream.js"(exports2, module2) {
+    "use strict";
+    var isStream = require_is_stream();
+    var getStream = require_get_stream();
+    var mergeStream = require_merge_stream();
+    var handleInput = (spawned, input) => {
+      if (input === void 0 || spawned.stdin === void 0) {
+        return;
+      }
+      if (isStream(input)) {
+        input.pipe(spawned.stdin);
+      } else {
+        spawned.stdin.end(input);
+      }
+    };
+    var makeAllStream = (spawned, { all }) => {
+      if (!all || !spawned.stdout && !spawned.stderr) {
+        return;
+      }
+      const mixed = mergeStream();
+      if (spawned.stdout) {
+        mixed.add(spawned.stdout);
+      }
+      if (spawned.stderr) {
+        mixed.add(spawned.stderr);
+      }
+      return mixed;
+    };
+    var getBufferedData = async (stream2, streamPromise) => {
+      if (!stream2) {
+        return;
+      }
+      stream2.destroy();
+      try {
+        return await streamPromise;
+      } catch (error) {
+        return error.bufferedData;
+      }
+    };
+    var getStreamPromise = (stream2, { encoding, buffer: buffer2, maxBuffer }) => {
+      if (!stream2 || !buffer2) {
+        return;
+      }
+      if (encoding) {
+        return getStream(stream2, { encoding, maxBuffer });
+      }
+      return getStream.buffer(stream2, { maxBuffer });
+    };
+    var getSpawnedResult = async ({ stdout, stderr, all }, { encoding, buffer: buffer2, maxBuffer }, processDone) => {
+      const stdoutPromise = getStreamPromise(stdout, { encoding, buffer: buffer2, maxBuffer });
+      const stderrPromise = getStreamPromise(stderr, { encoding, buffer: buffer2, maxBuffer });
+      const allPromise = getStreamPromise(all, { encoding, buffer: buffer2, maxBuffer: maxBuffer * 2 });
+      try {
+        return await Promise.all([processDone, stdoutPromise, stderrPromise, allPromise]);
+      } catch (error) {
+        return Promise.all([
+          { error, signal: error.signal, timedOut: error.timedOut },
+          getBufferedData(stdout, stdoutPromise),
+          getBufferedData(stderr, stderrPromise),
+          getBufferedData(all, allPromise)
+        ]);
+      }
+    };
+    var validateInputSync = ({ input }) => {
+      if (isStream(input)) {
+        throw new TypeError("The `input` option cannot be a stream in sync mode");
+      }
+    };
+    module2.exports = {
+      handleInput,
+      makeAllStream,
+      getSpawnedResult,
+      validateInputSync
+    };
+  }
+});
+
+// node_modules/execa/lib/promise.js
+var require_promise = __commonJS({
+  "node_modules/execa/lib/promise.js"(exports2, module2) {
+    "use strict";
+    var nativePromisePrototype = (async () => {
+    })().constructor.prototype;
+    var descriptors = ["then", "catch", "finally"].map((property) => [
+      property,
+      Reflect.getOwnPropertyDescriptor(nativePromisePrototype, property)
+    ]);
+    var mergePromise = (spawned, promise) => {
+      for (const [property, descriptor] of descriptors) {
+        const value = typeof promise === "function" ? (...args2) => Reflect.apply(descriptor.value, promise(), args2) : descriptor.value.bind(promise);
+        Reflect.defineProperty(spawned, property, { ...descriptor, value });
+      }
+      return spawned;
+    };
+    var getSpawnedPromise = (spawned) => {
+      return new Promise((resolve, reject) => {
+        spawned.on("exit", (exitCode, signal) => {
+          resolve({ exitCode, signal });
+        });
+        spawned.on("error", (error) => {
+          reject(error);
+        });
+        if (spawned.stdin) {
+          spawned.stdin.on("error", (error) => {
+            reject(error);
+          });
+        }
+      });
+    };
+    module2.exports = {
+      mergePromise,
+      getSpawnedPromise
+    };
+  }
+});
+
+// node_modules/execa/lib/command.js
+var require_command = __commonJS({
+  "node_modules/execa/lib/command.js"(exports2, module2) {
+    "use strict";
+    var normalizeArgs = (file, args2 = []) => {
+      if (!Array.isArray(args2)) {
+        return [file];
+      }
+      return [file, ...args2];
+    };
+    var NO_ESCAPE_REGEXP = /^[\w.-]+$/;
+    var DOUBLE_QUOTES_REGEXP = /"/g;
+    var escapeArg = (arg) => {
+      if (typeof arg !== "string" || NO_ESCAPE_REGEXP.test(arg)) {
+        return arg;
+      }
+      return `"${arg.replace(DOUBLE_QUOTES_REGEXP, '\\"')}"`;
+    };
+    var joinCommand = (file, args2) => {
+      return normalizeArgs(file, args2).join(" ");
+    };
+    var getEscapedCommand = (file, args2) => {
+      return normalizeArgs(file, args2).map((arg) => escapeArg(arg)).join(" ");
+    };
+    var SPACES_REGEXP = / +/g;
+    var parseCommand = (command) => {
+      const tokens = [];
+      for (const token of command.trim().split(SPACES_REGEXP)) {
+        const previousToken = tokens[tokens.length - 1];
+        if (previousToken && previousToken.endsWith("\\")) {
+          tokens[tokens.length - 1] = `${previousToken.slice(0, -1)} ${token}`;
+        } else {
+          tokens.push(token);
+        }
+      }
+      return tokens;
+    };
+    module2.exports = {
+      joinCommand,
+      getEscapedCommand,
+      parseCommand
+    };
+  }
+});
+
+// node_modules/execa/index.js
+var require_execa = __commonJS({
+  "node_modules/execa/index.js"(exports2, module2) {
+    "use strict";
+    var path5 = require("path");
+    var childProcess = require("child_process");
+    var crossSpawn = require_cross_spawn();
+    var stripFinalNewline = require_strip_final_newline();
+    var npmRunPath = require_npm_run_path();
+    var onetime = require_onetime();
+    var makeError = require_error();
+    var normalizeStdio = require_stdio();
+    var { spawnedKill, spawnedCancel, setupTimeout, validateTimeout, setExitHandler } = require_kill();
+    var { handleInput, getSpawnedResult, makeAllStream, validateInputSync } = require_stream2();
+    var { mergePromise, getSpawnedPromise } = require_promise();
+    var { joinCommand, parseCommand, getEscapedCommand } = require_command();
+    var DEFAULT_MAX_BUFFER = 1e3 * 1e3 * 100;
+    var getEnv2 = ({ env: envOption, extendEnv, preferLocal, localDir, execPath }) => {
+      const env2 = extendEnv ? { ...process.env, ...envOption } : envOption;
+      if (preferLocal) {
+        return npmRunPath.env({ env: env2, cwd: localDir, execPath });
+      }
+      return env2;
+    };
+    var handleArguments = (file, args2, options = {}) => {
+      const parsed = crossSpawn._parse(file, args2, options);
+      file = parsed.command;
+      args2 = parsed.args;
+      options = parsed.options;
+      options = {
+        maxBuffer: DEFAULT_MAX_BUFFER,
+        buffer: true,
+        stripFinalNewline: true,
+        extendEnv: true,
+        preferLocal: false,
+        localDir: options.cwd || process.cwd(),
+        execPath: process.execPath,
+        encoding: "utf8",
+        reject: true,
+        cleanup: true,
+        all: false,
+        windowsHide: true,
+        ...options
+      };
+      options.env = getEnv2(options);
+      options.stdio = normalizeStdio(options);
+      if (process.platform === "win32" && path5.basename(file, ".exe") === "cmd") {
+        args2.unshift("/q");
+      }
+      return { file, args: args2, options, parsed };
+    };
+    var handleOutput = (options, value, error) => {
+      if (typeof value !== "string" && !Buffer.isBuffer(value)) {
+        return error === void 0 ? void 0 : "";
+      }
+      if (options.stripFinalNewline) {
+        return stripFinalNewline(value);
+      }
+      return value;
+    };
+    var execa = (file, args2, options) => {
+      const parsed = handleArguments(file, args2, options);
+      const command = joinCommand(file, args2);
+      const escapedCommand = getEscapedCommand(file, args2);
+      validateTimeout(parsed.options);
+      let spawned;
+      try {
+        spawned = childProcess.spawn(parsed.file, parsed.args, parsed.options);
+      } catch (error) {
+        const dummySpawned = new childProcess.ChildProcess();
+        const errorPromise = Promise.reject(makeError({
+          error,
+          stdout: "",
+          stderr: "",
+          all: "",
+          command,
+          escapedCommand,
+          parsed,
+          timedOut: false,
+          isCanceled: false,
+          killed: false
+        }));
+        return mergePromise(dummySpawned, errorPromise);
+      }
+      const spawnedPromise = getSpawnedPromise(spawned);
+      const timedPromise = setupTimeout(spawned, parsed.options, spawnedPromise);
+      const processDone = setExitHandler(spawned, parsed.options, timedPromise);
+      const context2 = { isCanceled: false };
+      spawned.kill = spawnedKill.bind(null, spawned.kill.bind(spawned));
+      spawned.cancel = spawnedCancel.bind(null, spawned, context2);
+      const handlePromise = async () => {
+        const [{ error, exitCode, signal, timedOut }, stdoutResult, stderrResult, allResult] = await getSpawnedResult(spawned, parsed.options, processDone);
+        const stdout = handleOutput(parsed.options, stdoutResult);
+        const stderr = handleOutput(parsed.options, stderrResult);
+        const all = handleOutput(parsed.options, allResult);
+        if (error || exitCode !== 0 || signal !== null) {
+          const returnedError = makeError({
+            error,
+            exitCode,
+            signal,
+            stdout,
+            stderr,
+            all,
+            command,
+            escapedCommand,
+            parsed,
+            timedOut,
+            isCanceled: context2.isCanceled,
+            killed: spawned.killed
+          });
+          if (!parsed.options.reject) {
+            return returnedError;
+          }
+          throw returnedError;
+        }
+        return {
+          command,
+          escapedCommand,
+          exitCode: 0,
+          stdout,
+          stderr,
+          all,
+          failed: false,
+          timedOut: false,
+          isCanceled: false,
+          killed: false
+        };
+      };
+      const handlePromiseOnce = onetime(handlePromise);
+      handleInput(spawned, parsed.options.input);
+      spawned.all = makeAllStream(spawned, parsed.options);
+      return mergePromise(spawned, handlePromiseOnce);
+    };
+    module2.exports = execa;
+    module2.exports.sync = (file, args2, options) => {
+      const parsed = handleArguments(file, args2, options);
+      const command = joinCommand(file, args2);
+      const escapedCommand = getEscapedCommand(file, args2);
+      validateInputSync(parsed.options);
+      let result;
+      try {
+        result = childProcess.spawnSync(parsed.file, parsed.args, parsed.options);
+      } catch (error) {
+        throw makeError({
+          error,
+          stdout: "",
+          stderr: "",
+          all: "",
+          command,
+          escapedCommand,
+          parsed,
+          timedOut: false,
+          isCanceled: false,
+          killed: false
+        });
+      }
+      const stdout = handleOutput(parsed.options, result.stdout, result.error);
+      const stderr = handleOutput(parsed.options, result.stderr, result.error);
+      if (result.error || result.status !== 0 || result.signal !== null) {
+        const error = makeError({
+          stdout,
+          stderr,
+          error: result.error,
+          signal: result.signal,
+          exitCode: result.status,
+          command,
+          escapedCommand,
+          parsed,
+          timedOut: result.error && result.error.code === "ETIMEDOUT",
+          isCanceled: false,
+          killed: result.signal !== null
+        });
+        if (!parsed.options.reject) {
+          return error;
+        }
+        throw error;
+      }
+      return {
+        command,
+        escapedCommand,
+        exitCode: 0,
+        stdout,
+        stderr,
+        failed: false,
+        timedOut: false,
+        isCanceled: false,
+        killed: false
+      };
+    };
+    module2.exports.command = (command, options) => {
+      const [file, ...args2] = parseCommand(command);
+      return execa(file, args2, options);
+    };
+    module2.exports.commandSync = (command, options) => {
+      const [file, ...args2] = parseCommand(command);
+      return execa.sync(file, args2, options);
+    };
+    module2.exports.node = (scriptPath, args2, options = {}) => {
+      if (args2 && !Array.isArray(args2) && typeof args2 === "object") {
+        options = args2;
+        args2 = [];
+      }
+      const stdio = normalizeStdio.node(options);
+      const defaultExecArgv = process.execArgv.filter((arg) => !arg.startsWith("--inspect"));
+      const {
+        nodePath = process.execPath,
+        nodeOptions = defaultExecArgv
+      } = options;
+      return execa(
+        nodePath,
+        [
+          ...nodeOptions,
+          scriptPath,
+          ...Array.isArray(args2) ? args2 : []
+        ],
+        {
+          ...options,
+          stdin: void 0,
+          stdout: void 0,
+          stderr: void 0,
+          stdio,
+          shell: false
+        }
+      );
+    };
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/envpath.js
+var require_envpath = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/envpath.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var envpath_exports = {};
+    __export2(envpath_exports, {
+      getEnvPath: () => getEnvPath,
+      prependPathEntries: () => prependPathEntries,
+      setEnvPath: () => setEnvPath,
+      splitPath: () => splitPath2
+    });
+    module2.exports = __toCommonJS2(envpath_exports);
+    var import_node_path = __toESM2(require("node:path"));
+    function prependPathEntries(pathValue, directories) {
+      const pathParts = pathValue.split(import_node_path.default.delimiter).filter(Boolean);
+      const prepended = [];
+      for (const directory of directories) {
+        if (!pathParts.includes(directory) && !prepended.includes(directory)) {
+          prepended.push(directory);
+        }
+      }
+      if (prepended.length === 0) {
+        return pathValue;
+      }
+      return pathValue === "" || pathValue === import_node_path.default.delimiter ? `${prepended.join(import_node_path.default.delimiter)}${pathValue}` : [...prepended, pathValue].join(import_node_path.default.delimiter);
+    }
+    function splitPath2(pathValue) {
+      return pathValue.split(import_node_path.default.delimiter).filter(Boolean);
+    }
+    function getEnvPath(env2 = process.env) {
+      if (process.platform !== "win32") {
+        return env2.PATH ?? "";
+      }
+      const pathKeys = Object.keys(env2).filter((key) => key.toLowerCase() === "path");
+      for (let index = pathKeys.length - 1; index >= 0; index--) {
+        const value = env2[pathKeys[index]];
+        if (value !== void 0) {
+          return value;
+        }
+      }
+      return "";
+    }
+    function setEnvPath(env2 = process.env, pathValue) {
+      if (process.platform !== "win32") {
+        return {
+          ...env2,
+          PATH: pathValue
+        };
+      }
+      const normalizedEnv = { ...env2 };
+      for (const key of Object.keys(normalizedEnv)) {
+        if (key !== "PATH" && key.toLowerCase() === "path") {
+          delete normalizedEnv[key];
+        }
+      }
+      normalizedEnv.PATH = pathValue;
+      return normalizedEnv;
+    }
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/errutils.js
+var require_errutils = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/errutils.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var errutils_exports = {};
+    __export2(errutils_exports, {
+      getErrorMessage: () => getErrorMessage,
+      isMissingPathError: () => isMissingPathError
+    });
+    module2.exports = __toCommonJS2(errutils_exports);
+    function getErrorMessage(error) {
+      if (error instanceof Error) {
+        return error.message;
+      }
+      return String(error);
+    }
+    function isMissingPathError(error) {
+      return typeof error === "object" && error !== null && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR");
+    }
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/fsutils.js
+var require_fsutils = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/fsutils.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var fsutils_exports = {};
+    __export2(fsutils_exports, {
+      getCanonicalPath: () => getCanonicalPath,
+      getCommandBase: () => getCommandBase,
+      getDirectoriesBetween: () => getDirectoriesBetween,
+      isNodeScript: () => isNodeScript,
+      isSubpath: () => isSubpath,
+      statIfExists: () => statIfExists
+    });
+    module2.exports = __toCommonJS2(fsutils_exports);
+    var import_promises = require("node:fs/promises");
+    var import_node_path = __toESM2(require("node:path"));
+    var import_errutils = require_errutils();
+    async function getCanonicalPath(filePath) {
+      try {
+        return await (0, import_promises.realpath)(filePath);
+      } catch {
+        return filePath;
+      }
+    }
+    function getDirectoriesBetween(parent, child) {
+      const directories = [];
+      let current2 = import_node_path.default.resolve(child);
+      const resolvedParent = import_node_path.default.resolve(parent);
+      while (true) {
+        directories.push(current2);
+        if (current2 === resolvedParent) {
+          return directories.reverse();
+        }
+        const next2 = import_node_path.default.dirname(current2);
+        if (next2 === current2) {
+          return [];
+        }
+        current2 = next2;
+      }
+    }
+    async function statIfExists(filePath) {
+      try {
+        return { stats: await (0, import_promises.stat)(filePath) };
+      } catch (error) {
+        if ((0, import_errutils.isMissingPathError)(error)) {
+          return { missing: true };
+        }
+        return { reason: `could not inspect: ${(0, import_errutils.getErrorMessage)(error)}` };
+      }
+    }
+    function isNodeScript(filePath) {
+      return [".js", ".cjs", ".mjs"].includes(import_node_path.default.extname(filePath));
+    }
+    function isSubpath(parent, child) {
+      const relativePath = import_node_path.default.relative(parent, child);
+      return relativePath === "" || relativePath !== "" && !relativePath.startsWith("..") && !import_node_path.default.isAbsolute(relativePath);
+    }
+    function getCommandBase(command) {
+      const extension2 = import_node_path.default.extname(command).toLowerCase();
+      if (process.platform === "win32" && [".cmd", ".exe"].includes(extension2)) {
+        return import_node_path.default.basename(command, extension2);
+      }
+      return import_node_path.default.basename(command);
+    }
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/safety.js
+var require_safety = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/safety.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var safety_exports = {};
+    __export2(safety_exports, {
+      getSkippedNodeModulesReason: () => getSkippedNodeModulesReason,
+      getUnsafeDirectoryReason: () => getUnsafeDirectoryReason,
+      getUnsafePackageBinReason: () => getUnsafePackageBinReason,
+      getUnsafePackageDirectoryReason: () => getUnsafePackageDirectoryReason,
+      getUnsafePackageFileReason: () => getUnsafePackageFileReason,
+      getUnsafeStatsReason: () => getUnsafeStatsReason
+    });
+    module2.exports = __toCommonJS2(safety_exports);
+    var import_promises = require("node:fs/promises");
+    var import_node_path = __toESM2(require("node:path"));
+    var import_errutils = require_errutils();
+    var import_fsutils = require_fsutils();
+    async function getSkippedNodeModulesReason(nodeModulesDirectory, parentDirectories) {
+      const parentDirectory = import_node_path.default.dirname(nodeModulesDirectory);
+      parentDirectories ??= [parentDirectory];
+      for (const directory of parentDirectories) {
+        let unsafeParentReason;
+        try {
+          unsafeParentReason = await getUnsafeDirectoryReason(directory);
+        } catch (error) {
+          unsafeParentReason = `could not inspect: ${(0, import_errutils.getErrorMessage)(error)}`;
+        }
+        if (unsafeParentReason) {
+          return `${directory} is ${unsafeParentReason}`;
+        }
+      }
+      const result = await (0, import_fsutils.statIfExists)(nodeModulesDirectory);
+      if ("missing" in result) {
+        return null;
+      }
+      if ("reason" in result) {
+        return result.reason;
+      }
+      if (!result.stats.isDirectory()) {
+        return "not a directory";
+      }
+      const unsafeNodeModulesReason = getUnsafeStatsReason(result.stats);
+      if (unsafeNodeModulesReason) {
+        return unsafeNodeModulesReason;
+      }
+      return await getSkippedLocalBinDirectoryReason(
+        import_node_path.default.join(nodeModulesDirectory, ".bin")
+      );
+    }
+    async function getSkippedLocalBinDirectoryReason(localBinDirectory) {
+      const result = await (0, import_fsutils.statIfExists)(localBinDirectory);
+      if ("missing" in result) {
+        return null;
+      }
+      if ("reason" in result) {
+        return `${localBinDirectory} ${result.reason}`;
+      }
+      if (!result.stats.isDirectory()) {
+        return `${localBinDirectory} is not a directory`;
+      }
+      const unsafeLocalBinReason = getUnsafeStatsReason(result.stats);
+      return unsafeLocalBinReason ? `${localBinDirectory} is ${unsafeLocalBinReason}` : null;
+    }
+    async function getUnsafePackageBinReason(nodeModulesDirectory, packageDirectory, binPath) {
+      const unsafePackageDirectoryReason = await getUnsafePackageDirectoryReason(
+        nodeModulesDirectory,
+        packageDirectory
+      );
+      if (unsafePackageDirectoryReason) {
+        return unsafePackageDirectoryReason;
+      }
+      return await getUnsafePackageFileReason(packageDirectory, binPath);
+    }
+    async function getUnsafePackageDirectoryReason(nodeModulesDirectory, packageDirectory) {
+      const directoriesToCheck = (0, import_fsutils.getDirectoriesBetween)(
+        nodeModulesDirectory,
+        packageDirectory
+      );
+      if (directoriesToCheck.length === 0) {
+        return `${packageDirectory} resolves outside local node_modules`;
+      }
+      for (const directory of directoriesToCheck) {
+        const reason = await getUnsafeDirectoryReason(directory);
+        if (reason) {
+          return `${directory} is ${reason}`;
+        }
+      }
+      return null;
+    }
+    async function getUnsafePackageFileReason(packageDirectory, filePath) {
+      const directoriesToCheck = (0, import_fsutils.getDirectoriesBetween)(
+        packageDirectory,
+        import_node_path.default.dirname(filePath)
+      );
+      if (directoriesToCheck.length === 0) {
+        return `${filePath} resolves outside package`;
+      }
+      for (const directory of directoriesToCheck) {
+        const reason2 = await getUnsafeDirectoryReason(directory);
+        if (reason2) {
+          return `${directory} is ${reason2}`;
+        }
+      }
+      const reason = await getUnsafeFileReason(filePath);
+      return reason ? `${filePath} is ${reason}` : null;
+    }
+    async function getUnsafeDirectoryReason(directory) {
+      const stats = await (0, import_promises.stat)(directory);
+      if (!stats.isDirectory()) {
+        return "not a directory";
+      }
+      return getUnsafeStatsReason(stats);
+    }
+    async function getUnsafeFileReason(filePath) {
+      const stats = await (0, import_promises.stat)(filePath);
+      if (!stats.isFile()) {
+        return "not a file";
+      }
+      return getUnsafeStatsReason(stats);
+    }
+    function getUnsafeStatsReason(stats) {
+      const getuid = process.geteuid ?? process.getuid;
+      if (typeof getuid !== "function") {
+        return null;
+      }
+      const uid = getuid();
+      if ((stats.mode & 18) !== 0) {
+        if ((stats.mode & 2) !== 0) {
+          return "world-writable";
+        }
+        return "group-writable";
+      }
+      if (stats.uid !== uid) {
+        return `owned by uid ${stats.uid}, current uid is ${uid}`;
+      }
+      return null;
+    }
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/lookup.js
+var require_lookup = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/lookup.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var lookup_exports = {};
+    __export2(lookup_exports, {
+      clearCachedCliInvocation: () => clearCachedCliInvocation,
+      clearVercelCliLookupCache: () => clearVercelCliLookupCache2,
+      findVercelCli: () => findVercelCli2,
+      getLocalBinSearch: () => getLocalBinSearch,
+      resolveCachedCliInvocation: () => resolveCachedCliInvocation,
+      stripCheckoutPathEntries: () => stripCheckoutPathEntries,
+      toVercelCliInvocation: () => toVercelCliInvocation
+    });
+    module2.exports = __toCommonJS2(lookup_exports);
+    var import_promises = require("node:fs/promises");
+    var import_node_path = __toESM2(require("node:path"));
+    var import_envpath = require_envpath();
+    var import_errutils = require_errutils();
+    var import_fsutils = require_fsutils();
+    var import_safety = require_safety();
+    var cliInvocationCache = /* @__PURE__ */ new Map();
+    async function findVercelCli2(options = {}) {
+      const cwd = import_node_path.default.resolve(options.cwd ?? process.cwd());
+      const pathValue = options.path ?? (0, import_envpath.getEnvPath)(process.env);
+      const localBin = options.localBin !== false;
+      const resolution = await resolveCachedCliInvocation(cwd, pathValue, localBin);
+      return resolution.found ? toVercelCliInvocation(resolution) : null;
+    }
+    function resolveCachedCliInvocation(cwd, pathValue, localBin = true) {
+      const cacheKey = getCliInvocationCacheKey(cwd, pathValue, localBin);
+      if (cliInvocationCache.has(cacheKey)) {
+        return cliInvocationCache.get(cacheKey);
+      }
+      const resolution = resolveCliInvocation(cwd, pathValue, localBin).catch(
+        (error) => {
+          cliInvocationCache.delete(cacheKey);
+          throw error;
+        }
+      );
+      cliInvocationCache.set(cacheKey, resolution);
+      return resolution;
+    }
+    function toVercelCliInvocation(resolution) {
+      return {
+        command: resolution.command,
+        commandArgs: resolution.commandArgs,
+        source: resolution.source
+      };
+    }
+    function clearVercelCliLookupCache2() {
+      cliInvocationCache.clear();
+    }
+    function clearCachedCliInvocation(cwd, pathValue, localBin = true) {
+      cliInvocationCache.delete(getCliInvocationCacheKey(cwd, pathValue, localBin));
+    }
+    async function resolveCliInvocation(cwd, pathValue, localBin) {
+      const localBinSearch = await getLocalBinSearch(cwd);
+      const trustedLocalBins = localBin ? localBinSearch : { directories: [], diagnostics: localBinSearch.diagnostics };
+      const diagnostics = {
+        localBinSearch: localBinSearch.diagnostics,
+        skippedLocalBins: []
+      };
+      let resolvedPath = (0, import_envpath.prependPathEntries)(
+        pathValue,
+        trustedLocalBins.directories
+      );
+      if (!localBin) {
+        const stripped = await stripCheckoutPathEntries(
+          cwd,
+          pathValue,
+          localBinSearch.diagnostics
+        );
+        resolvedPath = stripped.pathValue;
+        for (const skipped of stripped.skippedEntries) {
+          recordSkippedLocalBin(diagnostics, skipped.directory, skipped.reason);
+        }
+      }
+      for (const command of getVercelCommandNames()) {
+        const resolvedCommand = await findCommandInPath(
+          command,
+          resolvedPath,
+          cwd,
+          trustedLocalBins,
+          diagnostics
+        );
+        if (!resolvedCommand) {
+          continue;
+        }
+        if ((0, import_fsutils.isNodeScript)(resolvedCommand.realPath)) {
+          return {
+            found: true,
+            command: process.execPath,
+            commandArgs: [resolvedCommand.realPath],
+            source: resolvedCommand.source,
+            diagnostics
+          };
+        }
+        return {
+          found: true,
+          command: resolvedCommand.realPath,
+          commandArgs: [],
+          source: resolvedCommand.source,
+          diagnostics
+        };
+      }
+      return { found: false, diagnostics };
+    }
+    async function findCommandInPath(command, pathValue, cwd, localBinSearch, diagnostics) {
+      for (const directory of (0, import_envpath.splitPath)(pathValue)) {
+        const candidate = getPathCommandCandidate(directory, command, cwd);
+        try {
+          const canAccess = await canAccessCommandCandidate(
+            candidate,
+            localBinSearch,
+            diagnostics
+          );
+          if (canAccess) {
+            const resolvedCommand = await resolveCommandCandidate(
+              command,
+              candidate,
+              localBinSearch,
+              diagnostics
+            );
+            if (resolvedCommand) {
+              return resolvedCommand;
+            }
+          }
+        } catch {
+        }
+      }
+      return null;
+    }
+    function getPathCommandCandidate(directory, command, cwd) {
+      const candidateDirectory = import_node_path.default.isAbsolute(directory) ? directory : import_node_path.default.resolve(cwd, directory);
+      return import_node_path.default.join(candidateDirectory, command);
+    }
+    async function canAccessCommandCandidate(candidate, localBinSearch, diagnostics) {
+      try {
+        await (0, import_promises.access)(
+          candidate,
+          process.platform === "win32" ? import_promises.constants.F_OK : import_promises.constants.F_OK | import_promises.constants.X_OK
+        );
+        return true;
+      } catch (error) {
+        if (!(0, import_errutils.isMissingPathError)(error)) {
+          await recordInaccessibleLocalBinCandidate(
+            candidate,
+            error,
+            localBinSearch,
+            diagnostics
+          );
+        }
+        return false;
+      }
+    }
+    async function recordInaccessibleLocalBinCandidate(candidate, error, localBinSearch, diagnostics) {
+      const localBinCandidate = await classifyPathLocalBinCandidate(
+        candidate,
+        localBinSearch.directories
+      );
+      if (!localBinCandidate) {
+        return;
+      }
+      recordSkippedLocalBin(
+        diagnostics,
+        candidate,
+        "reason" in localBinCandidate ? localBinCandidate.reason : `local bin is not accessible: ${(0, import_errutils.getErrorMessage)(error)}`
+      );
+    }
+    async function resolveCommandCandidate(command, candidate, localBinSearch, diagnostics) {
+      if (!(await (0, import_promises.stat)(candidate)).isFile()) {
+        return null;
+      }
+      const realPath2 = await (0, import_promises.realpath)(candidate);
+      const localBinCandidate = await classifyPathLocalBinCandidate(
+        candidate,
+        localBinSearch.directories
+      );
+      if (!localBinCandidate) {
+        return { realPath: realPath2, source: "path" };
+      }
+      if ("reason" in localBinCandidate) {
+        recordSkippedLocalBin(diagnostics, candidate, localBinCandidate.reason);
+        return null;
+      }
+      const localPackageBinResult = await getLocalVercelPackageBin(
+        command,
+        localBinCandidate.directory
+      );
+      if ("reason" in localPackageBinResult) {
+        recordSkippedLocalBin(diagnostics, candidate, localPackageBinResult.reason);
+        return null;
+      }
+      return { realPath: localPackageBinResult.binPath, source: "local-bin" };
+    }
+    function recordSkippedLocalBin(diagnostics, candidate, reason) {
+      diagnostics.skippedLocalBins.push({ candidate, reason });
+    }
+    function getVercelCommandNames() {
+      const commandBases = ["vercel"];
+      if (process.platform !== "win32") {
+        return commandBases;
+      }
+      const extensions = [".cmd", ".exe", ""];
+      return commandBases.flatMap(
+        (command) => extensions.map((extension2) => `${command}${extension2}`)
+      );
+    }
+    async function getLocalBinSearch(cwd) {
+      const searchRoot = await (0, import_fsutils.getCanonicalPath)(import_node_path.default.resolve(cwd));
+      const ancestorSearch = await getAncestorDirectorySearch(searchRoot);
+      const skippedNodeModules = [];
+      const directories = [];
+      for (const directory of ancestorSearch.directories) {
+        const nodeModulesDirectory = import_node_path.default.join(directory, "node_modules");
+        const parentDirectories = ancestorSearch.stopReason === "project-root-marker" ? (0, import_fsutils.getDirectoriesBetween)(ancestorSearch.stoppedAt, directory) : (0, import_fsutils.getDirectoriesBetween)(directory, searchRoot);
+        const skippedReason = await (0, import_safety.getSkippedNodeModulesReason)(
+          nodeModulesDirectory,
+          parentDirectories
+        );
+        if (skippedReason) {
+          skippedNodeModules.push({
+            directory: nodeModulesDirectory,
+            reason: skippedReason
+          });
+          continue;
+        }
+        directories.push(import_node_path.default.join(nodeModulesDirectory, ".bin"));
+      }
+      return {
+        directories,
+        diagnostics: {
+          searchRoot,
+          stoppedAt: ancestorSearch.stoppedAt,
+          stopReason: ancestorSearch.stopReason,
+          markerPath: ancestorSearch.markerPath,
+          skippedNodeModules
+        }
+      };
+    }
+    async function stripCheckoutPathEntries(cwd, pathValue, diagnostics) {
+      const checkoutRoot = diagnostics.stopReason === "project-root-marker" ? diagnostics.stoppedAt : diagnostics.searchRoot;
+      const entries = [];
+      const skippedEntries = [];
+      for (const entry of (0, import_envpath.splitPath)(pathValue)) {
+        const directory = import_node_path.default.resolve(cwd, entry);
+        const canonicalDirectory = await (0, import_fsutils.getCanonicalPath)(directory);
+        const reason = getSkippedPathEntryReason(
+          entry,
+          directory,
+          canonicalDirectory,
+          checkoutRoot
+        );
+        if (reason) {
+          skippedEntries.push({ directory, reason });
+        } else {
+          entries.push(entry);
+        }
+      }
+      return { pathValue: entries.join(import_node_path.default.delimiter), skippedEntries };
+    }
+    function getSkippedPathEntryReason(entry, directory, canonicalDirectory, checkoutRoot) {
+      if ((0, import_fsutils.isSubpath)(checkoutRoot, canonicalDirectory)) {
+        return "PATH entry is inside the project";
+      }
+      if (isNodeModulesBin(directory) || isNodeModulesBin(canonicalDirectory)) {
+        return "PATH entry is a node_modules/.bin directory";
+      }
+      if (!import_node_path.default.isAbsolute(entry)) {
+        return "PATH entry is relative";
+      }
+      return null;
+    }
+    function isNodeModulesBin(directory) {
+      return import_node_path.default.basename(directory) === ".bin" && import_node_path.default.basename(import_node_path.default.dirname(directory)) === "node_modules";
+    }
+    async function getAncestorDirectorySearch(cwd) {
+      const directories = [];
+      let current2 = import_node_path.default.resolve(cwd);
+      while (true) {
+        directories.push(current2);
+        const marker = await getProjectRootMarker(current2);
+        if (marker) {
+          return {
+            directories,
+            stoppedAt: current2,
+            stopReason: "project-root-marker",
+            markerPath: marker.path
+          };
+        }
+        const parent = import_node_path.default.dirname(current2);
+        if (parent === current2) {
+          return {
+            directories,
+            stoppedAt: current2,
+            stopReason: "filesystem-root"
+          };
+        }
+        current2 = parent;
+      }
+    }
+    async function getProjectRootMarker(directory) {
+      const gitPath = import_node_path.default.join(directory, ".git");
+      try {
+        await (0, import_promises.stat)(gitPath);
+        return { path: gitPath };
+      } catch {
+      }
+      return null;
+    }
+    async function getLocalBinDirectory(filePath, localBinDirectories) {
+      const resolvedFilePath = import_node_path.default.resolve(filePath);
+      let canonicalFilePath = resolvedFilePath;
+      try {
+        canonicalFilePath = import_node_path.default.join(
+          await (0, import_promises.realpath)(import_node_path.default.dirname(resolvedFilePath)),
+          import_node_path.default.basename(resolvedFilePath)
+        );
+      } catch {
+      }
+      for (let localBinDirectory of localBinDirectories) {
+        try {
+          localBinDirectory = await (0, import_promises.realpath)(localBinDirectory);
+        } catch {
+        }
+        if (canonicalFilePath.startsWith(`${localBinDirectory}${import_node_path.default.sep}`)) {
+          return localBinDirectory;
+        }
+      }
+      return null;
+    }
+    async function getNodeModulesBinDirectory(filePath) {
+      const candidateDirectory = import_node_path.default.resolve(import_node_path.default.dirname(filePath));
+      const directories = [candidateDirectory];
+      try {
+        const canonicalDirectory = await (0, import_promises.realpath)(candidateDirectory);
+        if (!directories.includes(canonicalDirectory)) {
+          directories.push(canonicalDirectory);
+        }
+      } catch {
+      }
+      for (const directory of directories) {
+        if (import_node_path.default.basename(directory) === ".bin" && import_node_path.default.basename(import_node_path.default.dirname(directory)) === "node_modules") {
+          return directory;
+        }
+      }
+      return null;
+    }
+    async function classifyPathLocalBinCandidate(filePath, localBinDirectories) {
+      const localBinDirectory = await getLocalBinDirectory(
+        filePath,
+        localBinDirectories
+      );
+      if (localBinDirectory) {
+        return { directory: localBinDirectory };
+      }
+      const nodeModulesBinDirectory = await getNodeModulesBinDirectory(filePath);
+      if (!nodeModulesBinDirectory) {
+        return null;
+      }
+      const nodeModulesDirectory = import_node_path.default.dirname(nodeModulesBinDirectory);
+      const skippedReason = await (0, import_safety.getSkippedNodeModulesReason)(nodeModulesDirectory);
+      if (skippedReason) {
+        return { reason: `local node_modules is ${skippedReason}` };
+      }
+      return { reason: "local bin is outside project lookup boundary" };
+    }
+    async function getLocalVercelPackageBin(command, localBinDirectory) {
+      const commandBase = (0, import_fsutils.getCommandBase)(command);
+      const nodeModulesDirectory = import_node_path.default.dirname(localBinDirectory);
+      if (commandBase !== "vercel" || import_node_path.default.basename(nodeModulesDirectory) !== "node_modules") {
+        return { reason: "not a local vercel bin" };
+      }
+      try {
+        const localPackage = await getLocalVercelPackage(nodeModulesDirectory);
+        if ("reason" in localPackage) {
+          return localPackage;
+        }
+        const packageJsonResult = await readLocalVercelPackageJson(
+          localPackage.realPackageDirectory
+        );
+        if ("reason" in packageJsonResult) {
+          return packageJsonResult;
+        }
+        localPackage.packageJson = packageJsonResult.packageJson;
+        return await getDeclaredLocalVercelPackageBin(localPackage, commandBase);
+      } catch (error) {
+        return {
+          reason: `could not validate local vercel package: ${(0, import_errutils.getErrorMessage)(error)}`
+        };
+      }
+    }
+    async function getLocalVercelPackage(nodeModulesDirectory) {
+      const packageDirectory = import_node_path.default.join(nodeModulesDirectory, "vercel");
+      const realNodeModulesDirectory = await (0, import_promises.realpath)(nodeModulesDirectory);
+      const realPackageDirectory = await (0, import_promises.realpath)(packageDirectory);
+      if (!(0, import_fsutils.isSubpath)(realNodeModulesDirectory, realPackageDirectory)) {
+        return {
+          reason: "local vercel package resolves outside local node_modules"
+        };
+      }
+      const unsafePackageDirectoryReason = await (0, import_safety.getUnsafePackageDirectoryReason)(
+        realNodeModulesDirectory,
+        realPackageDirectory
+      );
+      if (unsafePackageDirectoryReason) {
+        return {
+          reason: `local vercel package is unsafe: ${unsafePackageDirectoryReason}`
+        };
+      }
+      return {
+        realNodeModulesDirectory,
+        realPackageDirectory,
+        packageJson: {}
+      };
+    }
+    async function readLocalVercelPackageJson(realPackageDirectory) {
+      const packageJsonPath = import_node_path.default.join(realPackageDirectory, "package.json");
+      const realPackageJsonPath = await (0, import_promises.realpath)(packageJsonPath);
+      if (!(0, import_fsutils.isSubpath)(realPackageDirectory, realPackageJsonPath)) {
+        return { reason: "local vercel package.json resolves outside package" };
+      }
+      const unsafePackageJsonReason = await (0, import_safety.getUnsafePackageFileReason)(
+        realPackageDirectory,
+        realPackageJsonPath
+      );
+      if (unsafePackageJsonReason) {
+        return {
+          reason: `local vercel package.json is unsafe: ${unsafePackageJsonReason}`
+        };
+      }
+      const packageJson = JSON.parse(
+        await (0, import_promises.readFile)(realPackageJsonPath, "utf8")
+      );
+      if (packageJson.name !== "vercel") {
+        return {
+          reason: 'local vercel package.json does not have name "vercel"'
+        };
+      }
+      return { packageJson };
+    }
+    async function getDeclaredLocalVercelPackageBin(localPackage, commandBase) {
+      const { packageJson, realNodeModulesDirectory, realPackageDirectory } = localPackage;
+      const binTarget = getPackageBinTarget(packageJson, commandBase);
+      if (!binTarget) {
+        return { reason: "local vercel package does not declare bin.vercel" };
+      }
+      const declaredBinPath = import_node_path.default.resolve(realPackageDirectory, binTarget);
+      const realDeclaredBinPath = await (0, import_promises.realpath)(declaredBinPath);
+      if (!(0, import_fsutils.isSubpath)(realPackageDirectory, realDeclaredBinPath)) {
+        return { reason: "local vercel package bin resolves outside package" };
+      }
+      const unsafePackageBinReason = await (0, import_safety.getUnsafePackageBinReason)(
+        realNodeModulesDirectory,
+        realPackageDirectory,
+        realDeclaredBinPath
+      );
+      if (unsafePackageBinReason) {
+        return {
+          reason: `local vercel package bin is unsafe: ${unsafePackageBinReason}`
+        };
+      }
+      if (process.platform !== "win32" && !(0, import_fsutils.isNodeScript)(realDeclaredBinPath)) {
+        try {
+          await (0, import_promises.access)(realDeclaredBinPath, import_promises.constants.F_OK | import_promises.constants.X_OK);
+        } catch (error) {
+          return {
+            reason: `local vercel package bin is not executable: ${(0, import_errutils.getErrorMessage)(error)}`
+          };
+        }
+      }
+      return { binPath: realDeclaredBinPath };
+    }
+    function getPackageBinTarget(packageJson, command) {
+      const bin = packageJson.bin;
+      if (typeof bin === "string") {
+        return command === "vercel" ? bin : null;
+      }
+      if (bin && typeof bin === "object") {
+        const target = bin[command];
+        if (typeof target === "string") {
+          return target;
+        }
+      }
+      return null;
+    }
+    function getCliInvocationCacheKey(cwd, pathValue, localBin) {
+      return `${cwd}\0${pathValue}\0${localBin ? "local-bin" : "path-only"}`;
+    }
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/exec.js
+var require_exec = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/exec.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var exec_exports = {};
+    __export2(exec_exports, {
+      execVercelCli: () => execVercelCli2
+    });
+    module2.exports = __toCommonJS2(exec_exports);
+    var import_node_path = __toESM2(require("node:path"));
+    var import_execa = __toESM2(require_execa());
+    var import_envpath = require_envpath();
+    var import_errors18 = require_errors();
+    var import_lookup = require_lookup();
+    async function execVercelCli2(args2, options = {}) {
+      const cwd = import_node_path.default.resolve(options.cwd ?? process.cwd());
+      await (0, import_errors18.assertValidCwd)(cwd);
+      const env2 = mergeExecEnv(options.env);
+      const pathValue = (0, import_envpath.getEnvPath)(env2);
+      const localBin = options.localBin !== false;
+      try {
+        return await execResolvedVercelCli(
+          args2,
+          options,
+          cwd,
+          env2,
+          pathValue,
+          localBin
+        );
+      } catch (error) {
+        if (error instanceof import_errors18.VercelCliError && error.code === "VERCEL_CLI_NOT_FOUND") {
+          (0, import_lookup.clearCachedCliInvocation)(cwd, pathValue, localBin);
+          return await execResolvedVercelCli(
+            args2,
+            options,
+            cwd,
+            env2,
+            pathValue,
+            localBin
+          );
+        }
+        throw error;
+      }
+    }
+    async function execResolvedVercelCli(args2, options, cwd, env2, pathValue, localBin) {
+      const invocation = await resolveInvocationOrThrow(cwd, pathValue, localBin);
+      try {
+        const execaOptions = {
+          input: options.input,
+          stdio: options.stdio,
+          stdin: options.stdin,
+          stdout: options.stdout,
+          stderr: options.stderr,
+          timeout: options.timeout,
+          cwd,
+          env: await buildChildEnvPath(cwd, env2, localBin),
+          windowsHide: true
+        };
+        if (options.signal) {
+          execaOptions.signal = options.signal;
+        }
+        const { stdout, stderr } = await (0, import_execa.default)(
+          invocation.command,
+          [...invocation.commandArgs, ...args2],
+          execaOptions
+        );
+        return { stdout, stderr, invocation };
+      } catch (error) {
+        throw (0, import_errors18.toVercelCliError)(invocation, error);
+      }
+    }
+    async function resolveInvocationOrThrow(cwd, pathValue, localBin) {
+      const resolution = await (0, import_lookup.resolveCachedCliInvocation)(cwd, pathValue, localBin);
+      if (!resolution.found) {
+        throw new import_errors18.VercelCliError({
+          code: "VERCEL_CLI_NOT_FOUND",
+          message: (0, import_errors18.getCliNotFoundMessage)(resolution.diagnostics)
+        });
+      }
+      return (0, import_lookup.toVercelCliInvocation)(resolution);
+    }
+    function mergeExecEnv(env2) {
+      if (!env2) {
+        return process.env;
+      }
+      return { ...process.env, ...env2 };
+    }
+    async function buildChildEnvPath(cwd, env2 = process.env, localBin = true) {
+      const localPath = await buildChildPathValue(cwd, (0, import_envpath.getEnvPath)(env2), localBin);
+      return (0, import_envpath.setEnvPath)(
+        env2,
+        (0, import_envpath.prependPathEntries)(localPath, [import_node_path.default.dirname(process.execPath)])
+      );
+    }
+    async function buildChildPathValue(cwd, pathValue = "", localBin = true) {
+      const localBinSearch = await (0, import_lookup.getLocalBinSearch)(cwd);
+      if (localBin) {
+        return (0, import_envpath.prependPathEntries)(pathValue, localBinSearch.directories);
+      }
+      const stripped = await (0, import_lookup.stripCheckoutPathEntries)(
+        cwd,
+        pathValue,
+        localBinSearch.diagnostics
+      );
+      return stripped.pathValue;
+    }
+  }
+});
+
+// node_modules/@vercel/cli-exec/dist/index.js
+var require_dist2 = __commonJS({
+  "node_modules/@vercel/cli-exec/dist/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var src_exports = {};
+    __export2(src_exports, {
+      VercelCliError: () => import_errors18.VercelCliError,
+      clearVercelCliLookupCache: () => import_lookup.clearVercelCliLookupCache,
+      execVercelCli: () => import_exec.execVercelCli,
+      findVercelCli: () => import_lookup.findVercelCli
+    });
+    module2.exports = __toCommonJS2(src_exports);
+    var import_errors18 = require_errors();
+    var import_exec = require_exec();
+    var import_lookup = require_lookup();
+  }
+});
+
+// node_modules/os-paths/src/lib/index.js
+var require_lib = __commonJS({
+  "node_modules/os-paths/src/lib/index.js"(exports2, module2) {
+    "use strict";
+    var os2 = require("os");
+    var paths = require("path");
+    var isWinOS = /^win/i.test(process.platform);
+    function normalize_path(path5) {
+      return paths.normalize(paths.join(path5, "."));
+    }
+    var base = () => {
+      const { env: env2 } = process;
+      const object2 = {};
+      object2.home = () => normalize_path(os2.homedir ? os2.homedir() : env2.HOME);
+      object2.temp = () => normalize_path(os2.tmpdir ? os2.tmpdir() : env2.TMPDIR || env2.TEMP || env2.TMP);
+      return object2;
+    };
+    var windows = () => {
+      const { env: env2 } = process;
+      const object2 = {};
+      object2.home = () => normalize_path(
+        os2.homedir ? os2.homedir() : env2.USERPROFILE || paths.join(env2.HOMEDRIVE, env2.HOMEPATH) || env2.HOME
+      );
+      object2.temp = () => normalize_path(
+        os2.tmpdir ? os2.tmpdir() : env2.TEMP || env2.TMP || paths.join(env2.LOCALAPPDATA || env2.SystemRoot || env2.windir, "Temp")
+      );
+      return object2;
+    };
+    var _OSPaths = class __OSPaths {
+      constructor() {
+        const OSPaths = function() {
+          return new __OSPaths();
+        };
+        this._fn = OSPaths;
+        const extension2 = isWinOS ? windows() : base();
+        Object.keys(extension2).forEach((key) => {
+          this._fn[key] = extension2[key];
+        });
+        return this._fn;
+      }
+    };
+    module2.exports = new _OSPaths();
+  }
+});
+
+// node_modules/xdg-portable/src/lib/index.js
+var require_lib2 = __commonJS({
+  "node_modules/xdg-portable/src/lib/index.js"(exports2, module2) {
+    "use strict";
+    var path5 = require("path");
+    var osPaths = require_lib();
+    var linux = () => {
+      const object2 = {};
+      object2.cache = () => process.env.XDG_CACHE_HOME || path5.join(osPaths.home() || osPaths.temp(), ".cache");
+      object2.config = () => process.env.XDG_CONFIG_HOME || path5.join(osPaths.home() || osPaths.temp(), ".config");
+      object2.data = () => process.env.XDG_DATA_HOME || path5.join(osPaths.home() || osPaths.temp(), ".local", "share");
+      object2.runtime = () => process.env.XDG_RUNTIME_DIR || void 0;
+      object2.state = () => process.env.XDG_STATE_HOME || path5.join(osPaths.home() || osPaths.temp(), ".local", "state");
+      return object2;
+    };
+    var macos = () => {
+      const object2 = {};
+      object2.cache = () => process.env.XDG_CACHE_HOME || path5.join(path5.join(osPaths.home() || osPaths.temp(), "Library"), "Caches");
+      object2.config = () => process.env.XDG_CONFIG_HOME || path5.join(path5.join(osPaths.home() || osPaths.temp(), "Library"), "Preferences");
+      object2.data = () => process.env.XDG_DATA_HOME || path5.join(path5.join(osPaths.home() || osPaths.temp(), "Library"), "Application Support");
+      object2.runtime = () => process.env.XDG_RUNTIME_DIR || void 0;
+      object2.state = () => process.env.XDG_STATE_HOME || path5.join(path5.join(osPaths.home() || osPaths.temp(), "Library"), "State");
+      return object2;
+    };
+    var windows = () => {
+      const object2 = {};
+      object2.cache = () => {
+        const localAppData = process.env.LOCALAPPDATA || path5.join(osPaths.home() || osPaths.temp(), "AppData", "Local");
+        return process.env.XDG_CACHE_HOME || path5.join(localAppData, "xdg.cache");
+      };
+      object2.config = () => {
+        const appData = process.env.APPDATA || path5.join(osPaths.home() || osPaths.temp(), "AppData", "Roaming");
+        return process.env.XDG_CONFIG_HOME || path5.join(appData, "xdg.config");
+      };
+      object2.data = () => {
+        const appData = process.env.APPDATA || path5.join(osPaths.home() || osPaths.temp(), "AppData", "Roaming");
+        return process.env.XDG_DATA_HOME || path5.join(appData, "xdg.data");
+      };
+      object2.runtime = () => process.env.XDG_RUNTIME_DIR || void 0;
+      object2.state = () => {
+        const localAppData = process.env.LOCALAPPDATA || path5.join(osPaths.home() || osPaths.temp(), "AppData", "Local");
+        return process.env.XDG_STATE_HOME || path5.join(localAppData, "xdg.state");
+      };
+      return object2;
+    };
+    var _XDGPortable = () => {
+      const XDGPortable = function() {
+        return _XDGPortable();
+      };
+      let extension2 = {};
+      if (/^darwin$/i.test(process.platform)) {
+        extension2 = macos();
+      } else if (/^win/i.test(process.platform)) {
+        extension2 = windows();
+      } else {
+        extension2 = linux();
+      }
+      extension2.configDirs = () => {
+        const dirs = [];
+        dirs.push(extension2.config());
+        if (process.env.XDG_CONFIG_DIRS) {
+          dirs.push(...process.env.XDG_CONFIG_DIRS.split(path5.delimiter));
+        }
+        return dirs;
+      };
+      extension2.dataDirs = () => {
+        const dirs = [];
+        dirs.push(extension2.data());
+        if (process.env.XDG_DATA_DIRS) {
+          dirs.push(...process.env.XDG_DATA_DIRS.split(path5.delimiter));
+        }
+        return dirs;
+      };
+      Object.keys(extension2).forEach((key) => {
+        XDGPortable[key] = extension2[key];
+      });
+      return XDGPortable;
+    };
+    module2.exports = _XDGPortable();
+  }
+});
+
+// node_modules/xdg-app-paths/index.js
+var require_xdg_app_paths = __commonJS({
+  "node_modules/xdg-app-paths/index.js"(exports2, module2) {
+    "use strict";
+    var path5 = require("path");
+    var os2 = require("os");
+    var xdg = require_lib2();
+    var isWinOS = /^win/i.test(process.platform);
+    function _normalizeOptions(options, isolated) {
+      options = options || {};
+      if (typeof options !== "object") {
+        options = { isolated: options };
+      }
+      options.isolated = options.isolated === void 0 || options.isolated === null ? isolated : options.isolated;
+      if (typeof options.isolated !== "boolean") {
+        throw new TypeError(`Expected boolean for "isolated" argument, got ${typeof options.isolated}`);
+      }
+      return options;
+    }
+    var base = (name, isolated) => {
+      const object2 = {};
+      object2.cache = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return path5.join(xdg.cache(), options.isolated ? name : "");
+      };
+      object2.config = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return path5.join(xdg.config(), options.isolated ? name : "");
+      };
+      object2.data = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return path5.join(xdg.data(), options.isolated ? name : "");
+      };
+      object2.runtime = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return xdg.runtime() ? path5.join(xdg.runtime(), options.isolated ? name : "") : void 0;
+      };
+      object2.state = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return path5.join(xdg.state(), options.isolated ? name : "");
+      };
+      object2.configDirs = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return xdg.configDirs().map((s) => path5.join(s, options.isolated ? name : ""));
+      };
+      object2.dataDirs = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return xdg.dataDirs().map((s) => path5.join(s, options.isolated ? name : ""));
+      };
+      return object2;
+    };
+    var windows = (name, isolated) => {
+      const { env: env2 } = process;
+      const homedir = os2.homedir();
+      const tmpdir = os2.tmpdir();
+      const appData = env2.APPDATA || path5.join(homedir || tmpdir, "AppData", "Roaming");
+      const localAppData = env2.LOCALAPPDATA || path5.join(homedir || tmpdir, "AppData", "Local");
+      const object2 = {};
+      object2.cache = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return !options.isolated || env2.XDG_CACHE_HOME ? path5.join(xdg.cache(), options.isolated ? name : "") : path5.join(localAppData, options.isolated ? name : "", "Cache");
+      };
+      object2.config = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        const config = !options.isolated || env2.XDG_CONFIG_HOME ? path5.join(xdg.config(), options.isolated ? name : "") : path5.join(appData, options.isolated ? name : "", "Config");
+        return config;
+      };
+      object2.data = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        const data = !options.isolated || env2.XDG_DATA_HOME ? path5.join(xdg.data(), options.isolated ? name : "") : path5.join(appData, options.isolated ? name : "", "Data");
+        return data;
+      };
+      object2.runtime = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return xdg.runtime() ? path5.join(xdg.runtime(), options.isolated ? name : "") : void 0;
+      };
+      object2.state = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        return !options.isolated || env2.XDG_STATE_HOME ? path5.join(xdg.state(), options.isolated ? name : "") : path5.join(localAppData, options.isolated ? name : "", "State");
+      };
+      object2.configDirs = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        const dirs = [object2.config(options)];
+        if (env2.XDG_CONFIG_DIRS) {
+          dirs.push(...env2.XDG_CONFIG_DIRS.split(path5.delimiter).map((s) => path5.join(s, options.isolated ? name : "")));
+        }
+        return dirs;
+      };
+      object2.dataDirs = (options = { isolated: null }) => {
+        options = _normalizeOptions(options, isolated);
+        const dirs = [object2.data(options)];
+        if (env2.XDG_DATA_DIRS) {
+          dirs.push(...env2.XDG_DATA_DIRS.split(path5.delimiter).map((s) => path5.join(s, options.isolated ? name : "")));
+        }
+        return dirs;
+      };
+      return object2;
+    };
+    var _XDGAppPaths = class __XDGAppPaths {
+      constructor(options = { name: null, suffix: null, isolated: true }) {
+        const XDGAppPaths = function(options2 = { name: null, suffix: null, isolated: true }) {
+          return new __XDGAppPaths(options2);
+        };
+        this._fn = XDGAppPaths;
+        options = options || {};
+        if (typeof options !== "object") {
+          options = { name: options };
+        }
+        let name = options.name || "";
+        if (typeof name !== "string") {
+          throw new TypeError(`Expected string for "name" argument, got ${typeof name}`);
+        }
+        const suffix = options.suffix || "";
+        if (typeof suffix !== "string") {
+          throw new TypeError(`Expected string for "suffix" argument, got ${typeof suffix}`);
+        }
+        const isolated = options.isolated === void 0 || options.isolated === null ? true : options.isolated;
+        if (typeof isolated !== "boolean") {
+          throw new TypeError(`Expected boolean for "isolated" argument, got ${typeof isolated}`);
+        }
+        if (!name) {
+          name = path5.parse(process.pkg ? process.execPath : require.main ? require.main.filename : process.argv[0]).name;
+        }
+        if (suffix) {
+          name += suffix;
+        }
+        this._fn.$name = () => name;
+        this._fn.$isolated = () => isolated;
+        const extension2 = isWinOS ? windows(name, isolated) : base(name, isolated);
+        Object.keys(extension2).forEach((key) => {
+          this._fn[key] = extension2[key];
+        });
+        return this._fn;
+      }
+    };
+    module2.exports = new _XDGAppPaths();
+  }
+});
+
+// node_modules/@vercel/cli-config/dist/paths.js
+var require_paths = __commonJS({
+  "node_modules/@vercel/cli-config/dist/paths.js"(exports2) {
+    "use strict";
+    var __importDefault2 = exports2 && exports2.__importDefault || function(mod) {
+      return mod && mod.__esModule ? mod : { "default": mod };
+    };
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.getDataPath = getDataPath;
+    exports2.getCachePath = getCachePath;
+    exports2.getGlobalPathConfig = getGlobalPathConfig;
+    exports2.getConfigFilePath = getConfigFilePath;
+    exports2.getAuthConfigFilePath = getAuthConfigFilePath;
+    exports2.getDpopAuthConfigFilePath = getDpopAuthConfigFilePath;
+    exports2.readGlobalConfigFlag = readGlobalConfigFlag;
+    var node_fs_1 = __importDefault2(require("node:fs"));
+    var node_path_1 = __importDefault2(require("node:path"));
+    var node_os_1 = require("node:os");
+    function isReadableDirectory(targetPath) {
+      try {
+        return node_fs_1.default.lstatSync(targetPath).isDirectory();
+      } catch (_) {
+        return false;
+      }
+    }
+    function getAppPaths(appName) {
+      const XDGAppPaths = require_xdg_app_paths();
+      return XDGAppPaths(appName);
+    }
+    function getDataDirectories(appName) {
+      return getAppPaths(appName).dataDirs();
+    }
+    function getDataPath() {
+      return getDataDirectories("com.vercel.cli")[0];
+    }
+    function getCachePath() {
+      const xdgCacheHome = process.env.XDG_CACHE_HOME;
+      if (xdgCacheHome)
+        return node_path_1.default.join(xdgCacheHome, "com.vercel.cli");
+      return getAppPaths("com.vercel.cli").cache();
+    }
+    function getLegacyWindowsDataDirectory() {
+      if (process.platform !== "win32" || process.env.XDG_DATA_HOME) {
+        return void 0;
+      }
+      const appData = process.env.APPDATA || node_path_1.default.join((0, node_os_1.homedir)(), "AppData", "Roaming");
+      return node_path_1.default.join(appData, "xdg.data", "com.vercel.cli");
+    }
+    function getGlobalPathConfig() {
+      const vercelDirectories = getDataDirectories("com.vercel.cli");
+      const legacyWindowsDirectory = getLegacyWindowsDataDirectory();
+      const possibleConfigPaths = [
+        ...vercelDirectories,
+        // latest vercel directory
+        // config and auth written through xdg-app-paths 5.5 on Windows
+        ...legacyWindowsDirectory ? [legacyWindowsDirectory] : [],
+        node_path_1.default.join((0, node_os_1.homedir)(), ".now"),
+        // legacy config in user's home directory
+        ...getDataDirectories("now")
+        // legacy XDG directory
+      ];
+      return possibleConfigPaths.find((configPath) => isReadableDirectory(configPath)) || vercelDirectories[0];
+    }
+    function getConfigFilePath(configDir) {
+      return node_path_1.default.join(configDir, "config.json");
+    }
+    function getAuthConfigFilePath(configDir) {
+      return node_path_1.default.join(configDir, "auth.json");
+    }
+    function getDpopAuthConfigFilePath(configDir) {
+      return node_path_1.default.join(configDir, "credentials.json");
+    }
+    function readGlobalConfigFlag(configPath, key) {
+      try {
+        const content = node_fs_1.default.readFileSync(configPath, "utf8").replace(/^\uFEFF/, "");
+        const parsed = JSON.parse(content);
+        if (parsed && typeof parsed === "object") {
+          return parsed[key];
+        }
+      } catch {
+      }
+      return void 0;
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/cli-files.js
+var require_cli_files = __commonJS({
+  "node_modules/@vercel/oidc/dist/cli-files.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var cli_files_exports = {};
+    __export2(cli_files_exports, {
+      CRED_STORAGE_VALUES: () => CRED_STORAGE_VALUES,
+      getConfigFilePath: () => getConfigFilePath,
+      getGlobalPathConfig: () => getGlobalPathConfig,
+      getLikelyEffectiveCredStorage: () => getLikelyEffectiveCredStorage,
+      readGlobalConfigFile: () => readGlobalConfigFile,
+      tryReadAuthConfig: () => tryReadAuthConfig,
+      writeAuthConfig: () => writeAuthConfig
+    });
+    module2.exports = __toCommonJS2(cli_files_exports);
+    var import_node_fs = __toESM2(require("node:fs"));
+    var import_node_path = __toESM2(require("node:path"));
+    var cliConfigPaths = require_paths();
+    var CRED_STORAGE_VALUES = [
+      "auto",
+      "file",
+      "keyring"
+    ];
+    var DEFAULT_CRED_STORAGE = "file";
+    var TOKEN_STORAGE_ENV = "VERCEL_TOKEN_STORAGE";
+    function getGlobalPathConfig() {
+      return cliConfigPaths.getGlobalPathConfig();
+    }
+    function getConfigFilePath(configDir) {
+      return cliConfigPaths.getConfigFilePath(configDir);
+    }
+    var BYTE_ORDER_MARK = String.fromCharCode(65279);
+    function readJsonFile(filePath) {
+      const content = import_node_fs.default.readFileSync(filePath, "utf8");
+      return JSON.parse(
+        content.startsWith(BYTE_ORDER_MARK) ? content.slice(1) : content
+      );
+    }
+    function isRecord(value) {
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+    }
+    function isOptionalString(value) {
+      return typeof value === "undefined" || typeof value === "string";
+    }
+    function hasValidTokenFields(value) {
+      return isOptionalString(value.token) && isOptionalString(value.refreshToken) && (typeof value.expiresAt === "undefined" || // JSON can hold a number too large for a double, which reads as Infinity.
+      typeof value.expiresAt === "number" && Number.isFinite(value.expiresAt));
+    }
+    function isErrnoException(error) {
+      return typeof error === "object" && error !== null && "code" in error;
+    }
+    function tryReadAuthConfig(configDir) {
+      try {
+        const value = readJsonFile(cliConfigPaths.getAuthConfigFilePath(configDir));
+        return isRecord(value) && hasValidTokenFields(value) ? value : null;
+      } catch {
+        return null;
+      }
+    }
+    function writeAuthConfig(configDir, authConfig) {
+      if (!hasValidTokenFields({ ...authConfig })) {
+        throw new TypeError("The login to save has a field of the wrong type.");
+      }
+      const content = {
+        token: authConfig.token,
+        refreshToken: authConfig.refreshToken,
+        expiresAt: authConfig.expiresAt
+      };
+      const filePath = cliConfigPaths.getAuthConfigFilePath(configDir);
+      const tempFilePath = import_node_path.default.join(
+        configDir,
+        `.${import_node_path.default.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
+      );
+      import_node_fs.default.mkdirSync(configDir, { recursive: true });
+      try {
+        import_node_fs.default.writeFileSync(tempFilePath, `${JSON.stringify(content, null, 2)}
+`, {
+          encoding: "utf8",
+          mode: 384
+        });
+        import_node_fs.default.renameSync(tempFilePath, filePath);
+      } catch (error) {
+        try {
+          import_node_fs.default.rmSync(tempFilePath, { force: true });
+        } catch {
+        }
+        throw error;
+      }
+    }
+    function readGlobalConfigFile(configPath) {
+      const value = readJsonFile(configPath);
+      if (!isRecord(value)) {
+        throw new TypeError("Expected the CLI config file to hold a JSON object.");
+      }
+      if (typeof value.dpopLogin !== "undefined" && typeof value.dpopLogin !== "boolean") {
+        throw new TypeError(
+          `Invalid value for \`dpopLogin\`: ${JSON.stringify(value.dpopLogin)}. Expected a boolean.`
+        );
+      }
+      return value;
+    }
+    function parseCredStorage(value, source) {
+      if (typeof value === "undefined") {
+        return void 0;
+      }
+      if (CRED_STORAGE_VALUES.includes(value)) {
+        return value;
+      }
+      throw new Error(
+        `Invalid value for \`${source}\`: ${JSON.stringify(value)}. Expected one of: ${CRED_STORAGE_VALUES.map((storage) => JSON.stringify(storage)).join(", ")}.`
+      );
+    }
+    function hasUsableTokenData(authConfig) {
+      return Boolean(authConfig?.token || authConfig?.refreshToken);
+    }
+    function getLikelyEffectiveCredStorage(configDir) {
+      let credStorage = parseCredStorage(
+        process.env[TOKEN_STORAGE_ENV],
+        TOKEN_STORAGE_ENV
+      );
+      if (typeof process.env[TOKEN_STORAGE_ENV] === "undefined") {
+        try {
+          credStorage = parseCredStorage(
+            readGlobalConfigFile(getConfigFilePath(configDir)).credStorage,
+            "credStorage"
+          );
+        } catch (error) {
+          if (!(isErrnoException(error) && error.code === "ENOENT")) {
+            throw error;
+          }
+        }
+      }
+      if (credStorage === "keyring") {
+        return "keyring";
+      }
+      if (credStorage !== "auto") {
+        return DEFAULT_CRED_STORAGE;
+      }
+      return hasUsableTokenData(tryReadAuthConfig(configDir)) ? "file" : "keyring";
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/token-io.js
+var require_token_io = __commonJS({
+  "node_modules/@vercel/oidc/dist/token-io.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var token_io_exports = {};
+    __export2(token_io_exports, {
+      findRootDir: () => findRootDir,
+      getUserDataDir: () => getUserDataDir
+    });
+    module2.exports = __toCommonJS2(token_io_exports);
+    var import_path111 = __toESM2(require("path"));
+    var import_fs3 = __toESM2(require("fs"));
+    var import_os = __toESM2(require("os"));
+    var import_token_error = require_token_error();
+    function findRootDir() {
+      try {
+        let dir = process.cwd();
+        while (dir !== import_path111.default.dirname(dir)) {
+          const pkgPath = import_path111.default.join(dir, ".vercel");
+          if (import_fs3.default.existsSync(pkgPath)) {
+            return dir;
+          }
+          dir = import_path111.default.dirname(dir);
+        }
+      } catch (_e) {
+        throw new import_token_error.VercelOidcTokenError(
+          "Token refresh only supported in node server environments"
+        );
+      }
+      return null;
+    }
+    function getUserDataDir() {
+      if (process.env.XDG_DATA_HOME) {
+        return process.env.XDG_DATA_HOME;
+      }
+      switch (import_os.default.platform()) {
+        case "darwin":
+          return import_path111.default.join(import_os.default.homedir(), "Library/Application Support");
+        case "linux":
+          return import_path111.default.join(import_os.default.homedir(), ".local/share");
+        case "win32":
+          if (process.env.LOCALAPPDATA) {
+            return process.env.LOCALAPPDATA;
+          }
+          return null;
+        default:
+          return null;
+      }
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/oauth.js
+var require_oauth = __commonJS({
+  "node_modules/@vercel/oidc/dist/oauth.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var oauth_exports = {};
+    __export2(oauth_exports, {
+      processTokenResponse: () => processTokenResponse,
+      refreshTokenRequest: () => refreshTokenRequest
+    });
+    module2.exports = __toCommonJS2(oauth_exports);
+    var import_os = require("os");
+    var VERCEL_ISSUER = "https://vercel.com";
+    var VERCEL_CLI_CLIENT_ID = "cl_HYyOPBNtFMfHhaUn9L4QPfTZz6TP47bp";
+    var userAgent = `@vercel/oidc node-${process.version} ${(0, import_os.platform)()} (${(0, import_os.arch)()}) ${(0, import_os.hostname)()}`;
+    var _tokenEndpoint = null;
+    async function getTokenEndpoint() {
+      if (_tokenEndpoint) {
+        return _tokenEndpoint;
+      }
+      const discoveryUrl = `${VERCEL_ISSUER}/.well-known/openid-configuration`;
+      const response = await fetch(discoveryUrl, {
+        headers: { "user-agent": userAgent }
+      });
+      if (!response.ok) {
+        throw new Error("Failed to discover OAuth endpoints");
+      }
+      const metadata = await response.json();
+      if (!metadata || typeof metadata.token_endpoint !== "string") {
+        throw new Error("Invalid OAuth discovery response");
+      }
+      const endpoint = metadata.token_endpoint;
+      _tokenEndpoint = endpoint;
+      return endpoint;
+    }
+    async function refreshTokenRequest(options) {
+      const tokenEndpoint = await getTokenEndpoint();
+      return await fetch(tokenEndpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "user-agent": userAgent
+        },
+        body: new URLSearchParams({
+          client_id: VERCEL_CLI_CLIENT_ID,
+          grant_type: "refresh_token",
+          ...options
+        })
+      });
+    }
+    async function processTokenResponse(response) {
+      const json = await response.json();
+      if (!response.ok) {
+        const errorMsg = typeof json === "object" && json && "error" in json ? String(json.error) : "Token refresh failed";
+        return [new Error(errorMsg)];
+      }
+      if (typeof json !== "object" || json === null) {
+        return [new Error("Invalid token response")];
+      }
+      if (typeof json.access_token !== "string") {
+        return [new Error("Missing access_token in response")];
+      }
+      if (json.token_type !== "Bearer") {
+        return [new Error("Invalid token_type in response")];
+      }
+      if (typeof json.expires_in !== "number") {
+        return [new Error("Missing expires_in in response")];
+      }
+      return [null, json];
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/auth-errors.js
+var require_auth_errors = __commonJS({
+  "node_modules/@vercel/oidc/dist/auth-errors.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var auth_errors_exports = {};
+    __export2(auth_errors_exports, {
+      AccessTokenMissingError: () => AccessTokenMissingError2,
+      RefreshAccessTokenFailedError: () => RefreshAccessTokenFailedError2,
+      VercelAppTokenError: () => VercelAppTokenError2
+    });
+    module2.exports = __toCommonJS2(auth_errors_exports);
+    var AccessTokenMissingError2 = class extends Error {
+      constructor() {
+        super(
+          "No authentication found. Please log in with the Vercel CLI (vercel login)."
+        );
+        this.name = "AccessTokenMissingError";
+      }
+    };
+    var RefreshAccessTokenFailedError2 = class extends Error {
+      constructor(cause) {
+        super("Failed to refresh authentication token.");
+        this.name = "RefreshAccessTokenFailedError";
+        if (cause !== void 0) {
+          this.cause = cause;
+        }
+      }
+    };
+    var VercelAppTokenError2 = class extends Error {
+      constructor(message, options = {}) {
+        super(message);
+        this.name = "VercelAppTokenError";
+        this.code = options.code;
+        this.status = options.status;
+        this.retryAfterMs = options.retryAfterMs;
+      }
+    };
+  }
+});
+
+// node_modules/@vercel/oidc/dist/token-util.js
+var require_token_util = __commonJS({
+  "node_modules/@vercel/oidc/dist/token-util.js"(exports2, module2) {
+    "use strict";
+    var __create2 = Object.create;
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toESM2 = (mod, isNodeMode, target) => (target = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target, "default", { value: mod, enumerable: true }) : target,
+      mod
+    ));
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var token_util_exports = {};
+    __export2(token_util_exports, {
+      assertVercelOidcTokenResponse: () => assertVercelOidcTokenResponse,
+      findProjectInfo: () => findProjectInfo,
+      getTokenPayload: () => getTokenPayload,
+      getVercelOidcToken: () => getVercelOidcToken2,
+      getVercelOidcTokenFromCli: () => getVercelOidcTokenFromCli,
+      getVercelToken: () => getVercelToken2,
+      isExpired: () => isExpired,
+      loadToken: () => loadToken,
+      saveToken: () => saveToken
+    });
+    module2.exports = __toCommonJS2(token_util_exports);
+    var path5 = __toESM2(require("path"));
+    var fs4 = __toESM2(require("fs"));
+    var import_cli_exec = require_dist2();
+    var import_cli_files = require_cli_files();
+    var import_token_error = require_token_error();
+    var import_token_io = require_token_io();
+    var import_oauth = require_oauth();
+    var import_auth_errors = require_auth_errors();
+    async function getVercelToken2(options) {
+      const configDir = (0, import_cli_files.getGlobalPathConfig)();
+      const authConfig = (0, import_cli_files.tryReadAuthConfig)(configDir);
+      if (!authConfig || !authConfig.token && !authConfig.refreshToken) {
+        throw new import_auth_errors.AccessTokenMissingError();
+      }
+      if (isValidAccessToken(authConfig, options?.expirationBufferMs)) {
+        return authConfig.token;
+      }
+      if (!authConfig.refreshToken) {
+        (0, import_cli_files.writeAuthConfig)(configDir, {});
+        throw new import_auth_errors.RefreshAccessTokenFailedError("No refresh token available");
+      }
+      try {
+        const tokenResponse = await (0, import_oauth.refreshTokenRequest)({
+          refresh_token: authConfig.refreshToken
+        });
+        const [tokensError, tokens] = await (0, import_oauth.processTokenResponse)(tokenResponse);
+        if (tokensError || !tokens) {
+          (0, import_cli_files.writeAuthConfig)(configDir, {});
+          throw new import_auth_errors.RefreshAccessTokenFailedError(tokensError);
+        }
+        const updatedConfig = {
+          token: tokens.access_token,
+          expiresAt: Math.floor(Date.now() / 1e3) + tokens.expires_in,
+          refreshToken: tokens.refresh_token || authConfig.refreshToken
+        };
+        (0, import_cli_files.writeAuthConfig)(configDir, updatedConfig);
+        return updatedConfig.token;
+      } catch (error) {
+        (0, import_cli_files.writeAuthConfig)(configDir, {});
+        if (error instanceof import_auth_errors.AccessTokenMissingError || error instanceof import_auth_errors.RefreshAccessTokenFailedError) {
+          throw error;
+        }
+        throw new import_auth_errors.RefreshAccessTokenFailedError(error);
+      }
+    }
+    function isValidAccessToken(authConfig, expirationBufferMs = 0) {
+      if (!authConfig.token)
+        return false;
+      if (typeof authConfig.expiresAt !== "number")
+        return true;
+      const nowInSeconds = Math.floor(Date.now() / 1e3);
+      const bufferInSeconds = expirationBufferMs / 1e3;
+      return authConfig.expiresAt >= nowInSeconds + bufferInSeconds;
+    }
+    var CLI_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+    function assertCliId(value, kind) {
+      if (!CLI_ID_PATTERN.test(value)) {
+        throw new import_token_error.VercelOidcTokenError(
+          `Failed to refresh OIDC token: ${JSON.stringify(value)} is not a valid ${kind} ID or name. Try re-linking your project with \`vc link\``
+        );
+      }
+    }
+    async function getVercelOidcTokenFromCli(projectId, teamId) {
+      assertCliId(projectId, "project");
+      if (teamId) {
+        assertCliId(teamId, "team");
+      }
+      const args2 = ["project", "token", projectId, "--format=json"];
+      if (teamId) {
+        args2.push("--scope", teamId);
+      }
+      try {
+        const { stdout } = await (0, import_cli_exec.execVercelCli)(args2, { localBin: false });
+        let parsedOutput;
+        if (typeof stdout !== "string") {
+          throw new import_token_error.VercelOidcTokenError(
+            "Failed to refresh OIDC token: `vercel project token` did not return stdout"
+          );
+        }
+        try {
+          parsedOutput = JSON.parse(stdout);
+        } catch {
+          throw new import_token_error.VercelOidcTokenError(
+            "Failed to refresh OIDC token: `vercel project token` returned invalid JSON: " + stdout
+          );
+        }
+        assertVercelOidcTokenResponse(parsedOutput);
+        return parsedOutput;
+      } catch (error) {
+        if (error instanceof import_token_error.VercelOidcTokenError) {
+          throw error;
+        }
+        let message = error instanceof Error ? error.message : "";
+        const stderr = error instanceof import_cli_exec.VercelCliError ? error.stderr?.trim() : void 0;
+        if (stderr && !message.includes(stderr)) {
+          message = `${message}
+${stderr}`.trim();
+        }
+        throw new import_token_error.VercelOidcTokenError(
+          message ? `Failed to refresh OIDC token with the Vercel CLI: ${message}` : "Failed to refresh OIDC token with the Vercel CLI",
+          error
+        );
+      }
+    }
+    async function getVercelOidcToken2(authToken, projectId, teamId) {
+      const url = `https://api.vercel.com/v1/projects/${projectId}/token?source=vercel-oidc-refresh${teamId ? `&teamId=${teamId}` : ""}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${authToken}`
+        }
+      });
+      if (!res.ok) {
+        throw new import_token_error.VercelOidcTokenError(
+          `Failed to refresh OIDC token: ${res.statusText}`
+        );
+      }
+      const tokenRes = await res.json();
+      assertVercelOidcTokenResponse(tokenRes);
+      return tokenRes;
+    }
+    function assertVercelOidcTokenResponse(res) {
+      if (!res || typeof res !== "object") {
+        throw new TypeError("Vercel OIDC token is malformed. Expected an object.");
+      }
+      if (!("token" in res) || typeof res.token !== "string") {
+        throw new TypeError(
+          "Vercel OIDC token is malformed. Expected a string-valued token property."
+        );
+      }
+    }
+    function findProjectInfo() {
+      const dir = (0, import_token_io.findRootDir)();
+      if (!dir) {
+        throw new import_token_error.VercelOidcTokenError(
+          "Unable to find project root directory. Have you linked your project with `vc link?`"
+        );
+      }
+      const prjPath = path5.join(dir, ".vercel", "project.json");
+      if (!fs4.existsSync(prjPath)) {
+        throw new import_token_error.VercelOidcTokenError(
+          "project.json not found, have you linked your project with `vc link?`"
+        );
+      }
+      const prj = JSON.parse(fs4.readFileSync(prjPath, "utf8"));
+      if (typeof prj.projectId !== "string" && typeof prj.orgId !== "string") {
+        throw new TypeError(
+          "Expected a string-valued projectId property. Try running `vc link` to re-link your project."
+        );
+      }
+      return { projectId: prj.projectId, teamId: prj.orgId };
+    }
+    function getTokenCachePath(dir, projectId) {
+      assertCliId(projectId, "project");
+      return path5.join(dir, "com.vercel.token", `${projectId}.json`);
+    }
+    function saveToken(token, projectId) {
+      const dir = (0, import_token_io.getUserDataDir)();
+      if (!dir) {
+        throw new import_token_error.VercelOidcTokenError(
+          "Unable to find user data directory. Please reach out to Vercel support."
+        );
+      }
+      const tokenPath = getTokenCachePath(dir, projectId);
+      const tokenJson = JSON.stringify(token);
+      fs4.mkdirSync(path5.dirname(tokenPath), { mode: 504, recursive: true });
+      fs4.writeFileSync(tokenPath, tokenJson);
+      fs4.chmodSync(tokenPath, 432);
+      return;
+    }
+    function loadToken(projectId) {
+      const dir = (0, import_token_io.getUserDataDir)();
+      if (!dir) {
+        throw new import_token_error.VercelOidcTokenError(
+          "Unable to find user data directory. Please reach out to Vercel support."
+        );
+      }
+      const tokenPath = getTokenCachePath(dir, projectId);
+      if (!fs4.existsSync(tokenPath)) {
+        return null;
+      }
+      const token = JSON.parse(fs4.readFileSync(tokenPath, "utf8"));
+      assertVercelOidcTokenResponse(token);
+      return token;
+    }
+    function getTokenPayload(token) {
+      const tokenParts = token.split(".");
+      if (tokenParts.length !== 3) {
+        throw new import_token_error.VercelOidcTokenError("Invalid token.");
+      }
+      const base64 = tokenParts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const padded = base64.padEnd(
+        base64.length + (4 - base64.length % 4) % 4,
+        "="
+      );
+      return JSON.parse(Buffer.from(padded, "base64").toString("utf8"));
+    }
+    function isExpired(token, bufferMs = 0) {
+      return token.exp * 1e3 < Date.now() + bufferMs;
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/token.js
+var require_token = __commonJS({
+  "node_modules/@vercel/oidc/dist/token.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var token_exports = {};
+    __export2(token_exports, {
+      refreshToken: () => refreshToken
+    });
+    module2.exports = __toCommonJS2(token_exports);
+    var import_cli_files = require_cli_files();
+    var import_cli_exec = require_dist2();
+    var import_token_error = require_token_error();
+    var import_token_util = require_token_util();
+    async function refreshToken(options) {
+      let projectId = options?.project;
+      let teamId = options?.team;
+      if (!projectId && !teamId) {
+        const projectInfo = (0, import_token_util.findProjectInfo)();
+        projectId = projectInfo.projectId;
+        teamId = projectInfo.teamId;
+      } else if (!projectId || !teamId) {
+        const projectInfo = (0, import_token_util.findProjectInfo)();
+        projectId = projectId ?? projectInfo.projectId;
+        teamId = teamId ?? projectInfo.teamId;
+      }
+      if (!projectId) {
+        throw new import_token_error.VercelOidcTokenError(
+          "Failed to refresh OIDC token: No project specified. Try re-linking your project with `vc link`"
+        );
+      }
+      let maybeToken = (0, import_token_util.loadToken)(projectId);
+      if (!maybeToken || (0, import_token_util.isExpired)((0, import_token_util.getTokenPayload)(maybeToken.token), options?.expirationBufferMs)) {
+        try {
+          maybeToken = await (0, import_token_util.getVercelOidcTokenFromCli)(projectId, teamId);
+        } catch (error) {
+          if (!isCliCompatibilityFailure(error) || requiresCliLogin()) {
+            throw error;
+          }
+          const authToken = await (0, import_token_util.getVercelToken)({
+            expirationBufferMs: options?.expirationBufferMs
+          });
+          maybeToken = await (0, import_token_util.getVercelOidcToken)(authToken, projectId, teamId);
+        }
+        if (!maybeToken) {
+          throw new import_token_error.VercelOidcTokenError("Failed to refresh OIDC token");
+        }
+        (0, import_token_util.saveToken)(maybeToken, projectId);
+      }
+      process.env.VERCEL_OIDC_TOKEN = maybeToken.token;
+      return;
+    }
+    function isCliCompatibilityFailure(error) {
+      return error instanceof import_token_error.VercelOidcTokenError && error.cause instanceof import_cli_exec.VercelCliError && (error.cause.code === "VERCEL_CLI_NOT_FOUND" || error.cause.code === "VERCEL_CLI_ERRORED");
+    }
+    function requiresCliLogin() {
+      const configDir = (0, import_cli_files.getGlobalPathConfig)();
+      if (process.env.__VERCEL_FF_DPOP === "1" || (0, import_cli_files.getLikelyEffectiveCredStorage)(configDir) === "keyring") {
+        return true;
+      }
+      if (process.env.__VERCEL_FF_DPOP === "0") {
+        return false;
+      }
+      try {
+        return (0, import_cli_files.readGlobalConfigFile)((0, import_cli_files.getConfigFilePath)(configDir)).dpopLogin === true;
+      } catch (error) {
+        if (error.code === "ENOENT") {
+          return false;
+        }
+        throw error;
+      }
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/get-vercel-oidc-token-with-refresh.js
+var require_get_vercel_oidc_token_with_refresh = __commonJS({
+  "node_modules/@vercel/oidc/dist/get-vercel-oidc-token-with-refresh.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var get_vercel_oidc_token_with_refresh_exports = {};
+    __export2(get_vercel_oidc_token_with_refresh_exports, {
+      getVercelOidcToken: () => getVercelOidcToken2
+    });
+    module2.exports = __toCommonJS2(get_vercel_oidc_token_with_refresh_exports);
+    var import_promises = require("node:fs/promises");
+    var import_exchange_vercel_oidc_token = require_exchange_vercel_oidc_token();
+    var import_get_context = require_get_context2();
+    var import_get_vercel_oidc_token_sync = require_get_vercel_oidc_token_sync();
+    var import_token_error = require_token_error();
+    async function getVercelOidcToken2(options) {
+      let token = "";
+      let err;
+      const tokenFromFile = (0, import_get_context.getContext)().headers?.["x-vercel-oidc-token"] ? null : await tryOidcTokenFromFile();
+      try {
+        token = tokenFromFile ?? (0, import_get_vercel_oidc_token_sync.getVercelOidcTokenSync)();
+      } catch (error) {
+        err = error;
+      }
+      try {
+        const [{ getTokenPayload, isExpired }, { refreshToken }] = await Promise.all([
+          await Promise.resolve().then(() => __toESM(require_token_util())),
+          await Promise.resolve().then(() => __toESM(require_token()))
+        ]);
+        if (!token || isExpired(getTokenPayload(token), options?.expirationBufferMs)) {
+          await refreshToken(options);
+          token = (0, import_get_vercel_oidc_token_sync.getVercelOidcTokenSync)();
+        }
+      } catch (error) {
+        let message = err instanceof Error ? err.message : "";
+        if (error instanceof Error) {
+          message = `${message}
+${error.message}`;
+        }
+        if (message) {
+          throw new import_token_error.VercelOidcTokenError(message);
+        }
+        throw error;
+      }
+      if (options?.audience) {
+        token = await (0, import_exchange_vercel_oidc_token.exchangePlatformVercelOidcToken)({
+          token,
+          audience: options.audience,
+          jti: options.jti,
+          skipCache: options.skipCache,
+          signal: options.signal,
+          expirationBufferMs: options.expirationBufferMs
+        });
+      }
+      return token;
+    }
+    async function tryOidcTokenFromFile() {
+      const tokenFile = process.env.VERCEL_OIDC_TOKEN_FILE;
+      if (!tokenFile) {
+        return null;
+      }
+      const token = (await (0, import_promises.readFile)(tokenFile, "utf8")).trim();
+      if (!token) {
+        throw new import_token_error.VercelOidcTokenError(
+          `The Vercel OIDC token file is empty: ${tokenFile}`
+        );
+      }
+      return token;
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/create-vercel-app-token-provider.js
+var require_create_vercel_app_token_provider = __commonJS({
+  "node_modules/@vercel/oidc/dist/create-vercel-app-token-provider.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var create_vercel_app_token_provider_exports = {};
+    __export2(create_vercel_app_token_provider_exports, {
+      createVercelAppAuthHeaders: () => createVercelAppAuthHeaders2,
+      createVercelAppTokenProvider: () => createVercelAppTokenProvider2
+    });
+    module2.exports = __toCommonJS2(create_vercel_app_token_provider_exports);
+    var import_auth_errors = require_auth_errors();
+    var import_until_aborted = require_until_aborted();
+    var import_version7 = require_version();
+    var TOKEN_ENDPOINT2 = "https://api.vercel.com/login/oauth/token";
+    var OIDC_BEARER_ASSERTION_TYPE = "urn:vercel:params:oauth:client-assertion-type:oidc-bearer";
+    var DEFAULT_EXPIRATION_BUFFER_MS = 6e4;
+    var REQUEST_TIMEOUT_MS3 = 3e4;
+    var RETRY_DELAY_MS = 5e3;
+    var MAX_RETRY_DELAY_MS = 3e4;
+    var MAX_RETRY_AFTER_MS = 3e5;
+    function createVercelAppTokenProvider2(options) {
+      const { clientId, teamId } = options;
+      if (!clientId) {
+        throw new TypeError("`clientId` is required.");
+      }
+      if (options.oidcToken === void 0 === (options.clientSecret === void 0)) {
+        throw new TypeError("Pass exactly one of `oidcToken` or `clientSecret`.");
+      }
+      if (options.clientSecret !== void 0 && !options.clientSecret) {
+        throw new TypeError("`clientSecret` must not be empty.");
+      }
+      if (options.oidcToken === "") {
+        throw new TypeError("`oidcToken` must not be empty.");
+      }
+      const bufferMs = options.expirationBufferMs ?? DEFAULT_EXPIRATION_BUFFER_MS;
+      if (!(bufferMs >= 0)) {
+        throw new TypeError("`expirationBufferMs` must be 0 or more.");
+      }
+      let cached;
+      let pending;
+      let failure2;
+      let failures = 0;
+      async function getNewToken() {
+        try {
+          const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS3);
+          const auth = options.clientSecret !== void 0 ? { clientSecret: options.clientSecret } : {
+            oidcToken: await (0, import_until_aborted.untilAborted)(
+              readOidcToken(options.oidcToken),
+              signal
+            )
+          };
+          const requestedAt = Date.now();
+          const { accessToken, expiresIn } = await requestVercelAppToken({
+            clientId,
+            teamId: teamId || ("oidcToken" in auth ? getOwnerId(auth.oidcToken) : void 0),
+            auth,
+            signal
+          });
+          const lifetimeMs = expiresIn * 1e3;
+          const expiresAt = requestedAt + lifetimeMs;
+          const refreshMs = Math.min(bufferMs, lifetimeMs / 2);
+          cached = {
+            token: accessToken,
+            expiresAt,
+            refreshAt: expiresAt - refreshMs,
+            waitAt: expiresAt - refreshMs / 2
+          };
+          failure2 = void 0;
+          failures = 0;
+          return accessToken;
+        } catch (error) {
+          failures += 1;
+          failure2 = {
+            error,
+            retryAt: Date.now() + getRetryDelayMs(failures, error)
+          };
+          if (cached !== void 0 && Date.now() < cached.expiresAt) {
+            return cached.token;
+          }
+          throw error;
+        }
+      }
+      return () => {
+        const now = Date.now();
+        if (cached !== void 0 && now < cached.refreshAt) {
+          return Promise.resolve(cached.token);
+        }
+        const validToken = cached !== void 0 && now < cached.expiresAt ? cached.token : void 0;
+        if (pending === void 0 && failure2 !== void 0 && now < failure2.retryAt) {
+          return validToken !== void 0 ? Promise.resolve(validToken) : Promise.reject(failure2.error);
+        }
+        if (pending === void 0) {
+          pending = getNewToken().finally(() => {
+            pending = void 0;
+          });
+          pending.catch(() => {
+          });
+        }
+        if (cached === void 0 || now >= cached.expiresAt) {
+          return pending;
+        }
+        if (now < cached.waitAt) {
+          return Promise.resolve(cached.token);
+        }
+        return waitAtMost(pending, (cached.expiresAt - now) / 2, cached.token);
+      };
+    }
+    function createVercelAppAuthHeaders2(options) {
+      const getVercelAppToken = createVercelAppTokenProvider2(options);
+      return async () => ({
+        authorization: `Bearer ${await getVercelAppToken()}`
+      });
+    }
+    function getRetryDelayMs(failures, error) {
+      const backoffMs = Math.min(RETRY_DELAY_MS * 2 ** (failures - 1), MAX_RETRY_DELAY_MS) * (0.5 + Math.random());
+      const retryAfterMs = error instanceof import_auth_errors.VercelAppTokenError && error.retryAfterMs !== void 0 ? Math.min(error.retryAfterMs, MAX_RETRY_AFTER_MS) : 0;
+      return Math.max(backoffMs, retryAfterMs);
+    }
+    function parseRetryAfterMs(value) {
+      if (value === null || !value.trim()) {
+        return void 0;
+      }
+      const seconds = Number(value);
+      if (Number.isFinite(seconds)) {
+        return Math.max(0, seconds * 1e3);
+      }
+      const date = Date.parse(value);
+      return Number.isNaN(date) ? void 0 : Math.max(0, date - Date.now());
+    }
+    var VERCEL_OIDC_ISSUER = "https://oidc.vercel.com";
+    function getOwnerId(oidcToken) {
+      const payload = oidcToken.split(".")[1];
+      if (!payload) {
+        return void 0;
+      }
+      try {
+        const claims = asRecord(
+          JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")))
+        );
+        const iss = asString(claims?.iss);
+        if (iss !== VERCEL_OIDC_ISSUER && !iss?.startsWith(`${VERCEL_OIDC_ISSUER}/`)) {
+          return void 0;
+        }
+        const ownerId = asString(claims?.owner_id);
+        return ownerId?.startsWith("team_") ? ownerId : void 0;
+      } catch {
+        return void 0;
+      }
+    }
+    function waitAtMost(promise, ms, fallback) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(fallback), ms);
+        promise.then(
+          (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          (error) => {
+            clearTimeout(timer);
+            reject(error);
+          }
+        );
+      });
+    }
+    async function readOidcToken(oidcToken) {
+      const token = typeof oidcToken === "function" ? await oidcToken() : oidcToken;
+      if (typeof token !== "string" || !token.trim()) {
+        throw new import_auth_errors.VercelAppTokenError("The OIDC token is empty.");
+      }
+      return token.trim();
+    }
+    async function requestVercelAppToken({
+      clientId,
+      teamId,
+      auth,
+      signal
+    }) {
+      const form = new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: clientId
+      });
+      if ("clientSecret" in auth) {
+        form.set("client_secret", auth.clientSecret);
+      } else {
+        form.set("client_assertion_type", OIDC_BEARER_ASSERTION_TYPE);
+        form.set("client_assertion", auth.oidcToken);
+      }
+      if (teamId) {
+        form.set("team_id", teamId);
+      }
+      const response = await fetch(TOKEN_ENDPOINT2, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+          "User-Agent": `@vercel/oidc@${import_version7.version}`
+        },
+        body: form,
+        signal
+      });
+      let data;
+      try {
+        data = await response.json();
+      } catch (error) {
+        if (response.ok && !(error instanceof SyntaxError)) {
+          throw error;
+        }
+        data = void 0;
+      }
+      if (!response.ok) {
+        throw createErrorFromResponse(response, data);
+      }
+      if (!data || typeof data !== "object") {
+        throw new import_auth_errors.VercelAppTokenError(
+          "Failed to get a Vercel App token: response was not a JSON object",
+          { status: response.status }
+        );
+      }
+      const body = data;
+      if (typeof body.access_token !== "string" || !body.access_token) {
+        throw new import_auth_errors.VercelAppTokenError(
+          "Failed to get a Vercel App token: response did not contain an access token",
+          { status: response.status }
+        );
+      }
+      if (typeof body.token_type !== "string" || body.token_type.toLowerCase() !== "bearer") {
+        throw new import_auth_errors.VercelAppTokenError(
+          "Failed to get a Vercel App token: response did not contain a Bearer token",
+          { status: response.status }
+        );
+      }
+      const expiresIn = typeof body.expires_in === "number" && Number.isFinite(body.expires_in) && body.expires_in > 0 ? body.expires_in : 0;
+      return { accessToken: body.access_token, expiresIn };
+    }
+    function createErrorFromResponse(response, data) {
+      const body = asRecord(data);
+      const apiError = asRecord(body?.error);
+      const code = asString(body?.error) ?? asString(apiError?.code);
+      const description = asString(body?.error_description) ?? asString(apiError?.message);
+      const reason = [code, description].filter(Boolean).join(": ") || response.statusText || "unknown error";
+      return new import_auth_errors.VercelAppTokenError(
+        `Failed to get a Vercel App token (HTTP ${response.status}): ${reason}`,
+        {
+          code,
+          status: response.status,
+          retryAfterMs: parseRetryAfterMs(response.headers.get("retry-after"))
+        }
+      );
+    }
+    function asRecord(value) {
+      return value && typeof value === "object" ? value : void 0;
+    }
+    function asString(value) {
+      return typeof value === "string" ? value : void 0;
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/oidc-token-file.js
+var require_oidc_token_file = __commonJS({
+  "node_modules/@vercel/oidc/dist/oidc-token-file.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var oidc_token_file_exports = {};
+    __export2(oidc_token_file_exports, {
+      oidcTokenFromFile: () => oidcTokenFromFile2
+    });
+    module2.exports = __toCommonJS2(oidc_token_file_exports);
+    var import_promises = require("node:fs/promises");
+    var import_auth_errors = require_auth_errors();
+    function oidcTokenFromFile2(filePath) {
+      if (!filePath) {
+        throw new TypeError("`filePath` is required.");
+      }
+      let pendingRead;
+      return () => {
+        pendingRead ??= readTokenFile(filePath).finally(() => {
+          pendingRead = void 0;
+        });
+        return pendingRead;
+      };
+    }
+    async function readTokenFile(filePath) {
+      const token = (await (0, import_promises.readFile)(filePath, "utf8")).trim();
+      if (!token) {
+        throw new import_auth_errors.VercelAppTokenError(`The OIDC token file is empty: ${filePath}`);
+      }
+      return token;
+    }
+  }
+});
+
+// node_modules/@vercel/oidc/dist/index.js
+var require_dist3 = __commonJS({
+  "node_modules/@vercel/oidc/dist/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var src_exports = {};
+    __export2(src_exports, {
+      AccessTokenMissingError: () => import_auth_errors.AccessTokenMissingError,
+      RefreshAccessTokenFailedError: () => import_auth_errors.RefreshAccessTokenFailedError,
+      VercelAppTokenError: () => import_auth_errors.VercelAppTokenError,
+      createVercelAppAuthHeaders: () => import_create_vercel_app_token_provider.createVercelAppAuthHeaders,
+      createVercelAppTokenProvider: () => import_create_vercel_app_token_provider.createVercelAppTokenProvider,
+      exchangeVercelOidcToken: () => import_exchange_vercel_oidc_token.exchangeVercelOidcToken,
+      getContext: () => import_get_context.getContext,
+      getVercelOidcToken: () => import_get_vercel_oidc_token_with_refresh.getVercelOidcToken,
+      getVercelOidcTokenSync: () => import_get_vercel_oidc_token_sync.getVercelOidcTokenSync,
+      getVercelToken: () => import_token_util.getVercelToken,
+      oidcTokenFromFile: () => import_oidc_token_file.oidcTokenFromFile
+    });
+    module2.exports = __toCommonJS2(src_exports);
+    var import_get_vercel_oidc_token_with_refresh = require_get_vercel_oidc_token_with_refresh();
+    var import_get_vercel_oidc_token_sync = require_get_vercel_oidc_token_sync();
+    var import_get_context = require_get_context2();
+    var import_auth_errors = require_auth_errors();
+    var import_exchange_vercel_oidc_token = require_exchange_vercel_oidc_token();
+    var import_token_util = require_token_util();
+    var import_create_vercel_app_token_provider = require_create_vercel_app_token_provider();
+    var import_oidc_token_file = require_oidc_token_file();
+  }
+});
+
+// node_modules/@vercel/functions/affinity.js
+var require_affinity = __commonJS({
+  "node_modules/@vercel/functions/affinity.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var affinity_exports = {};
+    __export2(affinity_exports, {
+      unstable_getAffinityHeaders: () => unstable_getAffinityHeaders2,
+      unstable_getAffinityId: () => unstable_getAffinityId2
+    });
+    module2.exports = __toCommonJS2(affinity_exports);
+    var import_oidc = require_dist3();
+    var import_get_context = require_get_context();
+    var AFFINITY_ID_HEADER = "x-vercel-affinity-id";
+    function unstable_getAffinityId2() {
+      return (0, import_get_context.getContext)().headers?.[AFFINITY_ID_HEADER];
+    }
+    async function unstable_getAffinityHeaders2(options) {
+      const { affinityId, oidc } = options;
+      if (typeof affinityId !== "string" || affinityId.length === 0 || affinityId.length > 256 || /[^\x21-\x7e]/.test(affinityId)) {
+        throw new TypeError(
+          "affinityId must contain 1 to 256 visible ASCII characters, without spaces"
+        );
+      }
+      const headers = { [AFFINITY_ID_HEADER]: affinityId };
+      if (oidc === true) {
+        headers["x-vercel-trusted-oidc-idp-token"] = await (0, import_oidc.getVercelOidcToken)();
+      }
+      return headers;
+    }
+  }
+});
+
+// node_modules/@vercel/functions/index.js
+var require_functions = __commonJS({
+  "node_modules/@vercel/functions/index.js"(exports2, module2) {
+    "use strict";
+    var __defProp2 = Object.defineProperty;
+    var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
+    var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __hasOwnProp2 = Object.prototype.hasOwnProperty;
+    var __export2 = (target, all) => {
+      for (var name in all)
+        __defProp2(target, name, { get: all[name], enumerable: true });
+    };
+    var __copyProps2 = (to, from, except, desc) => {
+      if (from && typeof from === "object" || typeof from === "function") {
+        for (let key of __getOwnPropNames2(from))
+          if (!__hasOwnProp2.call(to, key) && key !== except)
+            __defProp2(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc2(from, key)) || desc.enumerable });
+      }
+      return to;
+    };
+    var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
+    var src_exports = {};
+    __export2(src_exports, {
+      addCacheTag: () => import_addcachetag.addCacheTag,
+      attachDatabasePool: () => import_db_connections.attachDatabasePool,
+      dangerouslyDeleteBySrcImage: () => import_purge.dangerouslyDeleteBySrcImage,
+      dangerouslyDeleteByTag: () => import_purge.dangerouslyDeleteByTag,
+      experimental_attachDatabasePool: () => import_db_connections.experimental_attachDatabasePool,
+      experimental_upgradeWebSocket: () => import_websocket2.experimental_upgradeWebSocket,
+      geolocation: () => import_headers94.geolocation,
+      getCache: () => import_cache.getCache,
+      getDeadline: () => import_deadline.getDeadline,
+      getEnv: () => import_get_env.getEnv,
+      invalidateBySrcImage: () => import_purge.invalidateBySrcImage,
+      invalidateByTag: () => import_purge.invalidateByTag,
+      ipAddress: () => import_headers94.ipAddress,
+      metric: () => import_metric.metric,
+      next: () => import_middleware4.next,
+      rewrite: () => import_middleware4.rewrite,
+      unstable_getAffinityHeaders: () => import_affinity.unstable_getAffinityHeaders,
+      unstable_getAffinityId: () => import_affinity.unstable_getAffinityId,
+      upgradeWebSocket: () => import_websocket2.upgradeWebSocket,
+      waitUntil: () => import_wait_until.waitUntil
+    });
+    module2.exports = __toCommonJS2(src_exports);
+    var import_headers94 = require_headers();
+    var import_get_env = require_get_env();
+    var import_deadline = require_deadline();
+    var import_wait_until = require_wait_until();
+    var import_metric = require_metric();
+    var import_middleware4 = require_middleware();
+    var import_cache = require_cache();
+    var import_db_connections = require_db_connections();
+    var import_purge = require_purge();
+    var import_addcachetag = require_addcachetag();
+    var import_websocket2 = require_websocket2();
+    var import_affinity = require_affinity();
+  }
+});
+
 // middleware/emailService.ts
 var emailService_exports = {};
 __export(emailService_exports, {
@@ -46042,15 +56654,15 @@ function __disposeResources(env2) {
     env2.hasError = true;
   }
   var r, s = 0;
-  function next() {
+  function next2() {
     while (r = env2.stack.pop()) {
       try {
-        if (!r.async && s === 1) return s = 0, env2.stack.push(r), Promise.resolve().then(next);
+        if (!r.async && s === 1) return s = 0, env2.stack.push(r), Promise.resolve().then(next2);
         if (r.dispose) {
           var result = r.dispose.call(r.value);
-          if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) {
+          if (r.async) return s |= 2, Promise.resolve(result).then(next2, function(e) {
             fail(e);
-            return next();
+            return next2();
           });
         } else s |= 1;
       } catch (e) {
@@ -46060,7 +56672,7 @@ function __disposeResources(env2) {
     if (s === 1) return env2.hasError ? Promise.reject(env2.error) : Promise.resolve();
     if (env2.hasError) throw env2.error;
   }
-  return next();
+  return next2();
 }
 function __rewriteRelativeImportExtension(path5, preserveJsx) {
   if (typeof path5 === "string" && /^\.\.?\//.test(path5)) {
@@ -48190,7 +58802,7 @@ var require_connection_closed_error = __commonJS({
 });
 
 // node_modules/bullmq/node_modules/semver/internal/constants.js
-var require_constants = __commonJS({
+var require_constants2 = __commonJS({
   "node_modules/bullmq/node_modules/semver/internal/constants.js"(exports2, module2) {
     "use strict";
     var SEMVER_SPEC_VERSION = "2.0.0";
@@ -48239,7 +58851,7 @@ var require_re = __commonJS({
       MAX_SAFE_COMPONENT_LENGTH,
       MAX_SAFE_BUILD_LENGTH,
       MAX_LENGTH
-    } = require_constants();
+    } = require_constants2();
     var debug = require_debug2();
     exports2 = module2.exports = {};
     var re2 = exports2.re = [];
@@ -48368,7 +58980,7 @@ var require_semver = __commonJS({
   "node_modules/bullmq/node_modules/semver/classes/semver.js"(exports2, module2) {
     "use strict";
     var debug = require_debug2();
-    var { MAX_LENGTH, MAX_SAFE_INTEGER } = require_constants();
+    var { MAX_LENGTH, MAX_SAFE_INTEGER } = require_constants2();
     var { safeRe: re2, t } = require_re();
     var parseOptions = require_parse_options();
     var { compareIdentifiers } = require_identifiers();
@@ -48656,7 +59268,7 @@ var require_semver = __commonJS({
 });
 
 // node_modules/bullmq/node_modules/semver/functions/parse.js
-var require_parse = __commonJS({
+var require_parse2 = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/parse.js"(exports2, module2) {
     "use strict";
     var SemVer = require_semver();
@@ -48681,7 +59293,7 @@ var require_parse = __commonJS({
 var require_valid = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/valid.js"(exports2, module2) {
     "use strict";
-    var parse = require_parse();
+    var parse = require_parse2();
     var valid = (version, options) => {
       const v = parse(version, options);
       return v ? v.version : null;
@@ -48694,7 +59306,7 @@ var require_valid = __commonJS({
 var require_clean = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/clean.js"(exports2, module2) {
     "use strict";
-    var parse = require_parse();
+    var parse = require_parse2();
     var clean = (version, options) => {
       const s = parse(version.trim().replace(/^[=v]+/, ""), options);
       return s ? s.version : null;
@@ -48731,7 +59343,7 @@ var require_inc = __commonJS({
 var require_diff = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/diff.js"(exports2, module2) {
     "use strict";
-    var parse = require_parse();
+    var parse = require_parse2();
     var diff = (version1, version2) => {
       const v1 = parse(version1, null, true);
       const v2 = parse(version2, null, true);
@@ -48805,7 +59417,7 @@ var require_patch = __commonJS({
 var require_prerelease = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/prerelease.js"(exports2, module2) {
     "use strict";
-    var parse = require_parse();
+    var parse = require_parse2();
     var prerelease = (version, options) => {
       const parsed = parse(version, options);
       return parsed && parsed.prerelease.length ? parsed.prerelease : null;
@@ -48993,7 +59605,7 @@ var require_coerce = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/coerce.js"(exports2, module2) {
     "use strict";
     var SemVer = require_semver();
-    var parse = require_parse();
+    var parse = require_parse2();
     var { safeRe: re2, t } = require_re();
     var coerce = (version, options) => {
       if (version instanceof SemVer) {
@@ -49011,12 +59623,12 @@ var require_coerce = __commonJS({
         match = version.match(options.includePrerelease ? re2[t.COERCEFULL] : re2[t.COERCE]);
       } else {
         const coerceRtlRegex = options.includePrerelease ? re2[t.COERCERTLFULL] : re2[t.COERCERTL];
-        let next;
-        while ((next = coerceRtlRegex.exec(version)) && (!match || match.index + match[0].length !== version.length)) {
-          if (!match || next.index + next[0].length !== match.index + match[0].length) {
-            match = next;
+        let next2;
+        while ((next2 = coerceRtlRegex.exec(version)) && (!match || match.index + match[0].length !== version.length)) {
+          if (!match || next2.index + next2[0].length !== match.index + match[0].length) {
+            match = next2;
           }
-          coerceRtlRegex.lastIndex = next.index + next[1].length + next[2].length;
+          coerceRtlRegex.lastIndex = next2.index + next2[1].length + next2[2].length;
         }
         coerceRtlRegex.lastIndex = -1;
       }
@@ -49038,8 +59650,8 @@ var require_coerce = __commonJS({
 var require_truncate = __commonJS({
   "node_modules/bullmq/node_modules/semver/functions/truncate.js"(exports2, module2) {
     "use strict";
-    var parse = require_parse();
-    var constants = require_constants();
+    var parse = require_parse2();
+    var constants = require_constants2();
     var SemVer = require_semver();
     var truncate = (version, truncation, options) => {
       if (!constants.RELEASE_TYPES.includes(truncation)) {
@@ -49272,7 +59884,7 @@ var require_range = __commonJS({
       tildeTrimReplace,
       caretTrimReplace
     } = require_re();
-    var { FLAG_INCLUDE_PRERELEASE, FLAG_LOOSE } = require_constants();
+    var { FLAG_INCLUDE_PRERELEASE, FLAG_LOOSE } = require_constants2();
     var BUILDSTRIPRE = new RegExp(src[t.BUILD], "g");
     var isNullSet = (c) => c.value === "<0.0.0-0";
     var isAny = (c) => c.value === "";
@@ -50091,10 +60703,10 @@ var require_semver2 = __commonJS({
   "node_modules/bullmq/node_modules/semver/index.js"(exports2, module2) {
     "use strict";
     var internalRe = require_re();
-    var constants = require_constants();
+    var constants = require_constants2();
     var SemVer = require_semver();
     var identifiers = require_identifiers();
-    var parse = require_parse();
+    var parse = require_parse2();
     var valid = require_valid();
     var clean = require_clean();
     var inc = require_inc();
@@ -50841,7 +61453,7 @@ var require_waiting_error = __commonJS({
 });
 
 // node_modules/bullmq/dist/cjs/classes/errors/index.js
-var require_errors = __commonJS({
+var require_errors2 = __commonJS({
   "node_modules/bullmq/dist/cjs/classes/errors/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -51333,9 +61945,9 @@ var require_node_gyp_build = __commonJS({
     }
     function parseTags(file) {
       var arr = file.split(".");
-      var extension = arr.pop();
+      var extension2 = arr.pop();
       var tags = { file, specificity: 0 };
-      if (extension !== "node") return;
+      if (extension2 !== "node") return;
       for (var i = 0; i < arr.length; i++) {
         var tag = arr[i];
         if (tag === "node" || tag === "electron" || tag === "node-webkit") {
@@ -51814,16 +62426,16 @@ var require_node2 = __commonJS({
             if (value == 114) {
               return recordDefinition(src[position$1++] & 63);
             } else {
-              let extension = currentExtensions[value];
-              if (extension) {
-                if (extension.read) {
+              let extension2 = currentExtensions[value];
+              if (extension2) {
+                if (extension2.read) {
                   position$1++;
-                  return extension.read(read());
-                } else if (extension.noBuffer) {
+                  return extension2.read(read());
+                } else if (extension2.noBuffer) {
                   position$1++;
-                  return extension();
+                  return extension2();
                 } else
-                  return extension(src.subarray(position$1, ++position$1));
+                  return extension2(src.subarray(position$1, ++position$1));
               } else
                 throw new Error("Unknown extension " + value);
             }
@@ -52529,11 +63141,11 @@ var require_node2 = __commonJS({
       referenceMap = null;
       currentStructures = null;
     }
-    function addExtension$1(extension) {
-      if (extension.unpack)
-        currentExtensions[extension.type] = extension.unpack;
+    function addExtension$1(extension2) {
+      if (extension2.unpack)
+        currentExtensions[extension2.type] = extension2.unpack;
       else
-        currentExtensions[extension.type] = extension;
+        currentExtensions[extension2.type] = extension2;
     }
     var mult10 = new Array(147);
     for (let i = 0; i < 256; i++) {
@@ -52992,14 +63604,14 @@ var require_node2 = __commonJS({
                 for (let i = 0, l = extensions.length; i < l; i++) {
                   let extensionClass = extensionClasses[i];
                   if (value instanceof extensionClass) {
-                    let extension = extensions[i];
-                    if (extension.write) {
-                      if (extension.type) {
+                    let extension2 = extensions[i];
+                    if (extension2.write) {
+                      if (extension2.type) {
                         target[position++] = 212;
-                        target[position++] = extension.type;
+                        target[position++] = extension2.type;
                         target[position++] = 0;
                       }
-                      let writeResult = extension.write.call(this, value);
+                      let writeResult = extension2.write.call(this, value);
                       if (writeResult === value) {
                         if (Array.isArray(value)) {
                           packArray(value);
@@ -53017,7 +63629,7 @@ var require_node2 = __commonJS({
                     target = null;
                     let result;
                     try {
-                      result = extension.pack.call(this, value, (size) => {
+                      result = extension2.pack.call(this, value, (size) => {
                         target = currentTarget;
                         currentTarget = null;
                         position += size;
@@ -53040,7 +63652,7 @@ var require_node2 = __commonJS({
                     if (result) {
                       if (result.length + position > safeEnd)
                         makeRoom(result.length + position);
-                      position = writeExtensionData(result, target, position, extension.type);
+                      position = writeExtensionData(result, target, position, extension2.type);
                     }
                     return;
                   }
@@ -53601,16 +64213,16 @@ var require_node2 = __commonJS({
         pack2(writeStrings[1]);
       }
     }
-    function addExtension(extension) {
-      if (extension.Class) {
-        if (!extension.pack && !extension.write)
+    function addExtension(extension2) {
+      if (extension2.Class) {
+        if (!extension2.pack && !extension2.write)
           throw new Error("Extension has no pack or write function");
-        if (extension.pack && !extension.type)
+        if (extension2.pack && !extension2.type)
           throw new Error("Extension has no type (numeric code to identify the extension)");
-        extensionClasses.unshift(extension.Class);
-        extensions.unshift(extension);
+        extensionClasses.unshift(extension2.Class);
+        extensions.unshift(extension2);
       }
-      addExtension$1(extension);
+      addExtension$1(extension2);
     }
     function prepareStructures(structures, packr) {
       structures.isCompatible = (existingStructures) => {
@@ -53797,7 +64409,7 @@ var require_node2 = __commonJS({
 });
 
 // node_modules/bullmq/dist/cjs/version.js
-var require_version = __commonJS({
+var require_version2 = __commonJS({
   "node_modules/bullmq/dist/cjs/version.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -53821,8 +64433,8 @@ var require_scripts = __commonJS({
     var pack = packer.pack;
     var enums_1 = require_enums();
     var utils_1 = require_utils2();
-    var version_1 = require_version();
-    var errors_1 = require_errors();
+    var version_1 = require_version2();
+    var errors_1 = require_errors2();
     var GET_JOBS_MAX_BACKFILL_ITERATIONS = 5;
     var Scripts = class {
       constructor(queue) {
@@ -59562,7 +70174,7 @@ var require_redis_errors = __commonJS({
 });
 
 // node_modules/cluster-key-slot/lib/index.js
-var require_lib = __commonJS({
+var require_lib3 = __commonJS({
   "node_modules/cluster-key-slot/lib/index.js"(exports2, module2) {
     var lookup2 = [
       0,
@@ -59949,7 +70561,7 @@ var require_Command = __commonJS({
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
     var commands_1 = require_built();
-    var calculateSlot = require_lib();
+    var calculateSlot = require_lib3();
     var standard_as_callback_1 = require_built2();
     var utils_1 = require_utils();
     var argumentParsers_1 = require_argumentParsers();
@@ -60421,7 +71033,7 @@ var require_autoPipelining = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     exports2.executeWithAutoPipelining = exports2.getFirstValueInFlattenedArray = exports2.shouldUseAutoPipelining = exports2.notAllowedAutoPipelineCommands = exports2.kCallbacks = exports2.kExec = void 0;
     var lodash_1 = require_lodash();
-    var calculateSlot = require_lib();
+    var calculateSlot = require_lib3();
     var standard_as_callback_1 = require_built2();
     var commands_1 = require_built();
     exports2.kExec = /* @__PURE__ */ Symbol("exec");
@@ -60740,7 +71352,7 @@ var require_Pipeline = __commonJS({
   "node_modules/ioredis/built/Pipeline.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
-    var calculateSlot = require_lib();
+    var calculateSlot = require_lib3();
     var commands_1 = require_built();
     var standard_as_callback_1 = require_built2();
     var util_1 = require("util");
@@ -62240,7 +72852,7 @@ var require_ClusterSubscriberGroup = __commonJS({
     Object.defineProperty(exports2, "__esModule", { value: true });
     var utils_1 = require_utils();
     var util_1 = require_util();
-    var calculateSlot = require_lib();
+    var calculateSlot = require_lib3();
     var ShardedSubscriber_1 = require_ShardedSubscriber();
     var debug = (0, utils_1.Debug)("cluster:subscriberGroup");
     var ClusterSubscriberGroup = class _ClusterSubscriberGroup {
@@ -63888,7 +74500,7 @@ var require_MaxRetriesPerRequestError = __commonJS({
 });
 
 // node_modules/ioredis/built/errors/index.js
-var require_errors2 = __commonJS({
+var require_errors3 = __commonJS({
   "node_modules/ioredis/built/errors/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -64565,7 +75177,7 @@ var require_event_handler = __commonJS({
     exports2.readyHandler = exports2.errorHandler = exports2.closeHandler = exports2.connectHandler = void 0;
     var redis_errors_1 = require_redis_errors();
     var Command_1 = require_Command();
-    var errors_1 = require_errors2();
+    var errors_1 = require_errors3();
     var utils_1 = require_utils();
     var DataHandler_1 = require_DataHandler();
     var debug = (0, utils_1.Debug)("connection");
@@ -75698,7 +86310,7 @@ var require_redis_connection = __commonJS({
     var ioredis_1 = require_built3();
     var utils_1 = require_utils();
     var utils_2 = require_utils2();
-    var version_1 = require_version();
+    var version_1 = require_version2();
     var scripts = require_scripts2();
     var ioredis_client_1 = require_ioredis_client();
     var connection_closed_error_1 = require_connection_closed_error();
@@ -80682,8 +91294,8 @@ var require_luxon = __commonJS({
       if (arr.length === 0) {
         return void 0;
       }
-      return arr.reduce((best, next) => {
-        const pair = [by(next), next];
+      return arr.reduce((best, next2) => {
+        const pair = [by(next2), next2];
         if (!best) {
           return pair;
         } else if (compare(best[0], pair[0]) === best[0]) {
@@ -81354,11 +91966,11 @@ var require_luxon = __commonJS({
     }
     function combineExtractors(...extractors) {
       return (m) => extractors.reduce(([mergedVals, mergedZone, cursor], ex) => {
-        const [val, zone, next] = ex(m, cursor);
+        const [val, zone, next2] = ex(m, cursor);
         return [{
           ...mergedVals,
           ...val
-        }, zone || mergedZone, next];
+        }, zone || mergedZone, next2];
       }, [{}, null, 1]).slice(0, 2);
     }
     function parse(s2, ...patterns) {
@@ -82652,9 +93264,9 @@ var require_luxon = __commonJS({
           s: s2
         } = this, i = 0;
         while (s2 < this.e) {
-          const added = sorted[i] || this.e, next = +added > +this.e ? this.e : added;
-          results.push(_Interval.fromDateTimes(s2, next));
-          s2 = next;
+          const added = sorted[i] || this.e, next2 = +added > +this.e ? this.e : added;
+          results.push(_Interval.fromDateTimes(s2, next2));
+          s2 = next2;
           i += 1;
         }
         return results;
@@ -82672,13 +93284,13 @@ var require_luxon = __commonJS({
         }
         let {
           s: s2
-        } = this, idx = 1, next;
+        } = this, idx = 1, next2;
         const results = [];
         while (s2 < this.e) {
           const added = this.start.plus(dur.mapUnits((x) => x * idx));
-          next = +added > +this.e ? this.e : added;
-          results.push(_Interval.fromDateTimes(s2, next));
-          s2 = next;
+          next2 = +added > +this.e ? this.e : added;
+          results.push(_Interval.fromDateTimes(s2, next2));
+          s2 = next2;
           idx += 1;
         }
         return results;
@@ -86537,7 +97149,7 @@ var require_expression = __commonJS({
       this._hasIterated = true;
       return currentDate;
     };
-    CronExpression.prototype.next = function next() {
+    CronExpression.prototype.next = function next2() {
       var schedule = this._findSchedule();
       if (this._isIterator) {
         return {
@@ -87104,16 +97716,16 @@ var require_job_scheduler = __commonJS({
       async removeJobScheduler(jobSchedulerId) {
         return this.scripts.removeJobScheduler(jobSchedulerId);
       }
-      async getSchedulerData(client, key, next) {
+      async getSchedulerData(client, key, next2) {
         const jobData = await client.hgetall(this.toKey("repeat:" + key));
-        return this.transformSchedulerData(key, jobData, next);
+        return this.transformSchedulerData(key, jobData, next2);
       }
-      transformSchedulerData(key, jobData, next) {
+      transformSchedulerData(key, jobData, next2) {
         if (jobData && Object.keys(jobData).length > 0) {
           const jobSchedulerData = {
             key,
             name: jobData.name,
-            next
+            next: next2
           };
           if (jobData.ic) {
             jobSchedulerData.iterationCount = parseInt(jobData.ic);
@@ -87145,10 +97757,10 @@ var require_job_scheduler = __commonJS({
           return jobSchedulerData;
         }
         if (key.includes(":")) {
-          return this.keyToData(key, next);
+          return this.keyToData(key, next2);
         }
       }
-      keyToData(key, next) {
+      keyToData(key, next2) {
         const data = key.split(":");
         const pattern = data.slice(4).join(":") || null;
         return {
@@ -87158,7 +97770,7 @@ var require_job_scheduler = __commonJS({
           endDate: parseInt(data[2]) || null,
           tz: data[3] || null,
           pattern,
-          next
+          next: next2
         };
       }
       /**
@@ -87184,8 +97796,8 @@ var require_job_scheduler = __commonJS({
         return exists === 1;
       }
       async getScheduler(id) {
-        const [rawJobData, next] = await this.scripts.getJobScheduler(id);
-        return this.transformSchedulerData(id, rawJobData ? (0, utils_1.array2obj)(rawJobData) : null, next ? parseInt(next) : null);
+        const [rawJobData, next2] = await this.scripts.getJobScheduler(id);
+        return this.transformSchedulerData(id, rawJobData ? (0, utils_1.array2obj)(rawJobData) : null, next2 ? parseInt(next2) : null);
       }
       getTemplateFromJSON(rawData, rawOpts) {
         const template = {};
@@ -88235,7 +98847,7 @@ var require_repeat = __commonJS({
         });
         return this.scripts.removeRepeatable(legacyRepeatJobId, "", repeatJobKey);
       }
-      async getRepeatableData(client, key, next) {
+      async getRepeatableData(client, key, next2) {
         const jobData = await client.hgetall(this.toKey("repeat:" + key));
         if (jobData) {
           return {
@@ -88245,12 +98857,12 @@ var require_repeat = __commonJS({
             tz: jobData.tz || null,
             pattern: jobData.pattern || null,
             every: jobData.every || null,
-            next
+            next: next2
           };
         }
-        return this.keyToData(key, next);
+        return this.keyToData(key, next2);
       }
-      keyToData(key, next) {
+      keyToData(key, next2) {
         const data = key.split(":");
         const pattern = data.slice(4).join(":") || null;
         return {
@@ -88260,7 +98872,7 @@ var require_repeat = __commonJS({
           endDate: parseInt(data[2]) || null,
           tz: data[3] || null,
           pattern,
-          next
+          next: next2
         };
       }
       async getRepeatableJobs(start = 0, end = -1, asc = false) {
@@ -88331,7 +98943,7 @@ var require_queue = __commonJS({
     var repeat_1 = require_repeat();
     var enums_1 = require_enums();
     var job_scheduler_1 = require_job_scheduler();
-    var version_1 = require_version();
+    var version_1 = require_version2();
     var utils_1 = require_utils2();
     var Queue2 = class extends queue_getters_1.QueueGetters {
       constructor(name, opts, Connection) {
@@ -89209,7 +99821,7 @@ var require_worker = __commonJS({
     var ioredis_client_1 = require_ioredis_client();
     var sandbox_1 = require_sandbox();
     var async_fifo_queue_1 = require_async_fifo_queue();
-    var errors_1 = require_errors();
+    var errors_1 = require_errors2();
     var enums_1 = require_enums();
     var job_scheduler_1 = require_job_scheduler();
     var lock_manager_1 = require_lock_manager();
@@ -90027,7 +100639,7 @@ var require_classes = __commonJS({
     tslib_1.__exportStar(require_child(), exports2);
     tslib_1.__exportStar(require_child_pool(), exports2);
     tslib_1.__exportStar(require_child_processor(), exports2);
-    tslib_1.__exportStar(require_errors(), exports2);
+    tslib_1.__exportStar(require_errors2(), exports2);
     tslib_1.__exportStar(require_flow_producer(), exports2);
     tslib_1.__exportStar(require_ioredis_client(), exports2);
     tslib_1.__exportStar(require_node_redis_client(), exports2);
@@ -90321,7 +100933,7 @@ var require_telemetry = __commonJS({
 });
 
 // node_modules/bullmq/dist/cjs/interfaces/receiver.js
-var require_receiver = __commonJS({
+var require_receiver2 = __commonJS({
   "node_modules/bullmq/dist/cjs/interfaces/receiver.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -90367,7 +100979,7 @@ var require_interfaces = __commonJS({
     tslib_1.__exportStar(require_sandboxed_options(), exports2);
     tslib_1.__exportStar(require_worker_options(), exports2);
     tslib_1.__exportStar(require_telemetry(), exports2);
-    tslib_1.__exportStar(require_receiver(), exports2);
+    tslib_1.__exportStar(require_receiver2(), exports2);
   }
 });
 
@@ -90513,11 +101125,11 @@ __export(server_exports, {
 });
 module.exports = __toCommonJS(server_exports);
 var import_dotenv = __toESM(require_main(), 1);
-var import_express17 = __toESM(require("express"), 1);
+var import_express18 = __toESM(require("express"), 1);
 var import_cors = __toESM(require("cors"), 1);
 var import_path110 = __toESM(require("path"), 1);
 var import_fs2 = __toESM(require("fs"), 1);
-var import_crypto12 = __toESM(require("crypto"), 1);
+var import_crypto13 = __toESM(require("crypto"), 1);
 var import_url = require("url");
 init_ai();
 
@@ -91040,13 +101652,13 @@ init_billing();
 
 // routes/library.ts
 var import_express3 = require("express");
-var import_crypto3 = __toESM(require("crypto"), 1);
+var import_crypto4 = __toESM(require("crypto"), 1);
 init_db();
 init_store();
 init_deleteAccount();
 var text2 = (value, fallback = "") => typeof value === "string" && value ? value : fallback;
 var asJson = (value) => value === void 0 || value === null ? null : typeof value === "string" ? value : JSON.stringify(value);
-var newId = (given) => typeof given === "string" && /^[\w-]{1,100}$/.test(given) ? given : import_crypto3.default.randomUUID();
+var newId = (given) => typeof given === "string" && /^[\w-]{1,100}$/.test(given) ? given : import_crypto4.default.randomUUID();
 var PROJECT_SUMMARY = `id, title, genre, language, current_page AS "currentPage", art_style AS "artStyle", hero_id AS "heroId", friend_id AS "friendId",
     villain_id AS "villainId", is_global AS "isGlobal", created_at AS "createdAt", updated_at AS "updatedAt"`;
 var PROJECT = `${PROJECT_SUMMARY}, comic_faces AS "comicFaces", story_html AS "storyHtml"`;
@@ -91280,7 +101892,7 @@ var import_express4 = require("express");
 init_db();
 var router = (0, import_express4.Router)();
 var apiKeyStore = /* @__PURE__ */ new Map();
-async function validateApiKey(req, res, next) {
+async function validateApiKey(req, res, next2) {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
     return res.status(401).json({ error: "Missing API key. Send Authorization: Bearer <key>" });
@@ -91292,17 +101904,17 @@ async function validateApiKey(req, res, next) {
   }
   record.lastUsedAt = (/* @__PURE__ */ new Date()).toISOString();
   req.apiKey = record;
-  next();
+  next2();
 }
 var apiCallCounts = /* @__PURE__ */ new Map();
-function apiKeyRateLimit(req, res, next) {
+function apiKeyRateLimit(req, res, next2) {
   const record = req.apiKey;
-  if (!record) return next();
+  if (!record) return next2();
   const now = Date.now();
   const entry = apiCallCounts.get(record.key);
   if (!entry || now - entry.windowStart > 6e4) {
     apiCallCounts.set(record.key, { count: 1, windowStart: now });
-    return next();
+    return next2();
   }
   entry.count++;
   if (entry.count > record.rateLimit) {
@@ -91314,7 +101926,7 @@ function apiKeyRateLimit(req, res, next) {
       retryAfter: Math.ceil((entry.windowStart + 6e4 - now) / 1e3)
     });
   }
-  next();
+  next2();
 }
 router.use(validateApiKey);
 router.use(apiKeyRateLimit);
@@ -91441,7 +102053,7 @@ var v1_default = router;
 
 // routes/stories.ts
 var import_express5 = require("express");
-var import_crypto4 = __toESM(require("crypto"), 1);
+var import_crypto5 = __toESM(require("crypto"), 1);
 
 // studio/story.ts
 var PATHS = ["a", "b"];
@@ -91612,7 +102224,7 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
     return sendFile(res, rows[0]);
   }));
   router12.use(requireUser);
-  router12.param("id", (_req, res, next, id) => isUuid(id) ? next() : notFound(res));
+  router12.param("id", (_req, res, next2, id) => isUuid(id) ? next2() : notFound(res));
   router12.get("/", withDb(async (db, req, res) => {
     const { rows } = await db.query(
       "SELECT id, title, revision, updated_at, share_token IS NOT NULL AS shared FROM comics WHERE owner_email = $1 ORDER BY updated_at DESC LIMIT $2",
@@ -91665,7 +102277,7 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
     return rowCount ? res.json({ deleted: true }) : notFound(res);
   }));
   router12.put("/:id/share", withDb(async (db, req, res) => {
-    const token = req.body?.on === true ? import_crypto4.default.randomBytes(24).toString("base64url") : null;
+    const token = req.body?.on === true ? import_crypto5.default.randomBytes(24).toString("base64url") : null;
     const { rows } = await db.query(
       "UPDATE comics SET share_token = CASE WHEN $3::text IS NULL THEN NULL ELSE COALESCE(share_token, $3::text) END WHERE id = $1 AND owner_email = $2 RETURNING share_token",
       [req.params.id, owner(req), token]
@@ -91715,7 +102327,7 @@ var createStoriesRouter = ({ getPool, requireUser }) => {
 var import_express6 = require("express");
 var UUID2 = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var CUT_OFF = "10 minutes";
-var KEPT_FOR = "7 days";
+var KEPT_FOR2 = "7 days";
 var createKeptDrawings = ({ getPool, refund }) => {
   const quietly = async (what, work) => {
     try {
@@ -91731,7 +102343,7 @@ var createKeptDrawings = ({ getPool, refund }) => {
              WHERE status = 'drawing' AND created_at < NOW() - INTERVAL '${CUT_OFF}' RETURNING owner_email, tokens`
     );
     for (const { owner_email, tokens } of rows) if (tokens) await refund(owner_email, tokens);
-    await db.query(`DELETE FROM kept_drawings WHERE created_at < NOW() - INTERVAL '${KEPT_FOR}'`);
+    await db.query(`DELETE FROM kept_drawings WHERE created_at < NOW() - INTERVAL '${KEPT_FOR2}'`);
   };
   return {
     /** Notes that a drawing is being made. False when this one was already asked for, so it is not made or paid for twice. */
@@ -91777,7 +102389,7 @@ var createKeptDrawings = ({ getPool, refund }) => {
       router12.get("/:id", withDb(async (db, id, email, res) => {
         const find = async () => (await db.query(
           `SELECT status, mime_type, bytes, error, refunded, status = 'drawing' AND created_at < NOW() - INTERVAL '${CUT_OFF}' AS late
-                     FROM kept_drawings WHERE id = $1 AND owner_email = LOWER($2) AND created_at > NOW() - INTERVAL '${KEPT_FOR}'`,
+                     FROM kept_drawings WHERE id = $1 AND owner_email = LOWER($2) AND created_at > NOW() - INTERVAL '${KEPT_FOR2}'`,
           [id, email]
         )).rows[0];
         let found = await find();
@@ -91800,7 +102412,7 @@ var createKeptDrawings = ({ getPool, refund }) => {
 
 // routes/classroom.ts
 var import_express7 = require("express");
-var import_crypto5 = __toESM(require("crypto"), 1);
+var import_crypto6 = __toESM(require("crypto"), 1);
 init_db();
 var router2 = (0, import_express7.Router)();
 var handle = (work) => async (req, res) => {
@@ -91815,7 +102427,7 @@ var handle = (work) => async (req, res) => {
 };
 var CLASSROOM = `c.id, c.teacher_id AS "teacherId", c.class_name AS "className", c.subject, c.grade_level AS "gradeLevel", c.max_students AS "maxStudents",
     c.status, c.created_at AS "createdAt", (SELECT COUNT(*)::int FROM classroom_members m WHERE m.classroom_id = c.id AND m.role = 'student') AS "studentCount"`;
-var newCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[import_crypto5.default.randomInt(31)]).join("");
+var newCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[import_crypto6.default.randomInt(31)]).join("");
 router2.post("/create", handle(async (db, req, res) => {
   const { className, subject, gradeLevel } = req.body || {};
   if (!className) return res.status(400).json({ error: "className required" });
@@ -91906,16 +102518,16 @@ init_admin_analytics();
 init_admin_characters();
 
 // adminLogin.ts
-var import_crypto10 = __toESM(require("crypto"), 1);
+var import_crypto11 = __toESM(require("crypto"), 1);
 var MIN_PASSWORD_LENGTH = 12;
 var RETIRED_PASSWORD_SHA256 = "d1963dc7f323921112832712c66df9de811c3939b288796feef9aaee7d78b37d";
-var sha2562 = (text4) => import_crypto10.default.createHash("sha256").update(text4).digest();
+var sha2562 = (text4) => import_crypto11.default.createHash("sha256").update(text4).digest();
 var isRetiredPassword = (password) => sha2562(password).toString("hex") === RETIRED_PASSWORD_SHA256;
 var matchesConfiguredAdmin = (username, password, env2 = process.env) => {
   const configured = env2.ADMIN_LOGIN_PASSWORD || "";
   if (configured.length < MIN_PASSWORD_LENGTH || isRetiredPassword(configured)) return false;
   const admins = (env2.ADMIN_EMAIL || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return admins.includes(username.trim().toLowerCase()) && import_crypto10.default.timingSafeEqual(sha2562(password), sha2562(configured));
+  return admins.includes(username.trim().toLowerCase()) && import_crypto11.default.timingSafeEqual(sha2562(password), sha2562(configured));
 };
 
 // storyCast.ts
@@ -91939,7 +102551,7 @@ init_admin_constants();
 init_rateLimit();
 
 // middleware/security.ts
-function securityHeaders(req, res, next) {
+function securityHeaders(req, res, next2) {
   res.set("X-Content-Type-Options", "nosniff");
   res.set("X-Frame-Options", "DENY");
   res.set("X-XSS-Protection", "1; mode=block");
@@ -91949,7 +102561,7 @@ function securityHeaders(req, res, next) {
   if (isSecure) {
     res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   }
-  next();
+  next2();
 }
 var MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
@@ -91993,7 +102605,7 @@ var logger = {
   warn: (msg, meta) => log("warn", msg, meta),
   error: (msg, meta) => log("error", msg, meta),
   // Express request logging middleware
-  requestMiddleware(req, res, next) {
+  requestMiddleware(req, res, next2) {
     const start = Date.now();
     const requestId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     req.requestId = requestId;
@@ -92009,7 +102621,7 @@ var logger = {
         latencyMs: latency
       });
     });
-    next();
+    next2();
   }
 };
 
@@ -92059,6 +102671,7 @@ var ErrorTracker = class {
       method: req.method
     });
     const statusCode = err.statusCode || err.status || 500;
+    if (statusCode >= 500) res.locals.problem = err.message;
     res.status(statusCode).json({
       error: statusCode === 500 ? "Internal server error" : err.message,
       requestId: req.requestId
@@ -92066,6 +102679,109 @@ var ErrorTracker = class {
   }
 };
 var errorTracker = new ErrorTracker();
+
+// middleware/watchAnswers.ts
+var import_functions = __toESM(require_functions(), 1);
+init_alerts();
+function watchAnswers(req, res, next2) {
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode >= 500) res.locals.problem ||= body?.error;
+    return json(body);
+  };
+  (0, import_functions.waitUntil)(new Promise((done) => {
+    res.on("finish", async () => {
+      const status = res.statusCode;
+      if (status >= 500) {
+        const said = typeof res.locals.problem === "string" ? res.locals.problem : `It answered with error ${status}`;
+        await reportProblem({ what: said, where: `${req.method} ${tidyPath(req.originalUrl)}`, emailAfter: status === 504 ? 3 : 1 });
+      }
+      done();
+    });
+    res.on("close", () => {
+      if (!res.writableFinished) done();
+    });
+  }));
+  next2();
+}
+
+// server.ts
+init_alerts();
+
+// routes/numbers.ts
+var import_express17 = require("express");
+init_alerts();
+init_db();
+
+// visitPages.ts
+var VISIT_PAGES = ["home", "pricing", "studio", "read", "signup", "login", "forgot", "reset", "privacy", "terms", "cookies", "dmca"];
+
+// routes/numbers.ts
+var ZONE = "America/New_York";
+var localDay = (column) => `(${column} AT TIME ZONE '${ZONE}')::date`;
+var BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|monitor|curl|python|^$/i;
+var RANGES = [7, 30, 90];
+var addTo = (what) => getDbPool().query(
+  `INSERT INTO daily_counts AS c (day, what, total) VALUES (${localDay("NOW()")}, $1, 1) ON CONFLICT (day, what) DO UPDATE SET total = c.total + 1`,
+  [what]
+);
+function createVisitRouter(isAdminCaller) {
+  const router12 = (0, import_express17.Router)();
+  router12.post("/visit", async (req, res) => {
+    const { page, arrived } = req.body || {};
+    try {
+      const counts = VISIT_PAGES.includes(page) && getDbPool() && !BOT.test(req.get("user-agent") || "") && !await isAdminCaller(req);
+      if (counts) {
+        await addTo(`page:${page}`);
+        if (arrived === true) await addTo("visits");
+      }
+    } catch (e) {
+      console.warn("[numbers] A visit was not counted:", e.message);
+    }
+    res.status(204).end();
+  });
+  router12.post("/problem", async (req, res) => {
+    const { what, page, crashed } = req.body || {};
+    if (typeof what === "string" && what.trim() && !BOT.test(req.get("user-agent") || "")) {
+      await reportProblem({ what, where: `Page ${tidyPath(typeof page === "string" ? page : "")}`, fromBrowser: true, emailAfter: crashed === true ? 1 : 3 });
+    }
+    res.status(204).end();
+  });
+  return router12;
+}
+var adminNumbersRouter = (0, import_express17.Router)();
+adminNumbersRouter.get("/numbers", async (req, res) => {
+  const pool = getDbPool();
+  if (!pool) return res.status(503).json({ error: "There is no database to read from." });
+  const range = RANGES.includes(Number(req.query.days)) ? Number(req.query.days) : 30;
+  const since = `${localDay("NOW()")} - ${range - 1}`;
+  const perDay = (from, column, where = "TRUE") => `SELECT ${localDay(column)} AS day, COUNT(*)::int AS n FROM ${from} WHERE ${where} AND ${localDay(column)} >= ${since} GROUP BY 1`;
+  try {
+    const [days, pages, problems, start] = await Promise.all([
+      pool.query(`
+                SELECT to_char(d.day, 'YYYY-MM-DD') AS day, COALESCE(v.total, 0) AS visits, COALESCE(u.n, 0) AS signups, COALESCE(c.n, 0) AS comics, COALESCE(p.n, 0) AS purchases
+                FROM (SELECT generate_series(${since}, ${localDay("NOW()")}, '1 day')::date AS day) d
+                LEFT JOIN daily_counts v ON v.day = d.day AND v.what = 'visits'
+                LEFT JOIN (${perDay("users", "created_at")}) u ON u.day = d.day
+                LEFT JOIN (${perDay("comics c", "c.created_at", "EXISTS (SELECT 1 FROM comic_files f WHERE f.comic_id = c.id AND f.mime_type LIKE 'image/%')")}) c ON c.day = d.day
+                LEFT JOIN (${perDay("redeemed_payments", "created_at", "reversed_at IS NULL")}) p ON p.day = d.day
+                ORDER BY d.day`),
+      pool.query(`SELECT substr(what, 6) AS page, SUM(total)::int AS views FROM daily_counts WHERE what LIKE 'page:%' AND day >= ${since} GROUP BY 1 ORDER BY 2 DESC`),
+      pool.query(`SELECT id, what, place, from_browser, times, first_at, last_at, emailed_at FROM problems WHERE last_at > NOW() - INTERVAL '30 days' ORDER BY from_browser, last_at DESC LIMIT 50`),
+      pool.query(`SELECT to_char(MIN(day), 'YYYY-MM-DD') AS day FROM daily_counts WHERE what = 'visits'`)
+    ]);
+    return res.json({
+      days: days.rows,
+      pages: pages.rows,
+      countingSince: start.rows[0]?.day || null,
+      problems: problems.rows.map((p) => ({ id: p.id, what: p.what, where: p.place, fromBrowser: p.from_browser, times: p.times, firstAt: p.first_at, lastAt: p.last_at, emailed: !!p.emailed_at })),
+      alerts: { on: alertsOn(), to: alertAddress() }
+    });
+  } catch (e) {
+    console.error("[numbers] Could not be read:", e.message);
+    return res.status(500).json({ error: "The numbers could not be read." });
+  }
+});
 
 // middleware/jobQueue.ts
 var JobQueue = class {
@@ -92218,7 +102934,7 @@ jobQueue.on("moderate-content", async (payload) => {
 var import_bullmq = __toESM(require_cjs(), 1);
 
 // jobs/processor.ts
-var import_crypto11 = __toESM(require("crypto"), 1);
+var import_crypto12 = __toESM(require("crypto"), 1);
 init_db();
 var PANEL_PREVIEW_URLS = [
   "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?auto=format&fit=crop&q=80&w=300",
@@ -92297,7 +103013,7 @@ async function processCoverJob(pool, data) {
 async function processAudioJob(pool, data) {
   const { jobId, assetId, payload } = data;
   const { text: text4, voiceId, projectId, parentContentId } = payload;
-  const unitId = data.requestId || import_crypto11.default.randomUUID();
+  const unitId = data.requestId || import_crypto12.default.randomUUID();
   await pool.query(
     `UPDATE narration_jobs
          SET status = 'Completed', resultBindingIds = $1
@@ -92399,7 +103115,7 @@ if (!process.env.VERCEL) {
     console.error("\u26A0\uFE0F UNHANDLED PROMISE REJECTION:", reason);
   });
 }
-var app = (0, import_express17.default)();
+var app = (0, import_express18.default)();
 if (process.env.VERCEL) app.set("trust proxy", true);
 var _filename = "";
 var _dirname = "";
@@ -92896,7 +103612,7 @@ jobQueue.on("generate-image", async (data) => {
 jobQueue.on("generate-audio", async (data) => {
   const { jobId, requestId, assetId, payload } = data;
   const { text: text4, voiceId, projectId, parentContentId } = payload;
-  const unitId = requestId || import_crypto12.default.randomUUID();
+  const unitId = requestId || import_crypto13.default.randomUUID();
   const job = memoryDb11.narration_jobs.find((j) => j.id === jobId);
   if (job) {
     job.status = "Completed";
@@ -93013,7 +103729,7 @@ async function configureApp(app2) {
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"]
   }));
-  app2.use(import_express17.default.json({
+  app2.use(import_express18.default.json({
     limit: "50mb",
     verify: (req, _res, buf) => {
       if (req.originalUrl && req.originalUrl.startsWith("/api/webhooks/stripe")) {
@@ -93021,10 +103737,11 @@ async function configureApp(app2) {
       }
     }
   }));
-  app2.use(import_express17.default.urlencoded({ extended: true, limit: "50mb" }));
+  app2.use(import_express18.default.urlencoded({ extended: true, limit: "50mb" }));
   app2.use(securityHeaders);
   app2.use("/api/", generalLimiter);
   app2.use(logger.requestMiddleware);
+  app2.use("/api/", watchAnswers);
   const adminSession = async (authHeader) => {
     if (typeof authHeader !== "string" || !authHeader.startsWith("Bearer ")) return null;
     const token = authHeader.slice("Bearer ".length).trim();
@@ -93037,7 +103754,7 @@ async function configureApp(app2) {
     const session = memoryDb11.admin_sessions?.find((s) => s.token === token);
     return session && new Date(session.expires_at) > /* @__PURE__ */ new Date() ? session.username : null;
   };
-  const attachVerifiedIdentity = async (req, _res, next) => {
+  const attachVerifiedIdentity = async (req, _res, next2) => {
     req.verifiedEmail = "";
     try {
       const admin = await adminSession(req.headers.authorization);
@@ -93051,23 +103768,23 @@ async function configureApp(app2) {
     if (req.body && typeof req.body === "object" && "userEmail" in req.body) {
       req.body.userEmail = req.verifiedEmail || void 0;
     }
-    next();
+    next2();
   };
-  app2.use("/api/auth", (req, res, next) => req.method === "POST" ? authLimiter(req, res, next) : next(), createAuthProxy());
-  app2.use("/api/", (req, res, next) => {
-    if (req.path.startsWith("/v1/") || req.path.startsWith("/webhooks/")) return next();
-    return attachVerifiedIdentity(req, res, next);
+  app2.use("/api/auth", (req, res, next2) => req.method === "POST" ? authLimiter(req, res, next2) : next2(), createAuthProxy());
+  app2.use("/api/", (req, res, next2) => {
+    if (req.path.startsWith("/v1/") || req.path.startsWith("/webhooks/")) return next2();
+    return attachVerifiedIdentity(req, res, next2);
   });
   const refuse = (req, res) => req.identityUnavailable ? res.status(503).json({ error: "Accounts are not answering right now. Try again in a minute." }) : res.status(401).json({ error: "Authentication required" });
-  const requireUser = (req, res, next) => req.verifiedEmail ? next() : refuse(req, res);
-  const requireAccount = (req, res, next) => req.user ? next() : refuse(req, res);
+  const requireUser = (req, res, next2) => req.verifiedEmail ? next2() : refuse(req, res);
+  const requireAccount = (req, res, next2) => req.user ? next2() : refuse(req, res);
   const isAdminCaller = async (req) => !!req.isPasswordAdmin || !!req.user?.emailVerified && await isAdminUser(req.verifiedEmail);
-  const requireAdmin = async (req, res, next) => {
+  const requireAdmin = async (req, res, next2) => {
     if (!req.verifiedEmail) return refuse(req, res);
     try {
       if (await isAdminCaller(req)) {
         req.adminEmail = req.verifiedEmail;
-        return next();
+        return next2();
       }
       return res.status(403).json({ error: "Forbidden: Admin access required" });
     } catch (err) {
@@ -93076,7 +103793,7 @@ async function configureApp(app2) {
     }
   };
   function hashPassword3(password, salt) {
-    return import_crypto12.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
+    return import_crypto13.default.pbkdf2Sync(password, salt, 1e3, 64, "sha512").toString("hex");
   }
   app2.post("/api/admin/login", authLimiter, async (req, res) => {
     const { username, password } = req.body;
@@ -93098,7 +103815,7 @@ async function configureApp(app2) {
       if (!configuredAdmin && (!userResult || hashPassword3(password, userResult.salt) !== userResult.password_hash)) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
-      const token = import_crypto12.default.randomBytes(32).toString("hex");
+      const token = import_crypto13.default.randomBytes(32).toString("hex");
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3);
       if (isDatabaseConnected()) {
         const pool = getDbPool();
@@ -93126,6 +103843,8 @@ async function configureApp(app2) {
   app2.use("/api/admin", requireAdmin, admin_moderation_default);
   app2.use("/api/admin", requireAdmin, admin_system_default);
   app2.use("/api/admin", requireAdmin, admin_analytics_default);
+  app2.use("/api/admin", requireAdmin, adminNumbersRouter);
+  app2.use("/api", createVisitRouter(isAdminCaller));
   app2.use("/api/admin", requireAdmin, admin_characters_default);
   try {
     const [
@@ -93165,14 +103884,14 @@ async function configureApp(app2) {
   } catch (e) {
     console.warn("Route module bridge skipped:", e.message);
   }
-  app2.use((req, res, next) => {
+  app2.use((req, res, next2) => {
     if (process.env.NODE_ENV === "production" && !req.secure && req.headers["x-forwarded-proto"] !== "https") {
       return res.redirect(301, `https://${req.headers.host}${req.url}`);
     }
     if (req.secure || req.headers["x-forwarded-proto"] === "https") {
       res.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
     }
-    next();
+    next2();
   });
   app2.get("/robots.txt", (_req, res) => {
     res.type("text/plain").send(
@@ -93375,6 +104094,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
       return req.refunded = await refundTokens(charged.email, charged.tokens);
     } catch (e) {
       console.error(`[ai] ${charged.tokens} tokens were not given back to ${charged.email}:`, e.message);
+      await reportProblem({ what: "Someone did not get their tokens back after a failed request", where: `${req.method} ${req.path}` });
       return false;
     }
   };
@@ -93409,7 +104129,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
     }
   };
   const aiPaths = (name) => [`/api/ai/${name}`, `/api/gemini/${name}`];
-  app2.use(["/api/ai", "/api/gemini"], (req, _res, next) => {
+  app2.use(["/api/ai", "/api/gemini"], (req, _res, next2) => {
     const body = req.body;
     if (body && typeof body === "object") {
       for (const field of ["heroVisuals", "friendVisuals", "villainVisuals"]) {
@@ -93422,13 +104142,13 @@ Sitemap: https://storymenu.app/sitemap.xml`
         if (member?.look) member.look = takePhotoOutOfText(member.look).text;
       }
     }
-    next();
+    next2();
   });
-  app2.use([...aiPaths("image"), ...aiPaths("analyze-image"), "/api/leonardo/persona"], async (req, res, next) => {
+  app2.use([...aiPaths("image"), ...aiPaths("analyze-image"), "/api/leonardo/persona"], async (req, res, next2) => {
     const answered = typeof req.body?.containsMinors === "boolean" && req.baseUrl !== "/api/leonardo/persona";
     const { imageBase64, referenceImage, heroRef, friendRef, villainRef } = req.body || {};
     const photo = imageBase64 || referenceImage || [heroRef, friendRef, villainRef].some((ref) => ref?.base64 || ref?.headBase64 || ref?.clothesBase64);
-    if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
+    if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next2();
     return req.verifiedEmail ? res.status(410).json({ error: "The earlier Studio is closed. Reload the page to use the new one." }) : refuse(req, res);
   });
   const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: refundTokens });
@@ -94557,8 +105277,8 @@ ${text4}
         }
       });
     }
-    const jobId = import_crypto12.default.randomUUID();
-    const unitId = import_crypto12.default.randomUUID();
+    const jobId = import_crypto13.default.randomUUID();
+    const unitId = import_crypto13.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -94633,9 +105353,9 @@ ${text4}
   });
   app2.post("/api/narration/generate-audio", requireUser, async (req, res) => {
     const { text: text4, voiceId, projectId, parentContentId } = req.body;
-    const jobId = import_crypto12.default.randomUUID();
-    const assetId = import_crypto12.default.randomUUID();
-    const unitId = import_crypto12.default.randomUUID();
+    const jobId = import_crypto13.default.randomUUID();
+    const assetId = import_crypto13.default.randomUUID();
+    const unitId = import_crypto13.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -94733,9 +105453,9 @@ ${text4}
   });
   app2.post("/api/image/generate-panel", requireUser, async (req, res) => {
     const { projectId, panelTitle, beatSummary, styleId, personaIds, languageHandlingMode } = req.body;
-    const jobId = import_crypto12.default.randomUUID();
-    const requestId = import_crypto12.default.randomUUID();
-    const assetId = import_crypto12.default.randomUUID();
+    const jobId = import_crypto13.default.randomUUID();
+    const requestId = import_crypto13.default.randomUUID();
+    const assetId = import_crypto13.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -94814,9 +105534,9 @@ ${text4}
   });
   app2.post("/api/image/generate-cover", requireUser, async (req, res) => {
     const { projectId, title, subtitle, styleId, personaIds } = req.body;
-    const jobId = import_crypto12.default.randomUUID();
-    const requestId = import_crypto12.default.randomUUID();
-    const assetId = import_crypto12.default.randomUUID();
+    const jobId = import_crypto13.default.randomUUID();
+    const requestId = import_crypto13.default.randomUUID();
+    const assetId = import_crypto13.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -94890,9 +105610,9 @@ ${text4}
     if (!projectId || !panelTitle) {
       return res.status(400).json({ error: "Missing projectId or panelTitle" });
     }
-    const jobId = import_crypto12.default.randomUUID();
-    const requestId = import_crypto12.default.randomUUID();
-    const assetId = import_crypto12.default.randomUUID();
+    const jobId = import_crypto13.default.randomUUID();
+    const requestId = import_crypto13.default.randomUUID();
+    const assetId = import_crypto13.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -94956,9 +105676,9 @@ ${text4}
     if (!projectId || !title) {
       return res.status(400).json({ error: "Missing projectId or title" });
     }
-    const jobId = import_crypto12.default.randomUUID();
-    const requestId = import_crypto12.default.randomUUID();
-    const assetId = import_crypto12.default.randomUUID();
+    const jobId = import_crypto13.default.randomUUID();
+    const requestId = import_crypto13.default.randomUUID();
+    const assetId = import_crypto13.default.randomUUID();
     const job = {
       id: jobId,
       projectId,
@@ -95020,9 +105740,9 @@ ${text4}
     if (!text4) {
       return res.status(400).json({ error: "Missing text" });
     }
-    const jobId = import_crypto12.default.randomUUID();
-    const unitId = import_crypto12.default.randomUUID();
-    const assetId = import_crypto12.default.randomUUID();
+    const jobId = import_crypto13.default.randomUUID();
+    const unitId = import_crypto13.default.randomUUID();
+    const assetId = import_crypto13.default.randomUUID();
     const job = {
       id: jobId,
       projectId: projectId || "current-project",
@@ -95082,6 +105802,9 @@ ${text4}
     }
     return res.json(DEFAULT_CATEGORIES.filter((c) => c.is_active !== false));
   });
+  app2.use("/api", (_req, res) => {
+    res.status(404).json({ error: "There is nothing at this address." });
+  });
   if (!isProductionMode) {
     console.info("\u{1F6E0}\uFE0F [Setup] Server starting in DEVELOPMENT Mode. Initializing Vite dev server middleware...");
     try {
@@ -95101,7 +105824,7 @@ ${text4}
       }
       if (import_fs2.default.existsSync(import_path110.default.join(distPath, "index.html"))) {
         console.info(`\u{1F4C2} Serving static files from verified directory: "${distPath}"`);
-        app2.use(import_express17.default.static(distPath));
+        app2.use(import_express18.default.static(distPath));
         app2.use((req, res) => {
           res.sendFile(import_path110.default.join(distPath, "index.html"));
         });
@@ -95120,7 +105843,7 @@ ${text4}
     }
     if (import_fs2.default.existsSync(import_path110.default.join(distPath, "index.html"))) {
       console.info(`\u{1F4C2} Serving static files from verified directory: "${distPath}"`);
-      app2.use(import_express17.default.static(distPath));
+      app2.use(import_express18.default.static(distPath));
       app2.use((req, res) => {
         res.sendFile(import_path110.default.join(distPath, "index.html"));
       });

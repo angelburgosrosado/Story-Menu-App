@@ -17,6 +17,7 @@ import { lazyPage } from './lazyPage';
 
 import { HelmetProvider } from 'react-helmet-async';
 import { getAdminKey } from './signIn';
+import { countPage, reportCrash, watchForErrors } from './visits';
 
 // Global API interceptor:
 //  1. Routes /api/* to VITE_API_URL when the backend is deployed separately.
@@ -66,6 +67,7 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
     }
     componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
         console.error("Uncaught error:", error, errorInfo);
+        reportCrash(error, true);
     }
     render() {
         if (this.state.hasError) {
@@ -84,6 +86,9 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
 const SharedReader = lazyPage(() => import('./studio/SharedReader').then(m => m.SharedReader));
 const AdminApp = lazyPage(() => import('./AdminApp').then(m => m.AdminApp));
 const readingToken = window.location.pathname.match(/^\/read\/([\w-]+)\/?$/)?.[1];
+
+watchForErrors();
+if (readingToken) countPage('read');
 
 const container = document.getElementById('root');
 if (container) {

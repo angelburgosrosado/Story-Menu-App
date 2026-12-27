@@ -52,8 +52,8 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
     );
 
     return (
-        <div className="w-64 bg-slate-950 flex flex-col shadow-2xl z-20 transition-all border-r border-slate-800/50 h-screen sticky top-0">
-            <div className="p-6 border-b border-slate-800/50">
+        <div className="w-full h-72 shrink-0 md:w-64 md:h-screen md:sticky md:top-0 bg-slate-950 flex flex-col shadow-2xl z-20 transition-all border-r border-slate-800/50">
+            <div className="px-6 py-3 md:p-6 border-b border-slate-800/50">
                 <h2 className="text-xl font-black text-white flex items-center gap-3 tracking-tight">
                     <div className="p-2 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-lg shadow-lg shadow-blue-900/20">
                         <Shield size={20} className="text-white" />
@@ -66,7 +66,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                 <div className="px-6 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
                     Core Engine
                 </div>
-                <NavItem tab="dashboard" icon={Activity} label="Dashboard" />
+                <NavItem tab="dashboard" icon={Activity} label="Visitors & problems" />
                 <NavItem tab="memberships" icon={Users} label="Memberships" />
                 <NavItem tab="plans" icon={DollarSign} label="Subscription Plans" />
                 <NavItem tab="categories" icon={Layers} label="Taxonomy" />
@@ -101,8 +101,8 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                 <NavItem tab="ai_sandbox" icon={Play} label="Prompt Sandbox" />
             </div>
 
-            <div className="p-5 border-t border-slate-800/50 bg-slate-900/50">
-                <div className="flex items-center gap-3 mb-4">
+            <div className="p-3 md:p-5 border-t border-slate-800/50 bg-slate-900/50">
+                <div className="hidden md:flex items-center gap-3 mb-4">
                     <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center border border-slate-700">
                         <span className="text-slate-300 font-bold text-xs">
                             {authEmail.charAt(0).toUpperCase()}
@@ -117,7 +117,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                         </div>
                     </div>
                 </div>
-                <div className="flex flex-col gap-2">
+                <div className="flex gap-2 md:flex-col">
                     <button
                         onClick={() => (window.location.href = "/")}
                         className="w-full bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-400 hover:text-indigo-300 py-2 rounded-lg text-xs font-bold border border-indigo-500/30 transition-all flex items-center justify-center gap-2"

@@ -17,6 +17,7 @@ import './i18n';
 
 import { HelmetProvider } from 'react-helmet-async';
 import { getAdminKey } from './signIn';
+import { countPage, reportCrash, watchForErrors } from './visits';
 
 // Global API interceptor:
 //  1. Routes /api/* to VITE_API_URL when the backend is deployed separately.
@@ -66,6 +67,7 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
     }
     componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
         console.error("Uncaught error:", error, errorInfo);
+        reportCrash(error, true);
     }
     render() {
         if (this.state.hasError) {
@@ -83,6 +85,9 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
 // Each part loads when it is opened, so a reading link does not download the whole Studio
 const SharedReader = React.lazy(() => import('./studio/SharedReader').then(m => ({ default: m.SharedReader })));
 const readingToken = window.location.pathname.match(/^\/read\/([\w-]+)\/?$/)?.[1];
+
+watchForErrors();
+if (readingToken) countPage('read');
 
 const container = document.getElementById('root');
 if (container) {

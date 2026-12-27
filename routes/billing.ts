@@ -11,6 +11,7 @@ import { getDbPool } from '../db';
 import type { DbPool } from '../db';
 import { findPack, findPlan, PLANS } from '../checkoutPrices';
 import type { Pack, Plan } from '../checkoutPrices';
+import { reportProblem } from '../alerts';
 import { checkoutLimiter } from '../middleware/rateLimit';
 
 type GetSetting = (key: string) => Promise<string>;
@@ -102,7 +103,9 @@ async function addTokens(paymentId: string, customer: string, tokens: number): P
     );
     if (rowCount) return;
     const { rows } = await pool.query('SELECT 1 FROM redeemed_payments WHERE payment_id = $1', [paymentId]);
-    if (!rows.length) console.error(`[billing] ${paymentId} was paid by ${customer}, who has no account here. Refund it in Stripe.`);
+    if (rows.length) return;
+    console.error(`[billing] ${paymentId} was paid by ${customer}, who has no account here. Refund it in Stripe.`);
+    await reportProblem({ what: 'A payment came in from someone without an account. Find it in Stripe and refund it.', where: 'Payments' });
 }
 
 /** After a refund or a dispute, the tokens go too, as far as they are still there. */
@@ -163,6 +166,7 @@ export const createStripeWebhook = (getSetting: GetSetting) => async (req: any, 
         event = stripe.webhooks.constructEvent(req.rawBody || req.body, req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET!);
     } catch (error: any) {
         console.error('[billing] A message was not signed by Stripe:', error.message);
+        if (req.headers['stripe-signature']) await reportProblem({ what: 'A payment message did not carry Stripe’s signature. If payments stop arriving, check STRIPE_WEBHOOK_SECRET.', where: 'Payments', emailAfter: 3 });
         return res.status(400).json({ error: 'The signature does not match' });
     }
     try {

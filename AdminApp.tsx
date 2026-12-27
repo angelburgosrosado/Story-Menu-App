@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { AdminSidebarNav } from "./components/admin/AdminSidebarNav";
 import { AdminCostAnalyticsView } from "./components/admin/AdminCostAnalyticsView";
 import { AdminLogsView } from "./components/admin/AdminLogsView";
+import { AdminNumbersView } from "./components/admin/AdminNumbersView";
 import {
   Users,
   AlertTriangle,
@@ -34,16 +35,6 @@ interface Customer {
   subscriptionId: string | null;
   paymentMethod: string | null;
   createdAt: string;
-}
-
-interface Stats {
-  totalUsers: number;
-  proUsers: number;
-  enterpriseUsers: number;
-  freeUsers: number;
-  mrrEstimate: number;
-  stripePayments: number;
-  paypalPayments: number;
 }
 
 interface AdminDashboardProps {
@@ -120,7 +111,6 @@ export const AdminApp: React.FC = () => {
     features: [],
   });
 
-  const [stats, setStats] = useState<Stats | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [flags, setFlags] = useState<any[]>([]);
@@ -255,7 +245,6 @@ export const AdminApp: React.FC = () => {
     setLoading(true);
     try {
       const [
-        statsRes,
         custRes,
         catRes,
         flagRes,
@@ -270,9 +259,6 @@ export const AdminApp: React.FC = () => {
         featureFlagsRes,
         rateLimitsRes,
       ] = await Promise.all([
-        adminFetch("/api/admin/stats")
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null),
         adminFetch("/api/admin/customers")
           .then((r) => (r.ok ? r.json() : []))
           .catch(() => []),
@@ -313,7 +299,6 @@ export const AdminApp: React.FC = () => {
           .then((r) => (r.ok ? r.json() : {}))
           .catch(() => ({})),
       ]);
-      if (statsRes) setStats(statsRes);
       setCustomers(custRes);
       setCategories(catRes);
       setFlags(flagRes);
@@ -578,7 +563,7 @@ export const AdminApp: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 flex font-sans text-slate-900 selection:bg-blue-200">
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row font-sans text-slate-900 selection:bg-blue-200">
       {/* Premium Sidebar Navigation */}
       <AdminSidebarNav
         activeTab={activeTab}
@@ -589,7 +574,7 @@ export const AdminApp: React.FC = () => {
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
+      <div className="min-w-0 flex-1 flex flex-col md:h-screen md:overflow-hidden relative">
         <div className="absolute top-6 right-6 z-50 flex items-center gap-3">
           {loading && (
             <div className="text-xs font-mono text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100 flex items-center gap-2 shadow-sm">
@@ -605,68 +590,18 @@ export const AdminApp: React.FC = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="max-w-6xl mx-auto p-8 pt-12 pb-24">
+          <div className="max-w-6xl mx-auto p-3 pt-8 pb-24 md:p-8 md:pt-12">
             {/* Tab Content Header */}
             <div className="mb-6 flex justify-between items-end">
-              <h1 className="text-2xl font-black text-slate-800 capitalize tracking-tight flex items-center gap-3">
-                {activeTab.replace("_", " ")}
+              <h1 className="text-2xl font-black text-slate-800 capitalize tracking-tight flex items-center gap-3 pr-14">
+                {activeTab === "dashboard" ? "Visitors and problems" : activeTab.replace("_", " ")}
               </h1>
             </div>
 
             {/* Active Tab Panel */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
               {/* Dashboard Panel */}
-              {activeTab === "dashboard" && stats && (
-                <div className="p-8">
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {[
-                      {
-                        label: "Total Creators",
-                        value: stats.totalUsers,
-                        icon: Users,
-                        color: "blue",
-                      },
-                      {
-                        label: "Pro Memberships",
-                        value: stats.proUsers,
-                        icon: Shield,
-                        color: "indigo",
-                      },
-                      {
-                        label: "Enterprise",
-                        value: stats.enterpriseUsers,
-                        icon: DollarSign,
-                        color: "emerald",
-                      },
-                      {
-                        label: "MRR Estimate",
-                        value: `$${stats.mrrEstimate}`,
-                        icon: TrendingUp,
-                        color: "purple",
-                      },
-                    ].map((s, i) => (
-                      <div
-                        key={i}
-                        className={`bg-${s.color}-50 rounded-2xl shadow-sm border border-${s.color}-100 p-6 flex items-center gap-5 hover:shadow-md transition-shadow`}
-                      >
-                        <div
-                          className={`w-12 h-12 rounded-xl bg-white flex items-center justify-center border border-${s.color}-200`}
-                        >
-                          <s.icon size={24} className={`text-${s.color}-600`} />
-                        </div>
-                        <div>
-                          <div className="text-slate-500 text-[10px] uppercase font-bold tracking-widest mb-1">
-                            {s.label}
-                          </div>
-                          <div className="text-2xl font-black text-slate-800 tracking-tight">
-                            {s.value}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {activeTab === "dashboard" && <AdminNumbersView />}
 
               {/* Memberships Panel */}
               {activeTab === "memberships" && (

@@ -742,6 +742,20 @@ CREATE TABLE IF NOT EXISTS daily_counts (
     PRIMARY KEY (day, what)
 );
 
+-- What broke, once per problem per day (alerts.ts)
+CREATE TABLE IF NOT EXISTS problems (
+    id SERIAL PRIMARY KEY,
+    day DATE NOT NULL,
+    what TEXT NOT NULL,
+    place TEXT NOT NULL,
+    from_browser BOOLEAN NOT NULL DEFAULT FALSE,
+    times INT NOT NULL DEFAULT 1,
+    first_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    emailed_at TIMESTAMPTZ,
+    UNIQUE (day, what, place, from_browser)
+);
+
 -- CHANGES TO TABLES THAT ALREADY EXIST
 -- Free tokens for accounts made from now on. Balances people already have stay as they are.
 ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 100;

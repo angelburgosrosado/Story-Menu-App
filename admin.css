@@ -1,0 +1,4 @@
+/* Styles only the admin pages need. The reset comes from index.css. */
+@config "./tailwind.admin.config.js";
+@tailwind components;
+@tailwind utilities;

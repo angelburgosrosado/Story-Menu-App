@@ -10,10 +10,10 @@
 
 import React, { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AdminApp } from './AdminApp';
 import { MainLayout } from './MainLayout';
 import './index.css';
-import './i18n';
+import './siteText';
+import { lazyPage } from './lazyPage';
 
 import { HelmetProvider } from 'react-helmet-async';
 import { getAdminKey } from './signIn';
@@ -83,7 +83,8 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
 }
 
 // Each part loads when it is opened, so a reading link does not download the whole Studio
-const SharedReader = React.lazy(() => import('./studio/SharedReader').then(m => ({ default: m.SharedReader })));
+const SharedReader = lazyPage(() => import('./studio/SharedReader').then(m => m.SharedReader));
+const AdminApp = lazyPage(() => import('./AdminApp').then(m => m.AdminApp));
 const readingToken = window.location.pathname.match(/^\/read\/([\w-]+)\/?$/)?.[1];
 
 watchForErrors();
@@ -98,7 +99,7 @@ if (container) {
         root.render(
             <HelmetProvider>
                 <ErrorBoundary>
-                    <AdminApp />
+                    <Suspense fallback={null}><AdminApp /></Suspense>
                 </ErrorBoundary>
             </HelmetProvider>
         );

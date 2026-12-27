@@ -1,3 +1,5 @@
+import '@fontsource-variable/outfit';
+import './admin.css';
 import heic2any from "heic2any";
 import React, { useState, useEffect } from "react";
 import { AdminSidebarNav } from "./components/admin/AdminSidebarNav";

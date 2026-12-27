@@ -43,6 +43,7 @@ import { createLibraryRouter } from './routes/library';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
+import { createReadingPage } from './routes/readingPage';
 import { createKeptDrawings } from './routes/drawings';
 import classroomRouter from './routes/classroom';
 import adminRoutesRouter from './routes/admin';
@@ -2934,6 +2935,18 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
     // Without this, an address nobody serves would get the page below, which on Vercel is an error
     app.use('/api', (_req, res) => { res.status(404).json({ error: 'There is nothing at this address.' }); });
+
+    // Reading links get the comic's own title and picture in the page. While developing, Vite serves the page instead.
+    // On Vercel the page is copied next to the server by the build script, because the function cannot see dist/.
+    const builtPage = [path.join(_dirname, 'page.html'), path.join(process.cwd(), 'api', 'page.html'), path.join(process.cwd(), 'dist', 'index.html')];
+    let page: string | null = null;
+    const readPage = () => {
+        if (!isProductionMode) return null;
+        const file = page === null && builtPage.find(candidate => fs.existsSync(candidate));
+        if (file) page = fs.readFileSync(file, 'utf8');
+        return page;
+    };
+    app.get('/read/:token', createReadingPage({ getPool: () => getDbPool(), readPage }));
 
     // Setup Vite middleware / client delivery
     if (!isProductionMode) {

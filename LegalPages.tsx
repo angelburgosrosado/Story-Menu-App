@@ -75,7 +75,7 @@ export const PrivacyPolicy = () => {
             <p>We may also share information when the law requires it, to protect someone’s safety or our rights, or with a new owner if the business is sold. In that case this policy keeps applying until you are told otherwise.</p>
 
             <h2>6. Reading links</h2>
-            <p>Comics are private until you turn on a reading link. Anyone who has the link can then read the comic, without signing in, and can pass the link on. The link never shows your original photos, but it does show drawings of people. You can turn it off at any time. We cannot take back copies people have already made.</p>
+            <p>Comics are private until you turn on a reading link. Anyone who has the link can then read the comic, without signing in, and can pass the link on. The link never shows your original photos, but it does show drawings of people. When the link is posted in a chat app or on a social site, that service can show the comic’s title, its first words and its cover or first drawing, and may keep its own copy. You can turn the link off at any time. We cannot take back copies people have already made.</p>
 
             <h2>7. Children</h2>
             <p>Accounts are for people aged 13 and over. We do not knowingly collect personal information from children under 13. A parent or guardian can use their own account to make a comic with a child. If you think a child under 13 has an account, write to <Mail /> and we will delete it.</p>

@@ -34,9 +34,11 @@ self.addEventListener('fetch', (event) => {
     if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
     if (request.mode === 'navigate') {
-        // Every address opens the same page, so one copy is enough. /admin stays online only.
+        // Every address opens the same app, so one copy is enough. /admin stays online only.
         if (url.pathname.startsWith('/admin')) return;
-        event.respondWith(fetch(request).then((r) => store(SHELL, r)).catch(async () => (await caches.match(SHELL)) || Response.error()));
+        // A reading link's page carries that comic's title, so it is not kept as the copy for every address.
+        const keep = !url.pathname.startsWith('/read/');
+        event.respondWith(fetch(request).then((r) => (keep ? store(SHELL, r) : r)).catch(async () => (await caches.match(SHELL)) || Response.error()));
         return;
     }
     if (url.pathname.startsWith('/assets/')) {

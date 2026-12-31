@@ -63,6 +63,42 @@ export const moveBlock = (s: Story, id: string, by: -1 | 1): Story => {
     return withProse(s, prose);
 };
 
+// ── Pages of a picture book ─────────────────────────────────────────────────
+
+/** Where the page with this part starts, and where the next one does */
+const pageAt = (s: Story, id: string): [from: number, to: number] => {
+    const prose = s.prose || [];
+    let from = at(s, id), to = from + 1;
+    while (from > 0 && prose[from].kind !== 'picture') from--;
+    while (to < prose.length && prose[to].kind !== 'picture') to++;
+    return [from, to];
+};
+export const pageNumber = (s: Story, id: string): number => {
+    const until = s.prose!.slice(0, at(s, id) + 1).filter(b => b.kind === 'picture').length;
+    return until + (s.prose![0].kind === 'picture' ? 0 : 1);
+};
+export const pageCount = (s: Story): number => s.prose?.length ? pageNumber(s, s.prose[s.prose.length - 1].id) : 0;
+/** A new page after the one with this part, with the same people and place */
+export const addPage = (s: Story, id: string): { story: Story; added: string } => {
+    const [, to] = pageAt(s, id);
+    const { story, added } = addAfter(s, s.prose![to - 1].id, 'picture');
+    return { story: spliced(story, to + 1, 0, newBlock('text')), added };
+};
+/** Swaps the page with the one before or after it */
+export const movePage = (s: Story, id: string, by: -1 | 1): Story => {
+    const [from, to] = pageAt(s, id), prose = s.prose!;
+    const other = by < 0 ? prose[from - 1] : prose[to];
+    if (from < 0 || !other) return s;
+    const [start, end] = pageAt(s, other.id);
+    return withProse(s, by < 0 ? [...prose.slice(0, start), ...prose.slice(from, to), ...prose.slice(start, from), ...prose.slice(to)]
+        : [...prose.slice(0, from), ...prose.slice(to, end), ...prose.slice(from, to), ...prose.slice(end)]);
+};
+/** The last page can't be taken out */
+export const removePage = (s: Story, id: string): Story => {
+    const [from, to] = pageAt(s, id);
+    return from < 0 || (from === 0 && to === s.prose!.length) ? s : spliced(s, from, to - from);
+};
+
 /** The words around a paragraph, for changing it so that it still fits */
 export const around = (s: Story, id: string): { before: string; after: string } => {
     const index = at(s, id), text = (blocks: Block[]) => blocks.filter(isWords).map(b => b.text).join('\n');

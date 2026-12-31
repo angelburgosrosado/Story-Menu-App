@@ -7,10 +7,12 @@ import { bad, CastMember, list, object, Place, readCast, readPlaces, SHOTS, SIDE
 /** Words and pictures for each length. The Studio shows the same numbers (LENGTHS in studio/story.ts). */
 const LENGTHS = { quick: { words: 700, pictures: 3 }, short: { words: 1500, pictures: 5 }, long: { words: 3000, pictures: 8 } };
 type Length = keyof typeof LENGTHS;
+/** Picture books: every page is one picture (BOOK_LENGTHS in studio/story.ts) */
+const PAGES: typeof LENGTHS = { quick: { words: 250, pictures: 8 }, short: { words: 400, pictures: 12 }, long: { words: 550, pictures: 16 } };
 
 const KINDS = ['paragraph', 'big-line', 'pause', 'picture'];
 
-interface StoryPlan { words: number; pictures: number; cast: CastMember[]; places: Place[] }
+interface StoryPlan { pictureBook?: boolean; words: number; pictures: number; cast: CastMember[]; places: Place[] }
 export interface PlannedPicture { placeId: string; shot: string; time: string; characters: { id: string; side: string }[]; action: string }
 export interface WrittenBlock { kind: 'text' | 'line' | 'gap' | 'picture'; text: string; /** Which of the pictures this is */ picture?: number; beside?: boolean }
 export interface WrittenStory { title: string; line: string; realPeople: boolean; blocks: WrittenBlock[]; pictures: PlannedPicture[]; cover: PlannedPicture }
@@ -27,13 +29,65 @@ export const storyRequest = (body: any): StoryPlan & { request: TextRequest & { 
     if (!premise) throw bad('Say what the story is about.');
     const length = body.length === undefined ? 'short' : body.length;
     if (typeof length !== 'string' || !Object.hasOwn(LENGTHS, length)) throw bad(`length must be one of: ${Object.keys(LENGTHS).join(', ')}.`);
-    const plan = LENGTHS[length as Length];
+    const pictureBook = body.pictureBook === true, plan = (pictureBook ? PAGES : LENGTHS)[length as Length];
 
     const placeId = { type: 'string', enum: places.map(p => p.id) };
     const characters = list(object({ id: { type: 'string', enum: cast.map(c => c.id) }, side: { type: 'string', enum: SIDES } }), 'Everyone visible, and which side of the picture they are on');
-    const schema = object({
+    const start = {
         title: text('The title, one to six words'),
         ending: text('How the story ends, in one sentence: what is settled, and how. Decide this before writing.'),
+    }, end = {
+        cover: object({ action: text('One striking picture that sums up the story without giving away the ending, in English, for the artist. No lettering.'), placeId, characters }),
+        line: text('One line under the title that makes someone want to read it, at most 12 words'),
+        realPeople: { type: 'boolean', description: 'True when any character is, or was, a real person' },
+    };
+    const people = `CHARACTERS
+${describeCast(cast)}
+
+PLACES
+${places.map(p => `- ${p.id}: ${p.name} ${p.description}`.trim()).join('\n')}`;
+    const about = aboutIt(body), idea = `STORY: ${premise}\n${about ? `${about}\n` : ''}`;
+    const teller = body.toldByCharacter === true;
+    if (pictureBook) return {
+        pictureBook, words: plan.words, pictures: plan.pictures, cast, places,
+        request: {
+            schema: object({
+                ...start,
+                pages: list(object({
+                    text: text('The finished words on this page: one to three short sentences'),
+                    action: text('What the picture shows, in English, for the artist: one moment, with what people do and how they feel. No lettering.'),
+                    placeId, characters,
+                    shot: { type: 'string', enum: SHOTS },
+                    time: { type: 'string', enum: TIMES },
+                }), `Exactly ${plan.pictures} pages, in reading order`),
+                ...end,
+            }),
+            prompt: `Write a complete picture book. Every page is one large picture with a few words under it, and the two tell the story together.
+
+${idea}LENGTH: exactly ${plan.pictures} pages, about ${plan.words} words in all. One to three short sentences on a page, and never more than 45 words.
+TOLD BY: ${teller ? 'one of the characters, in the first person.' : 'a narrator, in the third person.'}
+
+${people}
+
+HOW TO WRITE IT
+1. It is meant to be read aloud. Use short, plain words with a beat to them, and let a phrase come back when that helps. Rhyme only if the idea asks for it.
+2. The words leave out what the picture shows. The picture shows something the words don't say.
+3. Page 1 sets somebody going. Every page changes something, and ends so that the reader wants to turn it.
+4. About three quarters of the way there is a page where all seems lost, with very few words.
+5. The last page settles what the first one started, with an image or an act and not a moral. Never end on a question, a cliffhanger, a choice for the reader or "to be continued".
+6. Write for the readers named above. When none are named, write so that a grown-up enjoys it as much as a child. Do not talk down.
+7. The descriptions of the characters are for the artist. Do not recite them.
+8. When a character is a real person, keep to what fits their known life and character, and invent nothing shameful or criminal about them.
+
+THE PICTURES
+- Vary them: far away, close, from above, quiet and crowded. Two pages in a row never have the same shot, and people never stand the same way twice.
+- Each picture is drawn without seeing the others, so its action names every object that matters, and says where it is and what state it is in. It never contradicts the words on its page.
+- Show only these characters and places.
+- Write the title, the line and the words on the pages in ${languageOf(body)}. Write what pictures show in English.`,
+        },
+    };
+    const schema = object({
+        ...start,
         parts: list(object({
             kind: { type: 'string', enum: KINDS },
             text: text('The finished words of one paragraph or big line. Empty for a pause and a picture.'),
@@ -45,22 +99,14 @@ export const storyRequest = (body: any): StoryPlan & { request: TextRequest & { 
             time: { type: 'string', enum: TIMES },
             beside: { type: 'boolean', description: 'True for a small, quiet picture that sits beside the words. False for one that fills the width.' },
         }), `Exactly ${plan.pictures}, in the order of the picture parts`),
-        cover: object({ action: text('One striking picture that sums up the story without giving away the ending, in English, for the artist. No lettering.'), placeId, characters }),
-        line: text('One line under the title that makes someone want to read it, at most 12 words'),
-        realPeople: { type: 'boolean', description: 'True when any character is, or was, a real person' },
+        ...end,
     });
-    const about = aboutIt(body);
     const prompt = `Write a complete short story in prose, the kind a good magazine would print. It is read on a page, not acted out and not drawn as a comic.
 
-STORY: ${premise}
-${about ? `${about}\n` : ''}LENGTH: about ${plan.words} words of story. Stay between ${Math.round(plan.words * 0.85)} and ${Math.round(plan.words * 1.15)}.
-TOLD BY: ${body.toldByCharacter === true ? 'one of the characters, in the first person. Choose whoever has the most to lose, and keep to what they can see and know.' : 'a narrator, in the third person and the past tense, close to one character.'}
+${idea}LENGTH: about ${plan.words} words of story. Stay between ${Math.round(plan.words * 0.85)} and ${Math.round(plan.words * 1.15)}.
+TOLD BY: ${teller ? 'one of the characters, in the first person. Choose whoever has the most to lose, and keep to what they can see and know.' : 'a narrator, in the third person and the past tense, close to one character.'}
 
-CHARACTERS
-${describeCast(cast)}
-
-PLACES
-${places.map(p => `- ${p.id}: ${p.name} ${p.description}`.trim()).join('\n')}
+${people}
 
 HOW TO WRITE IT
 1. Open in the middle of something, with a first sentence that raises a question. No weather, no waking up, no summary of who everyone is.
@@ -84,6 +130,7 @@ HOW TO LAY IT OUT
 
 const items = (value: any): any[] => Array.isArray(value) ? value : [];
 
+const incomplete = () => new AiError('failed', 'The story came back incomplete. Please try again.');
 export const tidyStory = (answer: any, plan: StoryPlan): WrittenStory => {
     const planned = (part: any, fallback: Partial<PlannedPicture> = {}): PlannedPicture => ({
         placeId: plan.places.some(p => p.id === part?.placeId) ? part.placeId : plan.places[0].id,
@@ -92,6 +139,17 @@ export const tidyStory = (answer: any, plan: StoryPlan): WrittenStory => {
         characters: items(part?.characters).filter((c, at, all) => plan.cast.some(m => m.id === c?.id) && all.findIndex(o => o?.id === c.id) === at).map(c => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : 'center' })),
         action: words(part?.action, 1000),
     });
+    /** Languages without spaces are counted by letters */
+    const told = (parts: string[]) => { const all = parts.join(' '); return Math.max(all.split(/\s+/).length, all.length / 8); };
+    const finish = (blocks: WrittenBlock[], pictures: PlannedPicture[], first: any): WrittenStory => ({
+        title: words(answer.title, 120), line: words(answer.line, 160), realPeople: answer.realPeople === true, blocks, pictures,
+        cover: { ...planned(answer.cover, { shot: 'full' }), action: words(answer.cover?.action, 1000) || words(first.action, 1000) },
+    });
+    if (plan.pictureBook) {
+        const pages = items(answer?.pages).filter(p => words(p?.action) && words(p?.text)).slice(0, plan.pictures);
+        if (pages.length < plan.pictures * 0.75 || told(pages.map(p => p.text)) < plan.words * 0.3) throw incomplete();
+        return finish(pages.flatMap((p, i): WrittenBlock[] => [{ kind: 'picture', text: '', picture: i, beside: false }, { kind: 'text', text: words(p.text, 6000) }]), pages.map(p => planned(p)), pages[0]);
+    }
     const found = items(answer?.pictures).filter(p => words(p?.action)).slice(0, plan.pictures);
     const blocks: WrittenBlock[] = [];
     let next = 0;
@@ -102,9 +160,7 @@ export const tidyStory = (answer: any, plan: StoryPlan): WrittenStory => {
         else for (const paragraph of String(part?.text || '').split(/\n+/)) if (paragraph.trim()) blocks.push({ kind: part.kind === 'big-line' && paragraph.length <= 160 ? 'line' : 'text', text: words(paragraph, 6000) });
     }
     while (blocks[blocks.length - 1]?.kind === 'gap') blocks.pop();
-    const told = blocks.filter(b => b.kind === 'text' || b.kind === 'line').map(b => b.text).join(' ');
-    // Languages without spaces are counted by letters
-    if (!found.length || Math.max(told.split(/\s+/).length, told.length / 8) < plan.words * 0.4) throw new AiError('failed', 'The story came back incomplete. Please try again.');
+    if (!found.length || told(blocks.filter(b => b.kind === 'text' || b.kind === 'line').map(b => b.text)) < plan.words * 0.4) throw incomplete();
     // Pictures that were planned but never placed go after the longest stretches of words
     while (next < found.length) {
         let best = blocks.length, longest = -1, run = 0;
@@ -118,12 +174,7 @@ export const tidyStory = (answer: any, plan: StoryPlan): WrittenStory => {
     // A picture put in later may stand before an earlier one, so they are numbered again in reading order
     const order = blocks.filter(b => b.kind === 'picture').map(b => b.picture!);
     let at = 0;
-    return {
-        title: words(answer.title, 120), line: words(answer.line, 160), realPeople: answer.realPeople === true,
-        blocks: blocks.map(b => b.kind === 'picture' ? { ...b, picture: at++ } : b),
-        pictures: order.map(i => planned(found[i])),
-        cover: { ...planned(answer.cover, { shot: 'full' }), action: words(answer.cover?.action, 1000) || words(found[0].action, 1000) },
-    };
+    return finish(blocks.map(b => b.kind === 'picture' ? { ...b, picture: at++ } : b), order.map(i => planned(found[i])), found[0]);
 };
 
 // ── One paragraph at a time ─────────────────────────────────────────────────

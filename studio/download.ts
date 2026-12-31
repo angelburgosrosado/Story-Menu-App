@@ -48,9 +48,9 @@ export const saveCards = (session: Session, cards: Blob[]) => session.run('cards
 /** Makes the finished part of the comic or the short story into a PDF and hands it to the browser. Problems show up under "pdf". */
 export const downloadPdf = (session: Session, account: Account | null) => session.run('pdf', async () => {
     if (isShortStory(session.story)) {
-        const { makeProsePdf } = await import('./prosePdf');
         const story = publicStory(session.story);
-        return save(await makeProsePdf(story, pictureOf(session)), story.title || 'story');
+        const make = story.prose!.pictureBook ? (await import('./bookPdf')).makeBookPdf : (await import('./prosePdf')).makeProsePdf;
+        return save(await make(story, pictureOf(session)), story.title || 'story');
     }
     if (account) await findHeads(session);
     const { story } = session;

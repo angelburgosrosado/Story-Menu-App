@@ -28,11 +28,16 @@ export const ART_STYLES: Record<string, string> = {
     'Simple lines': 'minimalist line drawing, very few clean lines, two flat colors, a lot of empty white space',
 };
 export const DEFAULT_STYLE = 'Bold ink and flat color';
+/** What someone can choose to make. A picture book is kept as a short story with pages. */
+export type Format = 'story' | 'picture-book' | 'comic';
 /** The look a story starts with. Pictures between paragraphs suit paint better than comic ink. */
-const styleFor = (format: Story['format']): string => format === 'story' ? 'Painted graphic novel' : DEFAULT_STYLE;
-/** Turns a story into a comic or back. A picture style somebody chose stays, and a starting style makes way for the other one. */
-export const inFormat = (s: Story, format: Story['format']): Story =>
-    ({ ...s, format, artStyle: s.artStyle === styleFor(s.format) ? styleFor(format) : s.artStyle });
+const styleFor = (format: Format | undefined): string => format === 'story' ? 'Painted graphic novel' : format === 'picture-book' ? 'Soft watercolor' : DEFAULT_STYLE;
+export const formatOf = (s: Pick<Story, 'format' | 'pictureBook'>): Format => s.format !== 'story' ? 'comic' : s.pictureBook ? 'picture-book' : 'story';
+/** Turns a story into another format. A picture style somebody chose stays, and a starting style makes way for the other one. */
+export const inFormat = ({ pictureBook, ...s }: Story, format: Format): Story => ({
+    ...s, format: format === 'comic' ? 'comic' : 'story', ...(format === 'picture-book' && { pictureBook: true }),
+    artStyle: s.artStyle === styleFor(formatOf({ ...s, pictureBook })) ? styleFor(format) : s.artStyle,
+});
 
 /** Choices that may be left open. The first option of each list on screen is "any". */
 export const COLORS: Record<string, string> = {
@@ -60,7 +65,15 @@ export const PANEL_COUNTS = [4, 6, 8, 12, 16, 24];
 export const LENGTHS: Record<StoryLength, { name: string; words: number; pictures: number }> = {
     quick: { name: 'Quick read', words: 700, pictures: 3 }, short: { name: 'Full story', words: 1500, pictures: 5 }, long: { name: 'Long read', words: 3000, pictures: 8 },
 };
-export const lengthOf = (s: Pick<Story, 'length'>) => LENGTHS[s.length || 'short'] || LENGTHS.short;
+/** The same three sizes for a picture book, which has one picture on every page (PAGES in ai/prose.ts) */
+export const BOOK_LENGTHS: typeof LENGTHS = {
+    quick: { name: '8 pages', words: 250, pictures: 8 }, short: { name: '12 pages', words: 400, pictures: 12 }, long: { name: '16 pages', words: 550, pictures: 16 },
+};
+type Sized = Pick<Story, 'length' | 'pictureBook'>;
+export const lengthsOf = (s: Sized) => s.pictureBook ? BOOK_LENGTHS : LENGTHS;
+/** The one that is chosen. Every page of a picture book is a picture to pay for, so it starts with the smallest. */
+export const lengthId = (s: Sized): StoryLength => s.length && s.length in LENGTHS ? s.length : s.pictureBook ? 'quick' : 'short';
+export const lengthOf = (s: Sized) => lengthsOf(s)[lengthId(s)];
 export const isShortStory = (s: Pick<Story, 'format'>): boolean => s.format === 'story';
 /** What to call it on screen */
 export const nameOf = (s: Pick<Story, 'format'>): 'story' | 'comic' => isShortStory(s) ? 'story' : 'comic';
@@ -470,7 +483,8 @@ export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const cast = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet);
     const place = story.places.find(p => p.id === panel.placeId);
     const front = panel.id === 'back' && coversOf(story).front;
-    const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
+    // In a picture book the page before is left out: every page came out as nearly the same picture
+    const before = isCover(panel.id) || story.pictureBook ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
     const scene: ReferencePlan[] = [
         ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto, madeFrom: place.madeFrom }] : []),
         ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto, madeFrom: before.madeFrom }] : []),
@@ -650,7 +664,7 @@ const publicLettering = (panel: Panel, spoken: Panel['dialogue']): Pick<PublicPa
 
 /** The words of a short story, and the pictures in it that are drawn */
 const publicProse = (story: Story): PublicProse => ({
-    titleStyle: titleStyleOf(story), realPeople: story.realPeople === true,
+    titleStyle: titleStyleOf(story), realPeople: story.realPeople === true, ...(story.pictureBook === true && { pictureBook: true }),
     blocks: list(story.prose).slice(0, 1000).flatMap((b: Block): PublicBlock[] => {
         if (b?.kind === 'text' || b?.kind === 'line') return b.text?.trim() ? [{ id: clip(b.id, 64), kind: b.kind, text: clip(b.text, 6000) }] : [];
         if (b?.kind === 'gap') return [{ id: clip(b.id, 64), kind: 'gap', text: '' }];

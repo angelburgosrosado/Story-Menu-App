@@ -112,6 +112,8 @@ export interface Story {
     /** Missing for comics. A short story keeps its pictures in `panels` and its words in `prose`. */
     format?: 'comic' | 'story';
     prose?: Block[];
+    /** A short story laid out as a picture book: every page is a picture with a few words under it */
+    pictureBook?: boolean;
     length?: StoryLength;
     /** Someone in the story tells it, instead of a narrator */
     toldByCharacter?: boolean;
@@ -165,6 +167,6 @@ export interface PublicPanel {
 }
 export interface PublicCover { picture: string; description: string; line: string }
 export interface PublicBlock { id: string; kind: BlockKind; text: string; picture?: string; beside?: boolean }
-export interface PublicProse { blocks: PublicBlock[]; titleStyle: TitleStyle; realPeople: boolean }
+export interface PublicProse { blocks: PublicBlock[]; titleStyle: TitleStyle; realPeople: boolean; pictureBook?: boolean }
 /** `prose` is only there for short stories */
 export interface PublicStory { prose?: PublicProse; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }

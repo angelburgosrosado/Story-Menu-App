@@ -25,9 +25,9 @@ const Figure: React.FC<{ x: number; ground: number; size: number; name: string; 
     );
 };
 
-export const Sketch: React.FC<{ story: Story; panel: Panel; label: string; upright?: boolean }> = ({ story, panel, label, upright }) => {
-    // An upright picture is narrower, so everybody moves closer together instead of being cut off
-    const across = upright ? 225 / 400 : 1, wide = 400 * across;
+export const Sketch: React.FC<{ story: Story; panel: Panel; label: string; /** Width by height, when it is not a wide one */ shape?: number }> = ({ story, panel, label, shape }) => {
+    // In a narrower picture everybody moves closer together instead of being cut off
+    const wide = shape ? 300 * shape : 400, across = wide / 400;
     const place = story.places.find(p => p.id === panel.placeId);
     const view = VIEWS[panel.shot] || VIEWS.medium;
     const near = panel.shot === 'close-up';

@@ -10,7 +10,7 @@ import { StoryOptions, StylePicker } from './Options';
 import { Problem } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
 import type { Session } from './session';
-import { inFormat, maySend, isShortStory, LENGTHS, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
+import { inFormat, maySend, isShortStory, formatOf, lengthId, lengthsOf, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
 import { picturePrice } from './price';
 import type { Step, StoryLength } from './types';
 
@@ -85,13 +85,14 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                     {hasCast && <p className="with"><span>With {story.cast.map(c => c.name || 'someone').join(', ')}{story.places[0]?.name && `, at ${story.places[0].name}`}.</span>
                         <button type="button" className="link" onClick={() => set({ title: '', cast: [], places: [] })}>Choose someone else</button></p>}
                     <div className="formats" role="group" aria-label="Tell it as">
-                        <button type="button" aria-pressed={prose} onClick={() => draft.update(s => inFormat(s, 'story'))}><ReadIcon /><span><strong>Short story</strong><span>Words to read, with pictures between them</span></span></button>
+                        <button type="button" aria-pressed={formatOf(story) === 'story'} onClick={() => draft.update(s => inFormat(s, 'story'))}><ReadIcon /><span><strong>Short story</strong><span>Words to read, with pictures between them</span></span></button>
+                        <button type="button" aria-pressed={formatOf(story) === 'picture-book'} onClick={() => draft.update(s => inFormat(s, 'picture-book'))}><BookIcon /><span><strong>Picture book</strong><span>A picture on every page, and a few words</span></span></button>
                         <button type="button" aria-pressed={!prose} onClick={() => draft.update(s => inFormat(s, 'comic'))}><PageIcon panels={6} /><span><strong>Comic</strong><span>Drawn panels with speech bubbles</span></span></button>
                     </div>
                     <div className={`lengths ${prose ? 'of-three' : ''}`} role="group" aria-label="Length">
-                        {prose ? (Object.keys(LENGTHS) as StoryLength[]).map(id => (
-                            <button key={id} type="button" aria-pressed={(story.length || 'short') === id} onClick={() => set({ length: id })}>
-                                <span><strong>{LENGTHS[id].name}</strong><span>{LENGTHS[id].words.toLocaleString('en-US')} words, {LENGTHS[id].pictures} pictures</span><span>{picturesNeeded({ ...story, length: id }) * price} tokens</span></span>
+                        {prose ? (Object.entries(lengthsOf(story)) as [StoryLength, ReturnType<typeof lengthsOf>[StoryLength]][]).map(([id, size]) => (
+                            <button key={id} type="button" aria-pressed={lengthId(story) === id} onClick={() => set({ length: id })}>
+                                <span><strong>{size.name}</strong><span>{story.pictureBook ? `About ${size.words} words` : `${size.words.toLocaleString('en-US')} words, ${size.pictures} pictures`}</span><span>{picturesNeeded({ ...story, length: id }) * price} tokens</span></span>
                             </button>
                         )) : PANEL_COUNTS.map(n => (
                             <button key={n} type="button" aria-pressed={story.panelCount === n} onClick={() => set({ panelCount: n })}>
@@ -149,6 +150,11 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
 };
 
 /** A page of words with a picture in it */
+const BookIcon: React.FC = () => (
+    <svg width="40" height="44" viewBox="0 0 40 44" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="4" y="4" width="32" height="36" rx="2" /><path d="M4 28h32M10 34h20M9 23l7-9 6 7 4-4 5 6" />
+    </svg>
+);
 const ReadIcon: React.FC = () => (
     <svg aria-hidden="true" width="46" height="62" viewBox="0 0 46 62" fill="none" stroke="currentColor" strokeWidth="1.5">
         <rect x="1" y="1" width="44" height="60" /><rect x="7" y="19" width="32" height="18" /><path d="M7 8h32M7 13h24M7 43h32M7 48h32M7 53h18" />

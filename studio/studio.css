@@ -470,7 +470,7 @@
 @media (max-width: 760px) { .studio :is(.plans, .packs) { grid-template-columns: minmax(0, 1fr); } }
 
 /* Short stories: what to make, and how long */
-.studio .formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.studio .formats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .studio .formats > button { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); text-align: left; line-height: 1.35; cursor: pointer; }
 .studio .formats > button:hover { background: var(--raised); }
 .studio .formats svg { flex: none; color: var(--blue); }
@@ -513,8 +513,12 @@
 .studio .paper-picture.is-wide { clear: both; aspect-ratio: 3 / 2; }
 .studio .paper-picture.is-cover { aspect-ratio: 16 / 10; margin: 0; }
 .studio .paper-picture.is-cover > img { object-position: 50% 60%; }
+.studio .is-book .paper-picture.is-cover { aspect-ratio: 1; }
+.studio .is-book .paper-picture.is-cover > img { object-position: 50% 20%; }
 .studio .paper-picture.is-beside { float: right; width: 42%; margin: 8px 64px 12px 20px; aspect-ratio: 3 / 4; }
 .studio .paper-picture:is([aria-pressed=true], :focus-visible) { outline: 4px solid #1C8FC4; outline-offset: 0; z-index: 1; }
+.studio .story-paper.is-book { font-size: 22px; line-height: 1.45; }
+.studio .story-paper.is-book .paper-picture.is-wide { width: calc(100% - 128px); margin: 36px 64px 14px; aspect-ratio: 1; }
 .studio .paper-tag { position: absolute; left: 10px; top: 10px; padding: 6px 10px; border-radius: 4px; background: #17638A; color: #FFFFFF; font: 600 14px/1.1 var(--plain); }
 .studio .paper-picture > img ~ .paper-tag { background: var(--ink); }
 .studio .paper-gap { clear: both; display: block; width: calc(100% - 128px); min-height: 44px; margin: 0 64px; border: 0; border-radius: 4px; background: none; color: #6B7489; font: 500 14px/1 var(--plain); text-align: center; cursor: pointer; }
@@ -530,7 +534,8 @@
     .studio .settings.pin .chip { min-height: 44px; }
 }
 @media (max-width: 640px) {
-    .studio .formats > button { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; }
+    .studio .formats { grid-template-columns: minmax(0, 1fr); }
+    .studio .story-paper.is-book .paper-picture.is-wide { width: 100%; margin-inline: 0; }
     .studio .lengths.of-three { grid-template-columns: minmax(0, 1fr); }
     .studio .lengths.of-three > button { min-height: 0; }
     .studio .write-editor .table { padding: 0; }

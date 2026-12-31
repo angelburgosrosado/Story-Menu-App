@@ -2,6 +2,7 @@
 import './prose.css';
 import React, { useEffect, useRef, useState } from 'react';
 import { StoredPicture } from './ComicPage';
+import { pagesOf } from './bookPages';
 import { fictionNote, titleFont } from './titleFonts';
 import type { PublicBlock, PublicStory } from './types';
 
@@ -39,7 +40,7 @@ interface Props {
 export const ProsePage: React.FC<Props> = ({ story, load, inside, children }) => {
     const [{ size, night }, setLook] = useState(kept);
     const page = useRef<HTMLDivElement>(null), bar = useRef<HTMLElement>(null);
-    const { blocks, titleStyle, realPeople } = story.prose!;
+    const { blocks, titleStyle, realPeople, pictureBook } = story.prose!;
     const look = (change: Partial<{ size: number; night: boolean }>) => {
         const next = { size, night, ...change };
         setLook(next);
@@ -67,7 +68,7 @@ export const ProsePage: React.FC<Props> = ({ story, load, inside, children }) =>
             : <p key={b.id} dir="auto" className={b.kind === 'line' ? 'pp-line' : b === first && b === blocks[0] ? 'pp-first' : undefined}>{b.text}</p>;
 
     return (
-        <div ref={page} className={`prose-page ${inside ? 'is-inside' : ''}`} data-night={night || undefined} style={{ ...titleFont(titleStyle), '--size': `${size}px` } as React.CSSProperties}>
+        <div ref={page} className={`prose-page ${pictureBook ? 'is-book' : ''} ${inside ? 'is-inside' : ''}`} data-night={night || undefined} style={{ ...titleFont(titleStyle), '--size': `${size}px` } as React.CSSProperties}>
             <header className={`pp-cover ${story.front ? '' : 'is-plain'}`}>
                 {story.front && <StoredPicture load={load} id={story.front.picture} alt={story.front.description} />}
                 <div><h1 dir="auto">{story.title || 'A story'}</h1>{story.front?.line && <p dir="auto">{story.front.line}</p>}</div>
@@ -82,7 +83,12 @@ export const ProsePage: React.FC<Props> = ({ story, load, inside, children }) =>
                 <i aria-hidden="true"><b ref={bar} /></i>
             </div>
             <article className="pp-words">
-                {flows(blocks).map(group => group.length > 1 ? <div key={group[0].id} className="pp-flow">{group.map(block)}</div> : block(group[0]))}
+                {pictureBook ? pagesOf<PublicBlock>(blocks).map((page, i) => (
+                    <section key={(page.picture || page.words[0])?.id || i} className="pp-page">
+                        {page.picture && <figure><StoredPicture load={load} id={page.picture.picture!} alt={page.picture.text} /></figure>}
+                        {page.words.length > 0 && <div>{page.words.map(b => <p key={b.id} dir="auto" className={b.kind === 'line' ? 'pp-line' : undefined}>{b.text}</p>)}</div>}
+                    </section>
+                )) : flows(blocks).map(group => group.length > 1 ? <div key={group[0].id} className="pp-flow">{group.map(block)}</div> : block(group[0]))}
             </article>
             <footer className="pp-end">
                 {realPeople && <p dir="auto">{fictionNote(story.language)}</p>}

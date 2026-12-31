@@ -83,8 +83,7 @@ export const makeCards = async (story: PublicStory, file: GetFile): Promise<Blob
         };
         if (card.kind === 'cover') {
             if (!story.front) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H); }
-            // Lower than a book, so the line under the title would run into the people
-            await paintCover(ctx, story, file, W, H, false);
+            await paintCover(ctx, story, file, W, H, true);
             made.push(await toJpeg(canvas));
             continue;
         }

@@ -54,10 +54,11 @@ export const fitWords = (ctx: CanvasRenderingContext2D, text: string, font: (siz
     }
 };
 
-export const paintCover = async (ctx: CanvasRenderingContext2D, story: PublicStory, file: GetFile, w: number, h: number, withLine = true) => {
+/** `short` is for a shape lower than a book. It keeps the sky the title stands in, and leaves out the line under it. */
+export const paintCover = async (ctx: CanvasRenderingContext2D, story: PublicStory, file: GetFile, w: number, h: number, short = false) => {
     const { front, title } = story;
     if (front) {
-        await drawInto(ctx, await file(front.picture), 0, 0, w, h, 1);
+        await drawInto(ctx, await file(front.picture), 0, 0, w, h, short ? 0 : 1);
         const shade = ctx.createLinearGradient(0, 0, 0, h * 0.42);
         shade.addColorStop(0, '#0C1730E6'); shade.addColorStop(0.6, '#0C173099'); shade.addColorStop(1, '#0C173000');
         ctx.fillStyle = shade;
@@ -69,7 +70,7 @@ export const paintCover = async (ctx: CanvasRenderingContext2D, story: PublicSto
     const { size, lines } = fitWords(ctx, title, s => titleFontOf(story.prose!.titleStyle, s), w - 60, h * 0.24, 60, 1, 18);
     let y = front ? 38 : h * 0.3;
     for (const line of lines) { ctx.fillText(line, w / 2, y); y += size * 1.04; }
-    if (withLine && front?.line) {
+    if (!short && front?.line) {
         ctx.font = `400 13px ${BOOK_FONT}`;
         y += 8;
         for (const line of wrap(s => ctx.measureText(s).width, front.line, w - 90)) { ctx.fillText(line, w / 2, y); y += 18; }

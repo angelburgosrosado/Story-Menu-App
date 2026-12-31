@@ -28,6 +28,11 @@ export const ART_STYLES: Record<string, string> = {
     'Simple lines': 'minimalist line drawing, very few clean lines, two flat colors, a lot of empty white space',
 };
 export const DEFAULT_STYLE = 'Bold ink and flat color';
+/** The look a story starts with. Pictures between paragraphs suit paint better than comic ink. */
+const styleFor = (format: Story['format']): string => format === 'story' ? 'Painted graphic novel' : DEFAULT_STYLE;
+/** Turns a story into a comic or back. A picture style somebody chose stays, and a starting style makes way for the other one. */
+export const inFormat = (s: Story, format: Story['format']): Story =>
+    ({ ...s, format, artStyle: s.artStyle === styleFor(s.format) ? styleFor(format) : s.artStyle });
 
 /** Choices that may be left open. The first option of each list on screen is "any". */
 export const COLORS: Record<string, string> = {
@@ -73,7 +78,7 @@ export const newId = (): string => crypto.randomUUID();
 
 export const newStory = (format?: Story['format']): Story => ({
     id: newId(), ...(format && { format }), title: '', premise: '', minors: null, language: 'en-US', readIn: 'en-US', readAloud: false,
-    artStyle: DEFAULT_STYLE, colors: '', genre: '', mood: '', readers: '', panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
+    artStyle: styleFor(format), colors: '', genre: '', mood: '', readers: '', panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
 });
 
 const drawn = { photos: [], sheet: null, previous: null, fromPhoto: false, kept: false };

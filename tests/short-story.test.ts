@@ -4,7 +4,7 @@ import { rewriteRequest, storyRequest, tidyRewrite, tidyStory } from '../ai/pros
 import { layOutProse, LOOKS } from '../studio/prosePdf';
 import { addAfter, applyWriting, joinBefore, moveBlock, removeBlock, typeWords, undrawn } from '../studio/prose';
 import { flows } from '../studio/ProsePage';
-import { countWords, isEmpty, isShortStory, needsDrawing, newMember, newPlace, newStory, picturesNeeded, progressOf, publicStory, titleStyleOf, wordsIn } from '../studio/story';
+import { countWords, inFormat, isEmpty, isShortStory, needsDrawing, newMember, newPlace, newStory, picturesNeeded, progressOf, publicStory, titleStyleOf, wordsIn } from '../studio/story';
 import type { PublicBlock, Story } from '../studio/types';
 
 const cast = [{ id: 'nell', name: 'Nell', description: 'Pencil in her hair' }], places = [{ id: 'station', name: 'Station', description: 'A stove', landmarks: [] }];
@@ -145,5 +145,14 @@ describe('what readers get', () => {
             }
             expect(y).toBeLessThanOrEqual(648 - 62 + 0.01);
         }
+    });
+});
+
+describe('the picture style a story starts with', () => {
+    it('follows the format until somebody chooses one', () => {
+        expect(newStory('story').artStyle).toBe('Painted graphic novel');
+        expect(inFormat(newStory('story'), 'comic')).toMatchObject({ format: 'comic', artStyle: 'Bold ink and flat color' });
+        expect(inFormat(newStory('comic'), 'story').artStyle).toBe('Painted graphic novel');
+        expect(inFormat({ ...newStory('story'), artStyle: 'Pixel art' }, 'comic').artStyle).toBe('Pixel art');
     });
 });

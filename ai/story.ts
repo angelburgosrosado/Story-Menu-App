@@ -366,7 +366,7 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
     }
     if (scene) lines.push(scene);
     if (given.some((ref: any) => ref.role === 'face')) lines.push(KEEP_FACE);
-    lines.push('Do not draw any lettering: no captions, speech bubbles, sound effects, titles, signatures or watermarks. The app adds the words later.');
+    lines.push('Do not draw any lettering: no captions, speech bubbles, sound effects, titles, signatures or watermarks. The app adds the words later. Leave signs, posters, labels and pages blank, without letters.');
     if (type === 'panel') lines.push('Leave calm space along the top for them: keep every face below the top quarter of the picture.');
 
     return {

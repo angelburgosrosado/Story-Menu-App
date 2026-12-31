@@ -10,7 +10,7 @@ import { StoryOptions, StylePicker } from './Options';
 import { Problem } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
 import type { Session } from './session';
-import { maySend, isShortStory, LENGTHS, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
+import { inFormat, maySend, isShortStory, LENGTHS, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
 import { picturePrice } from './price';
 import type { Step, StoryLength } from './types';
 
@@ -85,8 +85,8 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                     {hasCast && <p className="with"><span>With {story.cast.map(c => c.name || 'someone').join(', ')}{story.places[0]?.name && `, at ${story.places[0].name}`}.</span>
                         <button type="button" className="link" onClick={() => set({ title: '', cast: [], places: [] })}>Choose someone else</button></p>}
                     <div className="formats" role="group" aria-label="Tell it as">
-                        <button type="button" aria-pressed={prose} onClick={() => set({ format: 'story' })}><ReadIcon /><span><strong>Short story</strong><span>Words to read, with pictures between them</span></span></button>
-                        <button type="button" aria-pressed={!prose} onClick={() => set({ format: 'comic' })}><PageIcon panels={6} /><span><strong>Comic</strong><span>Drawn panels with speech bubbles</span></span></button>
+                        <button type="button" aria-pressed={prose} onClick={() => draft.update(s => inFormat(s, 'story'))}><ReadIcon /><span><strong>Short story</strong><span>Words to read, with pictures between them</span></span></button>
+                        <button type="button" aria-pressed={!prose} onClick={() => draft.update(s => inFormat(s, 'comic'))}><PageIcon panels={6} /><span><strong>Comic</strong><span>Drawn panels with speech bubbles</span></span></button>
                     </div>
                     <div className={`lengths ${prose ? 'of-three' : ''}`} role="group" aria-label="Length">
                         {prose ? (Object.keys(LENGTHS) as StoryLength[]).map(id => (

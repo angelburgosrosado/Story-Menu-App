@@ -10,27 +10,30 @@ import type { PublicBlock, PublicStory } from './types';
 const [W, H] = [576, 720]; // 8 by 10 inches, in points
 const PIXELS = 2.5; // 180 dpi, all that the drawings hold
 const [SIDE, FOOT] = [48, H - 44];
-const [LARGEST, SMALLEST, LEAD] = [20, 14, 1.36];
+const [LARGEST, SMALLEST, LEAD] = [20, 17, 1.36];
 const LEAST_PICTURE = 380;
 const AIR = 26;
 
 export interface BookSheet { picture?: { file: string; h: number }; size: number; lines: string[]; top: number }
-/** The picture fills the width. Long words first get smaller, then take room from the picture, and then go on to another page. */
-export const layOutBook = (pages: BookPage<PublicBlock>[], measure: (text: string, size: number) => number): BookSheet[] => pages.flatMap(({ picture, words }) => {
-    const set = (size: number) => words.flatMap(b => wrap(s => measure(s, size), b.text.replace(/\s+/g, ' ').trim(), W - SIDE * 2));
+/** The picture fills the width. The longest page sets one size of type for the whole book. Words that still don't fit take room from the picture, and then go on to another page. */
+export const layOutBook = (pages: BookPage<PublicBlock>[], measure: (text: string, size: number) => number): BookSheet[] => {
+    const set = ({ words }: BookPage<PublicBlock>, size: number) => words.flatMap(b => wrap(s => measure(s, size), b.text.replace(/\s+/g, ' ').trim(), W - SIDE * 2));
     const tall = (size: number, lines: string[]) => lines.length * size * LEAD + AIR * 1.6;
-    let size = LARGEST, lines = set(size);
-    while (size > SMALLEST && tall(size, lines) > FOOT - (picture ? W : 0)) lines = set(--size);
-    const h = picture ? Math.min(W, Math.max(LEAST_PICTURE, FOOT - tall(size, lines))) : 0;
-    const sheets: BookSheet[] = [];
-    for (let at = 0, first = true; first || at < lines.length; first = false) {
-        const over = first ? h : 0, room = FOOT - over - AIR, fits = Math.max(1, Math.floor(room / (size * LEAD)));
-        const here = lines.slice(at, at + fits);
-        sheets.push({ ...(first && picture && { picture: { file: picture.picture!, h } }), size, lines: here, top: over + AIR + (first && picture ? Math.max(0, room - here.length * size * LEAD) / 3 : 0) });
-        at += fits;
-    }
-    return sheets;
-});
+    let size = LARGEST;
+    for (const page of pages) while (page.picture && size > SMALLEST && tall(size, set(page, size)) > FOOT - W) size--;
+    return pages.flatMap(page => {
+        const { picture } = page, lines = set(page, size);
+        const h = picture ? Math.min(W, Math.max(LEAST_PICTURE, FOOT - tall(size, lines))) : 0;
+        const sheets: BookSheet[] = [];
+        for (let at = 0, first = true; first || at < lines.length; first = false) {
+            const over = first ? h : 0, room = FOOT - over - AIR, fits = Math.max(1, Math.floor(room / (size * LEAD)));
+            const here = lines.slice(at, at + fits);
+            sheets.push({ ...(first && picture && { picture: { file: picture.picture!, h } }), size, lines: here, top: over + AIR + (first && picture ? Math.max(0, room - here.length * size * LEAD) / 3 : 0) });
+            at += fits;
+        }
+        return sheets;
+    });
+};
 
 export const makeBookPdf = async (story: PublicStory, file: GetFile): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');

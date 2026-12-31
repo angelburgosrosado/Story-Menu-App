@@ -483,7 +483,8 @@ export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const cast = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet);
     const place = story.places.find(p => p.id === panel.placeId);
     const front = panel.id === 'back' && coversOf(story).front;
-    const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
+    // In a picture book the page before is left out: every page came out as nearly the same picture
+    const before = isCover(panel.id) || story.pictureBook ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
     const scene: ReferencePlan[] = [
         ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto, madeFrom: place.madeFrom }] : []),
         ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto, madeFrom: before.madeFrom }] : []),

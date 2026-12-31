@@ -9,7 +9,7 @@ import { pagesOf } from '../studio/bookPages';
 import { layOutProse, LOOKS } from '../studio/prosePdf';
 import { addAfter, addPage, applyWriting, joinBefore, moveBlock, movePage, pageCount, pageNumber, removeBlock, removePage, typeWords, undrawn } from '../studio/prose';
 import { flows } from '../studio/ProsePage';
-import { formatOf, lengthOf, countWords, inFormat, isEmpty, isShortStory, needsDrawing, newMember, newPlace, newStory, picturesNeeded, progressOf, publicStory, titleStyleOf, wordsIn } from '../studio/story';
+import { formatOf, lengthOf, countWords, inFormat, isEmpty, isShortStory, needsDrawing, newMember, newPlace, newStory, picturesNeeded, progressOf, publicStory, referencesFor, titleStyleOf, wordsIn } from '../studio/story';
 import type { PublicBlock, PublicStory, Story } from '../studio/types';
 
 const cast = [{ id: 'nell', name: 'Nell', description: 'Pencil in her hair' }], places = [{ id: 'station', name: 'Station', description: 'A stove', landmarks: [] }];
@@ -255,10 +255,21 @@ describe('picture books', () => {
         expect(publicStory(book()).prose!.pictureBook).toBe(true);
         expect(publicStory(made()).prose!.pictureBook).toBeUndefined();
     });
+    it('draws each page without the page before, so they do not all look the same', () => {
+        const b = book(), at = b.panels.findIndex((p, i) => i > 0);
+        const drawn = { ...b, panels: b.panels.map(p => ({ ...p, placeId: b.panels[0].placeId, picture: 'f' })) };
+        const roles = (s: typeof drawn) => referencesFor(s, s.panels[at]).map(r => r.role);
+        expect(roles(drawn)).not.toContain('previous-panel');
+        expect(roles({ ...drawn, pictureBook: undefined })).toContain('previous-panel');
+    });
     it('gives long words room from the picture first, then another page, and loses none', () => {
         const measure = (text: string, size: number) => text.length * size * 0.5;
         const lay = (words: number) => layOutBook(pagesOf<PublicBlock>([{ id: 'p', kind: 'picture', text: '', picture: 'f' }, { id: 't', kind: 'text', text: 'word '.repeat(words).trim() }]), measure);
         expect(lay(20)).toMatchObject([{ picture: { h: 576 } }]);
+        const page = (words: number): PublicBlock[] => [{ id: `p${words}`, kind: 'picture', text: '', picture: 'f' }, { id: `t${words}`, kind: 'text', text: 'word '.repeat(words).trim() }];
+        const both = layOutBook(pagesOf<PublicBlock>([...page(3), ...page(32)]), measure);
+        expect(both[0].size).toBe(both[1].size);
+        expect(both[0].size).toBeLessThan(20);
         expect(lay(90)[0].picture!.h).toBeLessThan(576);
         for (const n of [1, 45, 90, 400, 1500]) {
             const sheets = lay(n);

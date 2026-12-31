@@ -513,6 +513,8 @@
 .studio .paper-picture.is-wide { clear: both; aspect-ratio: 3 / 2; }
 .studio .paper-picture.is-cover { aspect-ratio: 16 / 10; margin: 0; }
 .studio .paper-picture.is-cover > img { object-position: 50% 60%; }
+.studio .is-book .paper-picture.is-cover { aspect-ratio: 1; }
+.studio .is-book .paper-picture.is-cover > img { object-position: 50% 20%; }
 .studio .paper-picture.is-beside { float: right; width: 42%; margin: 8px 64px 12px 20px; aspect-ratio: 3 / 4; }
 .studio .paper-picture:is([aria-pressed=true], :focus-visible) { outline: 4px solid #1C8FC4; outline-offset: 0; z-index: 1; }
 .studio .story-paper.is-book { font-size: 22px; line-height: 1.45; }

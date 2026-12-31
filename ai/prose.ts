@@ -80,7 +80,8 @@ HOW TO WRITE IT
 8. When a character is a real person, keep to what fits their known life and character, and invent nothing shameful or criminal about them.
 
 THE PICTURES
-- Vary them: far away, close, from above, quiet and crowded. Two pages in a row never look alike.
+- Vary them: far away, close, from above, quiet and crowded. Two pages in a row never have the same shot, and people never stand the same way twice.
+- Each picture is drawn without seeing the others, so its action names every object that matters, and says where it is and what state it is in. It never contradicts the words on its page.
 - Show only these characters and places.
 - Write the title, the line and the words on the pages in ${languageOf(body)}. Write what pictures show in English.`,
         },

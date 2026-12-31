@@ -350,7 +350,7 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
         // Short stories say so, because the word comic brings speech bubbles and page grids with it
         const book = body.shortStory === true ? 'book of fiction' : 'comic book';
         if (type === 'illustration') lines.push(body.pictureBook === true
-            ? 'It is one page of a printed picture book: one moment that is clear at a glance, with whole figures in their surroundings and small things worth finding.'
+            ? 'It is one page of a printed picture book: one moment that is clear at a glance, with small things worth finding. Follow the CAMERA line, even when that leaves out part of a figure.'
             : 'It is an illustration in a printed short story: one moment, with light and mood that suit the scene.');
         if (type === 'front-cover') lines.push(`It is the front cover of a ${book}: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.`);
         if (type === 'back-cover') lines.push(`It is the back cover of a ${book}: a quiet picture with little detail in the lower half, because words go there.`);

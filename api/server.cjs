@@ -101409,7 +101409,7 @@ var drawingRequest = (body) => {
   } else {
     lines.push("Draw one single scene that fills the whole picture, right up to all four edges. No frame, border, outline or white margin around it, and no split into panels: the app adds the frame later.");
     const book = body.shortStory === true ? "book of fiction" : "comic book";
-    if (type === "illustration") lines.push(body.pictureBook === true ? "It is one page of a printed picture book: one moment that is clear at a glance, with whole figures in their surroundings and small things worth finding." : "It is an illustration in a printed short story: one moment, with light and mood that suit the scene.");
+    if (type === "illustration") lines.push(body.pictureBook === true ? "It is one page of a printed picture book: one moment that is clear at a glance, with small things worth finding. Follow the CAMERA line, even when that leaves out part of a figure." : "It is an illustration in a printed short story: one moment, with light and mood that suit the scene.");
     if (type === "front-cover") lines.push(`It is the front cover of a ${book}: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.`);
     if (type === "back-cover") lines.push(`It is the back cover of a ${book}: a quiet picture with little detail in the lower half, because words go there.`);
     if (panel) {
@@ -101959,7 +101959,8 @@ HOW TO WRITE IT
 8. When a character is a real person, keep to what fits their known life and character, and invent nothing shameful or criminal about them.
 
 THE PICTURES
-- Vary them: far away, close, from above, quiet and crowded. Two pages in a row never look alike.
+- Vary them: far away, close, from above, quiet and crowded. Two pages in a row never have the same shot, and people never stand the same way twice.
+- Each picture is drawn without seeing the others, so its action names every object that matters, and says where it is and what state it is in. It never contradicts the words on its page.
 - Show only these characters and places.
 - Write the title, the line and the words on the pages in ${languageOf(body)}. Write what pictures show in English.`
     }

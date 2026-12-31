@@ -5,6 +5,7 @@ import { Cover } from './Covers';
 import { findHeads, narrate, readIn } from './make';
 import { Confirm, Languages, Problem, ScreenProps } from './parts';
 import { coversOf, describePlan, isTranslated, letteringOf, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
+import { CreditFields } from './CreditFields';
 import { PdfDownload } from './PdfDownload';
 import type { CoverKind, Panel } from './types';
 
@@ -76,6 +77,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
                             : story.readAloud && silent > 0 && <div className="notice"><p>{silent === 1 ? '1 panel has' : `${silent} panels have`} no recording for these words yet.</p><button type="button" className="btn" onClick={() => account ? void narrate(session) : signIn()}>Record {silent === 1 ? 'it' : 'them'}</button></div>}
                         <Problem error={errors.narrate} signIn={signIn} />
                     </div>
+                    <CreditFields session={session} view={view} account={account} />
                     <div className="stack tight wide-buttons">
                         <button type="button" className="btn main" disabled={busy.has('share')} onClick={() => account ? void copyLink() : signIn()}>{busy.has('share') ? 'Saving the comic' : copied === 'yes' ? 'Link copied' : 'Copy reading link'}</button>
                         <PdfDownload session={session} view={view} account={account} signIn={signIn} />

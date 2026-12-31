@@ -41,7 +41,7 @@ export const PrivacyPolicy = () => {
 
             <h2>1. What we collect</h2>
             <p><strong>Your account.</strong> Your name, email address and password. The password is stored only in a scrambled form. If you sign in with Google, Google gives us your name, email address and profile picture.</p>
-            <p><strong>Your comics.</strong> When you are signed in, we store your story ideas, the names and descriptions of characters and places, storyboards, words, translations, drawings and narration.</p>
+            <p><strong>Your comics.</strong> When you are signed in, we store your story ideas, the names and descriptions of characters and places, storyboards, words, translations, drawings and narration. If you sign a story, we also store the name and profile links you typed for it.</p>
             <p><strong>Your photos.</strong> The Studio keeps original photos in your browser, on the device you added them on. It does not save them to your account. Drawings made from a photo are saved to your account, along with written descriptions of the people in it, such as their hair, build and clothes.</p>
             <p><strong>Payments.</strong> Stripe collects your card details on its own pages. We never see your full card number. We keep your plan, your token balance, Stripe’s customer and payment numbers, and the dates and amounts of tokens you bought.</p>
             <p><strong>How you use the AI features.</strong> For each request we record your email address, the kind of job, the AI model, its size and cost, and the time.</p>
@@ -74,7 +74,7 @@ export const PrivacyPolicy = () => {
             <p>We may also share information when the law requires it, to protect someone’s safety or our rights, or with a new owner if the business is sold. In that case this policy keeps applying until you are told otherwise.</p>
 
             <h2>6. Reading links</h2>
-            <p>Comics are private until you turn on a reading link. Anyone who has the link can then read the comic, without signing in, and can pass the link on. The link never shows your original photos, but it does show drawings of people. When the link is posted in a chat app or on a social site, that service can show the comic’s title, its first words and its cover or first drawing, and may keep its own copy. You can turn the link off at any time. We cannot take back copies people have already made.</p>
+            <p>Comics are private until you turn on a reading link. Anyone who has the link can then read the comic, without signing in, and can pass the link on. The link never shows your original photos, but it does show drawings of people. It also shows the name and profile links you typed under “Who made it”, and so do the PDF and the e-book. When the link is posted in a chat app or on a social site, that service can show the comic’s title, its first words and its cover or first drawing, and may keep its own copy. You can turn the link off at any time. We cannot take back copies people have already made.</p>
 
             <h2>7. Children</h2>
             <p>Accounts are for people aged 13 and over. We do not knowingly collect personal information from children under 13. A parent or guardian can use their own account to make a comic with a child. If you think a child under 13 has an account, write to <Mail /> and we will delete it.</p>

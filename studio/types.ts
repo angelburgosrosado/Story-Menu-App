@@ -107,6 +107,11 @@ export type StoryLength = 'quick' | 'short' | 'long';
 /** The lettering of the title */
 export type TitleStyle = 'modern' | 'elegant' | 'round' | 'bold' | 'old';
 
+export type Profile = 'instagram' | 'tiktok' | 'youtube' | 'x' | 'website';
+/** What the maker typed about themselves. credit.ts turns it into links. */
+export interface Credit { name: string; profiles: Partial<Record<Profile, string>> }
+export interface PublicCredit { name: string; profiles: { site: string; label: string; url: string }[] }
+
 export interface Story {
     id: string;
     /** Missing for comics. A short story keeps its pictures in `panels` and its words in `prose`. */
@@ -120,6 +125,7 @@ export interface Story {
     titleStyle?: TitleStyle;
     /** The last page of the PDF has the reading link. Not set means yes. */
     pdfLink?: boolean;
+    credit?: Credit;
     /** Someone in it is, or was, a real person. Readers are told that it is fiction. */
     realPeople?: boolean;
     /** Words to post with the cards, once the person has changed them */
@@ -171,4 +177,4 @@ export interface PublicCover { picture: string; description: string; line: strin
 export interface PublicBlock { id: string; kind: BlockKind; text: string; picture?: string; beside?: boolean }
 export interface PublicProse { blocks: PublicBlock[]; titleStyle: TitleStyle; realPeople: boolean; pictureBook?: boolean }
 /** `prose` is only there for short stories */
-export interface PublicStory { prose?: PublicProse; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }
+export interface PublicStory { prose?: PublicProse; credit?: PublicCredit; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }

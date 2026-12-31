@@ -111,6 +111,6 @@ export const makeProsePdf = async (story: PublicStory, file: (id: string) => Pro
         doc.addPage();
         add(canvas);
     }
-    await addLastPage(doc, PAGE_W, PAGE_H, { title: story.title, language: story.language, font: size => titleFontOf(titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
+    await addLastPage(doc, PAGE_W, PAGE_H, { title: story.title, credit: story.credit, language: story.language, font: size => titleFontOf(titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
     return doc.output('blob');
 };

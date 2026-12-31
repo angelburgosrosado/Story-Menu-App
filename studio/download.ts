@@ -2,6 +2,7 @@ import type { Account } from './account';
 import { makePdf } from './exportPdf';
 import { findHeads } from './make';
 import type { Session } from './session';
+import { publicCredit } from './credit';
 import { coversOf, isShortStory, letteringOf, publicStory, readable, titleOf, wordsOf } from './story';
 import type { CoverKind } from './types';
 
@@ -71,5 +72,5 @@ export const downloadPdf = (session: Session, account: Account | null, asked = f
         if (!picture) throw new Error('One of the covers is still on another device. Open the comic there and try again.');
         return { picture, line: wordsOf(story, covers[kind]).caption };
     };
-    save(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }, { language: story.readIn, link }), titleOf(story) || 'comic');
+    save(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }, { language: story.readIn, link, credit: publicCredit(story.credit) }), titleOf(story) || 'comic');
 });

@@ -26,6 +26,7 @@ figure.beside img { max-width: 62%; }
 .page img { max-height: 70vh; }
 .told { font-size: 1.3em; line-height: 1.4; text-indent: 0; margin-bottom: 0.6em; page-break-inside: avoid; break-inside: avoid; }
 .note { font-size: 0.85em; text-indent: 0; margin-top: 3em; }
+.maker { text-indent: 0; margin-top: 2em; }
 .cover { margin: 0; text-align: center; }
 .cover img { max-width: 100%; max-height: 100%; }
 `;
@@ -53,6 +54,8 @@ ${body}
         return `<p${pictureBook ? ' class="told"' : b.kind === 'line' ? ' class="line"' : i === 0 ? ' class="first"' : before === 'text' ? '' : ' class="after"'}>${esc(b.text)}</p>`;
     }).join('\n');
     const under = story.front?.line ? `<p class="under">${esc(story.front.line)}</p>\n` : '';
+    const { credit } = story;
+    const maker = credit ? `\n<p class="maker">${[credit.name && `<strong>${esc(credit.name)}</strong>`, ...credit.profiles.map(p => `${p.site} <a href="${esc(p.url)}">${esc(p.label)}</a>`)].filter(Boolean).join('<br/>')}</p>` : '';
     const note = realPeople ? `\n<p class="note">${esc(fictionNote(story.language))}</p>` : '';
     const item = (name: string, type: string, id: string, more = '') => `<item id="${id}" href="${name}" media-type="${type}"${more}/>`;
     return [
@@ -65,7 +68,7 @@ ${body}
 <dc:identifier id="id">urn:story-menu:${esc(id)}</dc:identifier>
 <dc:title>${title}</dc:title>
 <dc:language>${lang}</dc:language>
-${story.front?.line ? `<dc:description>${esc(story.front.line)}</dc:description>\n` : ''}<meta property="dcterms:modified">${made.toISOString().slice(0, 19)}Z</meta>
+${credit?.name ? `<dc:creator>${esc(credit.name)}</dc:creator>\n` : ''}${story.front?.line ? `<dc:description>${esc(story.front.line)}</dc:description>\n` : ''}<meta property="dcterms:modified">${made.toISOString().slice(0, 19)}Z</meta>
 <meta name="cover" content="cover-image"/>
 </metadata>
 <manifest>
@@ -76,7 +79,7 @@ ${[item('cover.jpg', 'image/jpeg', 'cover-image', ' properties="cover-image"'), 
 </package>
 ` },
         { name: 'book/cover.xhtml', data: page('', `<figure class="cover"><img src="cover.jpg" alt="${title}"/></figure>`, ' epub:type="cover"') },
-        { name: 'book/story.xhtml', data: page('', `<section epub:type="bodymatter">\n<h1>${title}</h1>\n${under}${words}${note}\n</section>`) },
+        { name: 'book/story.xhtml', data: page('', `<section epub:type="bodymatter">\n<h1>${title}</h1>\n${under}${words}${note}${maker}\n</section>`) },
         { name: 'book/nav.xhtml', data: page('', `<nav epub:type="toc"><ol><li><a href="story.xhtml">${title}</a></li></ol></nav>`) },
         // Older readers look for this list instead
         { name: 'book/toc.ncx', data: `<?xml version="1.0" encoding="UTF-8"?>

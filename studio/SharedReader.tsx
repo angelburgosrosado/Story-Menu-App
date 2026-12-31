@@ -12,6 +12,7 @@ import { ApiError, shared } from './api';
 import { ReaderPages } from './Choice';
 import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
+import { CreditLine } from './CreditLine';
 import { ProsePage } from './ProsePage';
 import { ShareLink } from './ShareLink';
 import type { Path, PublicPanel, PublicStory } from './types';
@@ -66,7 +67,7 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
     if (story?.prose) return (
         <div lang={story.language}>
             <Helmet><title>{story.title ? `${story.title} | Story.Menu` : 'Story.Menu'}</title><meta name="robots" content="noindex" /></Helmet>
-            <main><ProsePage story={story} load={load}><ShareLink title={story.title} /><p lang="en">Made with <a href="/">Story.Menu</a></p></ProsePage></main>
+            <main><ProsePage story={story} load={load}><CreditLine credit={story.credit} /><ShareLink title={story.title} /><p lang="en">Made with <a href="/">Story.Menu</a></p></ProsePage></main>
         </div>
     );
 
@@ -90,7 +91,7 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
                         <div id={`panel-${p.id}`} className={`comic-panel ${reading === p.id ? 'is-read' : ''}`}><StoredPicture load={load} id={p.picture} alt={p.description} /><Lettering words={p} /></div>
                     )} /> : <p lang="en">Nothing has been drawn yet. Come back soon.</p>}
                 </>}
-                {!!story?.panels.length && <div className="made"><ShareLink title={story.title} className="btn main" /></div>}
+                {!!story?.panels.length && <div className="made"><CreditLine credit={story.credit} /><ShareLink title={story.title} className="btn main" /></div>}
                 <p className="made" lang="en">Made with <a href="/">Story.Menu</a></p>
             </main>
         </div>

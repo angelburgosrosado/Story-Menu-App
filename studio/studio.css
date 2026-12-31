@@ -550,3 +550,13 @@
 .studio .share-story { display: grid; gap: 8px; justify-items: center; }
 .studio .share-story nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
 .studio .share-story nav a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Who made it */
+.studio .credit-fields { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.studio .credit-fields legend { font-weight: 700; font-size: 18px; padding: 0 0 4px; }
+.studio .credit-fields small { font-weight: 400; font-size: 15px; }
+.credit-line p { margin: 0; }
+.credit-line ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.credit-line li { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; overflow-wrap: anywhere; }
+.studio.reader .credit-line { margin-bottom: 14px; }
+.studio.reader .credit-line ul { justify-content: center; }

@@ -1,6 +1,7 @@
 /** The last page of every PDF. With a reading link it has a button and a code to scan, so whoever gets the file can open the story and pass it on. */
 import type { jsPDF } from 'jspdf';
 import qrcode from 'qrcode-generator';
+import type { PublicCredit } from './types';
 import { canvasOf, drawInto, fitWords, INK, NIGHT } from './paint';
 
 /** In the language of the story, like the rest of the file */
@@ -23,13 +24,28 @@ export const codeFor = (text: string): boolean[][] => {
 
 const PLAIN = '"Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif';
 
-export interface LastPage { title: string; language: string; /** The typeface of the title */ font: (size: number) => string; /** The cover, when there is one */ picture?: Blob; /** The reading link, when the maker wants it in the file */ link?: string }
+export interface LastPage { title: string; language: string; credit?: PublicCredit; /** The typeface of the title */ font: (size: number) => string; /** The cover, when there is one */ picture?: Blob; /** The reading link, when the maker wants it in the file */ link?: string }
 
-export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, language, font, picture, link }: LastPage) => {
+/** Puts the profiles side by side, on as many lines as they need */
+const lineUp = (ctx: CanvasRenderingContext2D, profiles: PublicCredit['profiles'], size: number, width: number) => {
+    const wideOf = (text: string, weight: number) => { ctx.font = `${weight} ${size}px ${PLAIN}`; return ctx.measureText(text).width; };
+    const rows: { wide: number; items: (PublicCredit['profiles'][number] & { x: number; gap: number; wide: number })[] }[] = [];
+    for (const p of profiles) {
+        const gap = wideOf(p.site, 400) + size * 0.4, wide = gap + wideOf(p.label, 600);
+        let row = rows[rows.length - 1];
+        if (!row || row.wide + size * 1.6 + wide > width) rows.push(row = { wide: 0, items: [] });
+        const x = row.items.length ? row.wide + size * 1.6 : 0;
+        row.items.push({ ...p, x, gap, wide });
+        row.wide = x + wide;
+    }
+    return rows;
+};
+
+export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, language, credit, font, picture, link }: LastPage) => {
     const says = readAndShare(language), home = window.location.origin;
-    await document.fonts?.load(`600 14px ${PLAIN}`, `${says}Made with Story.Menu`).catch(() => []);
+    await document.fonts?.load(`600 14px ${PLAIN}`, `${says}Made with Story.Menu${credit?.name ?? ''}`).catch(() => []);
     const [canvas, ctx] = canvasOf(w, h, NIGHT, 2.5);
-    const side = w * 0.1, width = w - side * 2, top = h * 0.5, rtl = /^(ar|he)/.test(language);
+    const side = w * 0.1, width = w - side * 2, top = h * (credit ? 0.42 : 0.5), rtl = /^(ar|he)/.test(language);
     if (picture) {
         await drawInto(ctx, picture, 0, 0, w, top, 0.6);
         const shade = ctx.createLinearGradient(0, top * 0.45, 0, top);
@@ -43,14 +59,40 @@ export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, lan
     const from = rtl ? w - side : side;
 
     // The title stands on what is under it, over the foot of the picture
-    const under = link ? h * 0.6 : h * 0.8;
+    const foot = link ? h * 0.6 : h * 0.8, areas: [number, number, number, number, string][] = [];
+    const small = Math.max(11, w * 0.029), row = small * 1.9;
+    const rows = credit ? lineUp(ctx, credit.profiles, small, width) : [];
+    const under = foot - (credit ? (credit.name ? w * 0.065 : 0) + rows.length * row + h * 0.008 : 0);
     ctx.fillStyle = '#FFFFFF';
-    const { size, lines } = fitWords(ctx, title, font, width, h * 0.17, w * 0.09, 1.08, 14);
+    const { size, lines } = fitWords(ctx, title, font, width, h * (credit ? 0.12 : 0.17), w * 0.09, 1.08, 14);
     lines.forEach((line, i) => ctx.fillText(line, from, under - (lines.length - i - 0.5) * size * 1.08));
 
-    const areas: [number, number, number, number, string][] = [];
+    // Who made it, in names and links only, so it reads the same in every language
+    let at = under + h * 0.008;
+    if (credit?.name) {
+        const { size: s, lines: [name] } = fitWords(ctx, credit.name, n => `700 ${n}px ${PLAIN}`, width, w * 0.05, w * 0.038, 1.15, 8);
+        ctx.font = `700 ${s}px ${PLAIN}`;
+        ctx.fillText(name, from, at + w * 0.0325);
+        at += w * 0.065;
+    }
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'left';
+    for (const line of rows) {
+        for (const { site, label, url, x, gap, wide } of line.items) {
+            const left = (rtl ? w - side - line.wide : side) + x;
+            ctx.font = `400 ${small}px ${PLAIN}`;
+            ctx.fillStyle = '#C3CCDD';
+            ctx.fillText(site, left, at + row / 2);
+            ctx.font = `600 ${small}px ${PLAIN}`;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(label, left + gap, at + row / 2);
+            areas.push([left, at, wide, row, url]);
+        }
+        at += row;
+    }
+
     if (link) {
-        const code = codeFor(link), box = Math.min(w * 0.3, h * 0.22), y = under + h * 0.045;
+        const code = codeFor(link), box = Math.min(w * 0.3, h * 0.22), y = foot + h * 0.045;
         const left = rtl ? w - side - box : side;
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(left, y, box, box);
@@ -75,10 +117,11 @@ export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, lan
     ctx.textAlign = 'left';
     ctx.fillStyle = '#C3CCDD';
     ctx.font = `600 ${w * 0.026}px ${PLAIN}`;
-    const made = 'Made with Story.Menu', foot = h * 0.925;
-    ctx.fillText(made, side, foot);
-    areas.push([side, foot - 12, ctx.measureText(made).width, 24, home]);
+    const made = 'Made with Story.Menu', base = h * 0.925;
+    ctx.fillText(made, side, base);
+    areas.push([side, base - 12, ctx.measureText(made).width, 24, home]);
 
+    doc.setProperties({ title, ...(credit?.name && { author: credit.name }), creator: 'Story.Menu' });
     doc.addPage();
     doc.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h);
     for (const [x, y, aw, ah, url] of areas) doc.link(x, y, aw, ah, { url });

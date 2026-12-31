@@ -2,7 +2,7 @@
 import { addLastPage } from './lastPage';
 import { placeWords, tailShape, Words, wrap } from './lettering';
 import { coverTitleSize, pageRows, PATHS, sectionsOf } from './story';
-import type { Path, ReaderChoice } from './types';
+import type { Path, ReaderChoice, PublicCredit } from './types';
 
 const [PAGE_W, PAGE_H, MARGIN, GAP] = [612, 792, 36, 10]; // US Letter, in points
 const PIXELS = 2.6; // picture dots per point, about 190 dpi
@@ -163,7 +163,7 @@ const drawChoice = (choice: ReaderChoice, go: string, pages: Record<Path, number
 };
 
 interface CoverSheet { picture: Blob; line: string }
-export const makePdf = async (title: string, panels: { path?: Path; shot: string; picture: Blob; words: Words }[], front?: CoverSheet, back?: CoverSheet, choice?: (ReaderChoice & { language: string }) | null, end: { language: string; link?: string } = { language: 'en' }): Promise<Blob> => {
+export const makePdf = async (title: string, panels: { path?: Path; shot: string; picture: Blob; words: Words }[], front?: CoverSheet, back?: CoverSheet, choice?: (ReaderChoice & { language: string }) | null, end: { language: string; link?: string; credit?: PublicCredit } = { language: 'en' }): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');
     await document.fonts?.load(`700 12px "Comic Neue"`).catch(() => []);
     await document.fonts?.load(`800 12px "Anybody Variable"`, title).catch(() => []);

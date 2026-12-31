@@ -70,6 +70,6 @@ export const makeBookPdf = async (story: PublicStory, file: GetFile, link?: stri
         doc.addPage();
         await add(canvas);
     }
-    await addLastPage(doc, W, H, { title: story.title, language: story.language, font: size => titleFontOf(story.prose!.titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
+    await addLastPage(doc, W, H, { title: story.title, credit: story.credit, language: story.language, font: size => titleFontOf(story.prose!.titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
     return doc.output('blob');
 };

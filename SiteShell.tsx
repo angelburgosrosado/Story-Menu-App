@@ -1,12 +1,10 @@
 /** The bar and footer around every page outside the Studio. */
-import '@fontsource/bowlby-one';
-import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
-import '@fontsource/comic-neue/700.css';
+import '@fontsource-variable/archivo/wdth.css';
 import './studio/studio.css';
 import './site.css';
 import React from 'react';
 
-const SECTIONS: [string, string][] = [['how', 'How it works'], ['examples', 'Read a comic'], ['styles', 'Styles']];
+const SECTIONS: [string, string][] = [['formats', 'What you can make'], ['again', 'Your characters'], ['styles', 'Styles']];
 const LEGAL: [string, string][] = [['privacy', 'Privacy'], ['terms', 'Terms'], ['cookies', 'Cookies'], ['dmca', 'Copyright']];
 
 /** The part of the homepage to show, once it is on the page */
@@ -16,7 +14,7 @@ export const showSection = (id: string) => requestAnimationFrame(() => {
 });
 
 export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: string) => void; signOut: () => void; children: React.ReactNode }> = ({ view, signedIn, go, signOut, children }) => (
-    <div className="studio pop site">
+    <div className={`studio site ${view === 'home' ? 'at-home' : ''}`}>
         <header className="masthead-bar">
             <button type="button" className="brand display" onClick={() => go('home')}>Story.Menu</button>
             <nav className="sections" aria-label="About Story.Menu">

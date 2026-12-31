@@ -5,7 +5,7 @@ import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/comic-neue/700.css';
 import '@fontsource/bowlby-one';
 import './studio.css';
-import '../site.css';
+import './reader.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ApiError, shared } from './api';

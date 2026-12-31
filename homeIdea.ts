@@ -1,6 +1,9 @@
+import type { Format } from './studio/story';
+
 /** What someone wrote or picked on the homepage. It waits in this tab until the Studio opens, through signing up if needed. */
 const KEY = 'story_menu_idea';
-export interface HomeIdea { premise?: string; artStyle?: string; panelCount?: number }
+const FORMATS: Format[] = ['story', 'picture-book', 'comic'];
+export interface HomeIdea { premise?: string; artStyle?: string; format?: Format }
 
 export const keepIdea = (idea: HomeIdea) => {
     try {
@@ -17,7 +20,7 @@ export const takeIdea = (): HomeIdea | null => {
         sessionStorage.removeItem(KEY);
         if (!saved || typeof saved !== 'object') return null;
         const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
-        const idea = { premise: text(saved.premise), artStyle: text(saved.artStyle), ...(Number.isInteger(saved.panelCount) && { panelCount: saved.panelCount as number }) };
-        return idea.premise || idea.artStyle || idea.panelCount ? idea : null;
+        const idea = { premise: text(saved.premise), artStyle: text(saved.artStyle), format: FORMATS.find(f => f === saved.format) };
+        return idea.premise || idea.artStyle || idea.format ? idea : null;
     } catch { return null; }
 };

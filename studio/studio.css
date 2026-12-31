@@ -545,3 +545,8 @@
     .studio .paper-picture.is-beside { float: none; width: 62%; margin: 16px auto; }
     .studio .settings.pin .picked-words { display: none; }
 }
+
+/* The end of a comic's reading page */
+.studio .share-story { display: grid; gap: 8px; justify-items: center; }
+.studio .share-story nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
+.studio .share-story nav a { display: inline-flex; align-items: center; min-height: 44px; }

@@ -45,9 +45,10 @@ export const saveCards = (session: Session, cards: Blob[]) => session.run('cards
     save(await zip(files.map(file => ({ name: file.name, data: file }))), `${title} cards`, 'zip');
 });
 
-/** Makes the finished part of the comic or the short story into a PDF and hands it to the browser. Problems show up under "pdf". */
-export const downloadPdf = (session: Session, account: Account | null) => session.run('pdf', async () => {
-    const link = session.story.pdfLink && account ? await session.readingLink() : undefined;
+/** Makes the finished part of the comic or the short story into a PDF and hands it to the browser. Problems show up under "pdf".
+ *  The reading link goes in unless the maker said no. A button with no choice beside it (`asked` is off) never turns the link on by itself. */
+export const downloadPdf = (session: Session, account: Account | null, asked = false) => session.run('pdf', async () => {
+    const link = account && session.story.pdfLink !== false && (asked || session.getView().shareToken) ? await session.readingLink() : undefined;
     if (isShortStory(session.story)) {
         const story = publicStory(session.story);
         const make = story.prose!.pictureBook ? (await import('./bookPdf')).makeBookPdf : (await import('./prosePdf')).makeProsePdf;

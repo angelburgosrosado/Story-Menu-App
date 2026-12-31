@@ -47,6 +47,9 @@
 .prose-page .pp-end button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 8px; background: #FFD21F; color: #161A2B; font: 700 16px/1 var(--plain); cursor: pointer; }
 .prose-page .pp-end button:hover { background: #FFDF5E; }
 .prose-page .pp-end button:focus-visible { outline: 2px solid #1C8FC4; outline-offset: 2px; }
+.prose-page .share-story { display: grid; gap: 8px; justify-items: start; }
+.prose-page .share-story nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.prose-page .share-story nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .prose-page .pp-end a { color: var(--words); font-weight: 600; text-decoration: underline; }
 
 @container (min-width: 900px) {

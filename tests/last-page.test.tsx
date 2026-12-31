@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { codeFor, readAndShare } from '../studio/lastPage';
 import { newStory } from '../studio/story';
 import { PdfDownload } from '../studio/PdfDownload';
-import { ShareLink } from '../studio/ShareLink';
+import { ShareLink, socialLinks } from '../studio/ShareLink';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -25,11 +25,13 @@ describe('sharing from the PDF', () => {
         render(<PdfDownload session={{ update } as any} view={{ story: { ...newStory('story'), pdfLink }, busy: new Set() } as any} account={account as any} signIn={signIn} />);
         return { box: screen.getByRole('checkbox') as HTMLInputElement, update, signIn };
     };
-    it('keeps the link out of the file until the maker asks for it', () => {
+    it('starts with sharing on, and keeps a no', () => {
         const { box, update } = choice({ id: 'a' });
-        expect(box.checked).toBe(false);
+        expect(box.checked).toBe(true);
         fireEvent.click(box);
-        expect(update.mock.calls[0][0]({ title: 'T' })).toEqual({ title: 'T', pdfLink: true });
+        expect(update.mock.calls[0][0]({ title: 'T' })).toEqual({ title: 'T', pdfLink: false });
+        cleanup();
+        expect(choice({ id: 'a' }, false).box.checked).toBe(false);
     });
     it('asks someone without an account to sign in first', () => {
         const { box, update, signIn } = choice(null);
@@ -39,6 +41,13 @@ describe('sharing from the PDF', () => {
 });
 
 describe('the Share button for readers', () => {
+    it('hands each network the title and the link, whatever is in them', () => {
+        const url = 'https://www.story.menu/read/abc', to = Object.fromEntries(socialLinks('Salt & "Sea" 100%', url).map(([name, href]) => [name, new URL(href)]));
+        expect(to.WhatsApp.searchParams.get('text')).toBe(`Salt & "Sea" 100% ${url}`);
+        expect(to.Facebook.searchParams.get('u')).toBe(url);
+        expect([to.X.searchParams.get('text'), to.X.searchParams.get('url')]).toEqual(['Salt & "Sea" 100%', url]);
+        expect(to.Email.searchParams.get('body')).toContain(url);
+    });
     const press = async (nav: object) => {
         vi.stubGlobal('navigator', nav);
         render(<ShareLink title="The Night Whale" />);

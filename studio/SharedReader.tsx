@@ -90,7 +90,7 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
                         <div id={`panel-${p.id}`} className={`comic-panel ${reading === p.id ? 'is-read' : ''}`}><StoredPicture load={load} id={p.picture} alt={p.description} /><Lettering words={p} /></div>
                     )} /> : <p lang="en">Nothing has been drawn yet. Come back soon.</p>}
                 </>}
-                {!!story?.panels.length && <p className="made"><ShareLink title={story.title} className="btn main" /></p>}
+                {!!story?.panels.length && <div className="made"><ShareLink title={story.title} className="btn main" /></div>}
                 <p className="made" lang="en">Made with <a href="/">Story.Menu</a></p>
             </main>
         </div>

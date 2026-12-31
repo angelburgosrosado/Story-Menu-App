@@ -5,8 +5,8 @@ import type { ScreenProps } from './parts';
 
 export const PdfDownload: React.FC<Pick<ScreenProps, 'session' | 'view' | 'account' | 'signIn'>> = ({ session, view: { story, busy }, account, signIn }) => (
     <>
-        <button type="button" className="btn" disabled={busy.has('pdf')} onClick={() => { void downloadPdf(session, account); }}>{busy.has('pdf') ? 'Making the PDF' : 'Download PDF'}</button>
-        <label className="check"><input type="checkbox" checked={!!story.pdfLink && !!account} disabled={busy.has('pdf')} onChange={e => {
+        <button type="button" className="btn" disabled={busy.has('pdf')} onClick={() => { void downloadPdf(session, account, true); }}>{busy.has('pdf') ? 'Making the PDF' : 'Download PDF'}</button>
+        <label className="check"><input type="checkbox" checked={story.pdfLink !== false && !!account} disabled={busy.has('pdf')} onChange={e => {
             const pdfLink = e.target.checked;
             if (pdfLink && !account) return signIn();
             session.update(s => ({ ...s, pdfLink }));

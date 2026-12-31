@@ -101213,8 +101213,8 @@ var tidyPhotoReading = (reading, count2) => {
 };
 var SUGGESTION_SCHEMA = object({
   people: list(object({
-    name: text("A short name"),
-    description: text("How to draw them: apparent age, build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences."),
+    name: text("A short name. A person the story leaves without a name gets a first name that suits them, not a job"),
+    description: text("How to draw them. For a person, begin with the age and whether it is a man, a woman, a boy or a girl, unless the idea says otherwise, so every picture and the words agree. Then build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences."),
     under18: { type: "boolean", description: "Always false for an animal or a creature" }
   }), "At most four"),
   places: list(object({
@@ -101418,7 +101418,7 @@ var drawingRequest = (body) => {
       if (TIMES.includes(panel.time)) lines.push(`TIME OF DAY: ${panel.time}.`);
       if (SHOTS.includes(panel.shot)) lines.push(`CAMERA: ${panel.shot} shot.`);
       const people = (Array.isArray(panel.characters) ? panel.characters : []).map((c) => ({ ...cast.find((member) => member.id === c?.id), side: c?.side })).filter((c) => c.id);
-      lines.push(people.length ? `WHO IS IN IT, and nobody else:
+      lines.push(people.length ? `WHO IS IN IT, each of them drawn once, and nobody else:
 ${people.map((c) => `- ${SIDES.includes(c.side) ? `${c.side} side: ` : ""}${c.name || "character"}. ${c.description}`).join("\n")}` : "Nobody is in it.");
       lines.push(`ACTION: ${words(panel.action, 1e3)}`);
     }

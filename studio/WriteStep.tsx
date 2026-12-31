@@ -1,0 +1,183 @@
+/** The short story being made: words and pictures together on one page, and everything about the selected part beside it. */
+import './titleFonts';
+import React, { useEffect, useRef, useState } from 'react';
+import { StoredPicture } from './ComicPage';
+import { Icon } from './Icon';
+import { Change, drawPanel, drawRest, minorsAllowed, rewriteBlock, stopDrawing } from './make';
+import { PanelSettings } from './PanelSettings';
+import { Confirm, Problem, ScreenProps } from './parts';
+import { picturePrice } from './price';
+import { addAfter, changeBlock, isWords, joinBefore, moveBlock, newBlock, removeBlock, typeWords, undrawn } from './prose';
+import { Sketch } from './Sketch';
+import { changePanel, coversOf, describePlan, fromChildPhoto, newPicture, planChanged, titleStyleOf, wordsIn } from './story';
+import { titleFont } from './titleFonts';
+import type { Block, BlockKind, Panel } from './types';
+
+const CHANGES: [Change, string][] = [['shorter', 'Shorter'], ['funnier', 'Funnier'], ['detail', 'More detail']];
+
+export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, providers, go, signIn }) => {
+    const { story, busy, errors } = view;
+    const [picked, setPicked] = useState('');
+    const [stopping, setStopping] = useState(false);
+    /** Where the cursor goes once the page shows the change */
+    const cursor = useRef<{ id: string; at: number } | null>(null);
+    useEffect(() => {
+        if (!cursor.current) return;
+        const { id, at } = cursor.current;
+        cursor.current = null;
+        const field = document.getElementById(`words-${id}`) as HTMLTextAreaElement | null;
+        field?.focus();
+        field?.setSelectionRange(at, at);
+    });
+
+    const prose = story.prose || [];
+    if (!prose.length) return (
+        <main>
+            <div className="intro"><h1 className="display small">Nothing is written yet</h1><p>Choose who is in it and where it happens, and the writer turns your idea into a story. You can change every word.</p></div>
+            <div className="buttons">
+                <button type="button" className="btn main" onClick={() => go('cast')}>Choose who is in it</button>
+                <button type="button" className="btn" onClick={() => session.update(s => ({ ...s, prose: [newBlock('text')] }))}>Write it myself</button>
+            </div>
+        </main>
+    );
+
+    const front = coversOf(story).front;
+    const block = prose.find(b => b.id === picked);
+    const panel = picked === 'front' ? front : block?.panel ? story.panels.find(p => p.id === block.panel) : undefined;
+    const drawing = (p: Panel) => busy.has(`panel:${p.id}`);
+    const anyDrawing = [...story.panels, front].some(drawing), rest = busy.has('rest');
+    const left = undrawn(story).length, price = picturePrice(providers);
+    const failed = [front, ...story.panels].find(p => errors[`panel:${p.id}`] && p.id !== panel?.id);
+    const pickPanel = (id: string) => setPicked(id === 'front' ? id : prose.find(b => b.panel === id)?.id || '');
+    const change = (over: Partial<Panel>) => session.update(s => changePanel(s, panel!.id, p => ({ ...p, ...over })));
+    const add = (kind: BlockKind) => {
+        const { story: next, added } = addAfter(session.story, block!.id, kind);
+        session.edit(() => next);
+        setPicked(added);
+    };
+    const remove = () => { session.edit(s => removeBlock(s, block!.id)); setPicked(''); };
+
+    const type = (b: Block, value: string) => {
+        const { story: next, focus } = typeWords(session.story, b.id, value);
+        session.edit(() => next);
+        if (focus) { cursor.current = { id: focus, at: 0 }; setPicked(focus); }
+    };
+    const key = (e: React.KeyboardEvent<HTMLTextAreaElement>, b: Block) => {
+        const { selectionStart: from, selectionEnd: to, value } = e.currentTarget;
+        if (from !== to || e.nativeEvent.isComposing) return;
+        if (e.key === 'Backspace' && from === 0) {
+            const joined = joinBefore(session.story, b.id);
+            if (!joined) return;
+            e.preventDefault();
+            cursor.current = { id: joined.focus, at: joined.caret };
+            session.edit(() => joined.story);
+            setPicked(joined.focus);
+        }
+        // The arrow keys go on into the next paragraph, as they do in any document
+        const step = e.key === 'ArrowUp' && from === 0 ? -1 : e.key === 'ArrowDown' && from === value.length ? 1 : 0;
+        if (!step) return;
+        for (let i = prose.indexOf(b) + step; prose[i]; i += step) if (isWords(prose[i])) {
+            const field = document.getElementById(`words-${prose[i].id}`) as HTMLTextAreaElement | null;
+            e.preventDefault();
+            field?.focus();
+            const at = step < 0 ? prose[i].text.length : 0;
+            return field?.setSelectionRange(at, at);
+        }
+    };
+
+    const art = (p: Panel, name: string) => (
+        <>
+            {p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" upright={prose.some(b => b.panel === p.id && b.beside)} />}
+            <span className="paper-tag">{drawing(p) ? 'Drawing' : !p.picture ? `${name}, planned` : planChanged(story, p) ? 'Plan changed' : p.kept ? 'Kept' : name}</span>
+        </>
+    );
+    const picture = (b: Block) => {
+        const p = story.panels.find(x => x.id === b.panel);
+        if (!p) return null;
+        return <button key={b.id} type="button" className={`paper-picture ${b.beside ? 'is-beside' : 'is-wide'}`} aria-pressed={picked === b.id} aria-label={`Picture. ${describePlan(story, p)}`} onClick={() => setPicked(b.id)}>{art(p, 'Picture')}</button>;
+    };
+    const words = (b: Block, i: number) => (
+        <span key={b.id} className={`paper-words is-${b.kind}`} data-picked={picked === b.id || undefined} data-text={`${b.text || ' '} `} aria-busy={busy.has(`words:${b.id}`)}>
+            <textarea id={`words-${b.id}`} rows={1} dir="auto" lang={story.language} maxLength={6000} value={b.text} readOnly={busy.has(`words:${b.id}`)} aria-label={b.kind === 'line' ? 'Big line' : `Paragraph ${prose.slice(0, i + 1).filter(isWords).length}`}
+                placeholder={b.kind === 'line' ? 'One short sentence, set large' : 'Write here'} onFocus={() => setPicked(b.id)} onChange={e => type(b, e.target.value)} onKeyDown={e => key(e, b)} />
+        </span>
+    );
+
+    // Their drawing goes back to a photo of a child, so it is not sent along
+    const unseen = panel && providers && !minorsAllowed(providers, 'image') ? story.cast.filter(m => m.sheet && panel.characters.some(c => c.id === m.id) && fromChildPhoto(story, m)) : [];
+    const working = block && busy.has(`words:${block.id}`);
+    const shorten = (text: string) => text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text;
+
+    return (
+        <main className="editor write-editor">
+            <div className="canvas">
+                <div className="canvas-bar">
+                    <div><h1>{wordsIn(story).toLocaleString('en-US')} words</h1>
+                        <p role="status">{anyDrawing ? 'Drawing now. You can keep working on the words.' : left ? `${left} ${left === 1 ? 'picture is' : 'pictures are'} still in pencil.` : 'Every picture is drawn.'}</p></div>
+                    {rest ? <button type="button" className="btn main" disabled={stopping} onClick={() => { stopDrawing(session); setStopping(true); }}>{stopping ? 'Stopping after this one' : 'Stop after this picture'}</button>
+                        : left > 0 ? <button type="button" className="btn main" disabled={anyDrawing || !front.action.trim()} onClick={() => { if (!account) return signIn(); setStopping(false); void drawRest(session, providers); }}>{left === 1 ? 'Draw the last picture' : `Draw all ${left} pictures`} for {left * price} tokens</button>
+                            : !anyDrawing && <button type="button" className="btn main" onClick={() => go('share')}>Read and share it</button>}
+                </div>
+                {failed && <div className="notice bar-notice" role="alert"><p>{failed.id === 'front' ? 'The cover' : 'A picture'} couldn’t be drawn.</p><button type="button" className="btn" onClick={() => pickPanel(failed.id)}>See why</button></div>}
+                <div className="table">
+                    <div className="story-paper" style={titleFont(titleStyleOf(story)) as React.CSSProperties}>
+                        <button type="button" className="paper-picture is-cover" aria-pressed={picked === 'front'} aria-label={`Cover. ${describePlan(story, front)}`} onClick={() => setPicked('front')}>{art(front, 'Cover')}</button>
+                        <span className="paper-words is-title" data-text={`${story.title || 'Title'} `}><textarea rows={1} dir="auto" lang={story.language} maxLength={120} aria-label="Title" placeholder="Title" value={story.title} onFocus={() => setPicked('')} onChange={e => session.edit(s => ({ ...s, title: e.target.value.replace(/\n/g, ' ') }))} /></span>
+                        {prose.map((b, i) => b.kind === 'picture' ? picture(b) : b.kind === 'gap'
+                            ? <button key={b.id} type="button" className="paper-gap" aria-pressed={picked === b.id} onClick={() => setPicked(b.id)}>Pause</button> : words(b, i))}
+                    </div>
+                </div>
+            </div>
+            <aside className="settings pin" aria-label="Settings for the selected part">
+                {panel ? <>
+                    <div className="settings-body" key={panel.id}>
+                        <h2 className="display small">{picked === 'front' ? 'Cover' : 'Picture'}</h2>
+                        <p className="quiet">{panel.kept ? 'Kept pictures are never redrawn. Press Kept to unlock it.' : planChanged(story, panel) ? 'The plan changed after this was drawn. Redraw it to match.' : panel.picture ? 'Happy with it? Keep it, or redraw only this one.' : 'Still a pencil plan. Changing it costs nothing.'}</p>
+                        {block && <fieldset className="choice"><legend>Size</legend><div className="chips">
+                            <button type="button" className="chip" aria-pressed={!block.beside} onClick={() => session.edit(s => changeBlock(s, block.id, { beside: false }))}>Full width</button>
+                            <button type="button" className="chip" aria-pressed={!!block.beside} onClick={() => session.edit(s => changeBlock(s, block.id, { beside: true }))}>Beside the words</button>
+                        </div></fieldset>}
+                        <PanelSettings session={session} story={story} panel={panel} cover={picked === 'front' ? 'front' : null} inStory />
+                        {block && <div className="buttons">
+                            <button type="button" className="btn" disabled={prose[0] === block} onClick={() => session.edit(s => moveBlock(s, block.id, -1))}>Move up</button>
+                            <button type="button" className="btn" disabled={prose[prose.length - 1] === block} onClick={() => session.edit(s => moveBlock(s, block.id, 1))}>Move down</button>
+                            <Confirm className="link" label="Remove this picture" question="Take this picture out of the story?" confirm="Remove" onConfirm={remove} />
+                        </div>}
+                    </div>
+                    <div className="settings-foot">
+                        {unseen.length > 0 && <div className="notice"><p>{unseen.map(m => m.name || 'Someone').join(' and ')} will be drawn from words only, because the reference drawing was made from a photo of a child. Redraw it under People first, so every picture matches.</p><button type="button" className="btn" onClick={() => go('cast')}>Open People</button></div>}
+                        <Problem error={errors[`panel:${panel.id}`]} signIn={signIn} />
+                        {panel.previous && !panel.kept && <button type="button" className="btn wide" disabled={drawing(panel)} onClick={() => { const { file, fromPhoto, drawnFrom, madeFrom } = panel.previous!; change(newPicture(panel, file, fromPhoto, drawnFrom, madeFrom)); }}>Use the other drawing</button>}
+                        <button type="button" className={`btn ${panel.picture ? '' : 'wide'}`} disabled={panel.kept || anyDrawing} onClick={() => { if (!account) return signIn(); void drawPanel(session, panel.id, providers); }}><Icon name="redraw" />{drawing(panel) ? 'Drawing' : `${panel.picture ? 'Redraw' : 'Draw it'} for ${price} tokens`}</button>
+                        {panel.picture && <button type="button" className="btn keep" aria-pressed={panel.kept} disabled={drawing(panel)} onClick={() => change({ kept: !panel.kept })}>{panel.kept ? 'Kept' : 'Keep it'}</button>}
+                    </div>
+                </> : (
+                    <div className="settings-body">
+                        {!block ? <>
+                            <h2>Click any part of the page to change it</h2>
+                            <p className="quiet">Type in the text like in any document. Choose a picture to change what it shows before it is drawn.</p>
+                        </> : <>
+                            <h2>{block.kind === 'gap' ? 'Pause between scenes' : block.kind === 'line' ? 'Big line' : 'Paragraph'}</h2>
+                            {isWords(block) && <>
+                                {block.text.trim() && <p className="quiet picked-words" dir="auto">{shorten(block.text)}</p>}
+                                {block.text.trim() && block.kind === 'text' && <fieldset className="choice"><legend>{working ? 'Writing it again' : 'Write it again, 1 token'}</legend><div className="chips">
+                                    {CHANGES.map(([id, name]) => <button key={id} type="button" className="chip" disabled={working} onClick={() => account ? void rewriteBlock(session, block.id, id) : signIn()}>{name}</button>)}
+                                </div></fieldset>}
+                                <Problem error={errors[`words:${block.id}`]} signIn={signIn} />
+                            </>}
+                            <fieldset className="choice"><legend>Put after it</legend><div className="chips">
+                                <button type="button" className="chip" onClick={() => add('picture')}>Picture</button>
+                                <button type="button" className="chip" onClick={() => add('gap')}>Pause</button>
+                                <button type="button" className="chip" onClick={() => { const { story: next, added } = addAfter(session.story, block.id, 'text'); cursor.current = { id: added, at: 0 }; session.edit(() => next); setPicked(added); }}>Paragraph</button>
+                            </div></fieldset>
+                            <div className="chips">
+                                {isWords(block) && <button type="button" className="chip" aria-pressed={block.kind === 'line'} onClick={() => session.edit(s => changeBlock(s, block.id, { kind: block.kind === 'line' ? 'text' : 'line' }))}>Set large</button>}
+                                <button type="button" className="chip" disabled={working} onClick={remove}>Remove</button>
+                            </div>
+                        </>}
+                    </div>
+                )}
+            </aside>
+        </main>
+    );
+};

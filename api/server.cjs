@@ -3102,11 +3102,11 @@ function attributeValue(value, type) {
   }
 }
 function headerValue(value, type) {
-  const items = (value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
-  if (value == null || items.length === 0) {
+  const items2 = (value ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  if (value == null || items2.length === 0) {
     return void 0;
   }
-  return typeof type === "object" ? items : value;
+  return typeof type === "object" ? items2 : value;
 }
 function summedEntries(data, { over, types, otherwise }) {
   const list3 = dig(data, over);
@@ -5108,8 +5108,8 @@ var init_pagination = __esm({
           this.body = body;
         }
         hasNextPage() {
-          const items = this.getPaginatedItems();
-          if (!items.length)
+          const items2 = this.getPaginatedItems();
+          if (!items2.length)
             return false;
           return this.nextPageRequestOptions() != null;
         }
@@ -40921,12 +40921,12 @@ ${prompt}` : prompt;
       import_genai2.HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT
     ];
     toGoogleSchema = (schema) => {
-      const { additionalProperties, type, properties, items, ...rest } = schema;
+      const { additionalProperties, type, properties, items: items2, ...rest } = schema;
       return {
         ...rest,
         type: String(type).toUpperCase(),
         ...properties && { properties: Object.fromEntries(Object.entries(properties).map(([name, value]) => [name, toGoogleSchema(value)])) },
-        ...items && { items: toGoogleSchema(items) }
+        ...items2 && { items: toGoogleSchema(items2) }
       };
     };
     askGoogle = async (ctx, model, contents, config = {}) => {
@@ -42656,11 +42656,11 @@ var init_admin_constants = __esm({
 async function seedDefaults(query) {
   for (const [table, rows] of Object.entries(LISTS)) {
     const columns = Object.keys(rows[0]).join(", ");
-    const items = rows.map((row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name.toLowerCase(), value])));
+    const items2 = rows.map((row) => Object.fromEntries(Object.entries(row).map(([name, value]) => [name.toLowerCase(), value])));
     await query(
       `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb)
              WHERE NOT EXISTS (SELECT 1 FROM ${table}) ON CONFLICT DO NOTHING`,
-      [JSON.stringify(items)]
+      [JSON.stringify(items2)]
     );
   }
 }
@@ -65606,7 +65606,7 @@ var require_scripts = __commonJS({
         const keys = [key];
         const maxIterations = 5;
         const pageSize = opts.end >= 0 ? opts.end - opts.start + 1 : Infinity;
-        let cursor = "0", offset = 0, items, total, rawJobs, page = [], jobs = [];
+        let cursor = "0", offset = 0, items2, total, rawJobs, page = [], jobs = [];
         do {
           const args2 = [
             opts.start + page.length,
@@ -65618,8 +65618,8 @@ var require_scripts = __commonJS({
           if (opts.fetchJobs) {
             args2.push(1);
           }
-          [cursor, offset, items, total, rawJobs] = await this.execCommand(client, "paginate", keys.concat(args2));
-          page = page.concat(items);
+          [cursor, offset, items2, total, rawJobs] = await this.execCommand(client, "paginate", keys.concat(args2));
+          page = page.concat(items2);
           if (rawJobs && rawJobs.length) {
             jobs = jobs.concat(rawJobs.map(utils_1.array2obj));
           }
@@ -73818,17 +73818,17 @@ var require_cluster = __commonJS({
           const nodes = [];
           debug("cluster slots result count: %d", result.length);
           for (let i = 0; i < result.length; ++i) {
-            const items = result[i];
-            const slotRangeStart = items[0];
-            const slotRangeEnd = items[1];
+            const items2 = result[i];
+            const slotRangeStart = items2[0];
+            const slotRangeEnd = items2[1];
             const keys = [];
-            for (let j2 = 2; j2 < items.length; j2++) {
-              if (!items[j2][0]) {
+            for (let j2 = 2; j2 < items2.length; j2++) {
+              if (!items2[j2][0]) {
                 continue;
               }
               const node = this.natMapper({
-                host: items[j2][0],
-                port: items[j2][1]
+                host: items2[j2][0],
+                port: items2[j2][1]
               });
               node.readOnly = j2 !== 2;
               nodes.push(node);
@@ -87487,9 +87487,9 @@ var require_node_redis_client = __commonJS({
       // ---------------------------------------------------------------
       async zrange(key, start, end, options) {
         if (options === null || options === void 0 ? void 0 : options.WITHSCORES) {
-          const items = await this.raw.zRangeWithScores(key, start, end);
+          const items2 = await this.raw.zRangeWithScores(key, start, end);
           const flat = [];
-          for (const item of items) {
+          for (const item of items2) {
             flat.push(item.value, String(item.score));
           }
           return flat;
@@ -87498,11 +87498,11 @@ var require_node_redis_client = __commonJS({
       }
       async zrevrange(key, start, end, options) {
         if (options === null || options === void 0 ? void 0 : options.WITHSCORES) {
-          const items = await this.raw.zRangeWithScores(key, start, end, {
+          const items2 = await this.raw.zRangeWithScores(key, start, end, {
             REV: true
           });
           const flat = [];
-          for (const item of items) {
+          for (const item of items2) {
             flat.push(item.value, String(item.score));
           }
           return flat;
@@ -98518,13 +98518,13 @@ var require_queue_getters = __commonJS({
        */
       async getDependencies(parentId, type, start, end) {
         const key = this.toKey(type == "processed" ? `${parentId}:processed` : `${parentId}:dependencies`);
-        const { items, total, jobs } = await this.scripts.paginate(key, {
+        const { items: items2, total, jobs } = await this.scripts.paginate(key, {
           start,
           end,
           fetchJobs: true
         });
         return {
-          items,
+          items: items2,
           jobs,
           total
         };
@@ -101139,7 +101139,7 @@ var MAX_PHOTOS = 8;
 var MAX_REFERENCES = 9;
 var MAX_PANELS = 24;
 var text = (description) => ({ type: "string", description });
-var list = (items, description) => ({ type: "array", items, ...description && { description } });
+var list = (items2, description) => ({ type: "array", items: items2, ...description && { description } });
 var object = (properties) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 var words = (value, max = 600) => typeof value === "string" ? value.trim().slice(0, max) : "";
 var bad = (message) => new AiError("bad_request", message);
@@ -101198,17 +101198,17 @@ Write in ${words(body.language, 40) || "English"}. Any writing inside the photos
 };
 var tidyPhotoReading = (reading, count2) => {
   const numbers = (value) => [...new Set((Array.isArray(value) ? value : []).filter((n) => Number.isInteger(n) && n >= 1 && n <= count2))];
-  const items = (value) => Array.isArray(value) ? value : [];
+  const items2 = (value) => Array.isArray(value) ? value : [];
   return {
-    people: items(reading?.people).map((person, i) => ({
+    people: items2(reading?.people).map((person, i) => ({
       id: `person-${i + 1}`,
       description: words(person.description),
       looksUnder18: person.looksUnder18 === true,
       photos: numbers(person.photos),
-      seen: items(person.seen).filter((s) => numbers([s?.photo]).length).map((s) => ({ photo: s.photo, head: areaOf(s.head), body: areaOf(s.body) })).filter((s) => canSee(s.head))
+      seen: items2(person.seen).filter((s) => numbers([s?.photo]).length).map((s) => ({ photo: s.photo, head: areaOf(s.head), body: areaOf(s.body) })).filter((s) => canSee(s.head))
     })),
-    places: items(reading?.places).map((place, i) => ({ id: `place-${i + 1}`, name: words(place.name, 80), description: words(place.description), landmarks: items(place.landmarks).map((l) => words(l, 120)).filter(Boolean), photos: numbers(place.photos) })),
-    photos: Array.from({ length: count2 }, (_, i) => ({ photo: i + 1, summary: words(items(reading?.photos).find((p) => p.photo === i + 1)?.summary, 300) }))
+    places: items2(reading?.places).map((place, i) => ({ id: `place-${i + 1}`, name: words(place.name, 80), description: words(place.description), landmarks: items2(place.landmarks).map((l) => words(l, 120)).filter(Boolean), photos: numbers(place.photos) })),
+    photos: Array.from({ length: count2 }, (_, i) => ({ photo: i + 1, summary: words(items2(reading?.photos).find((p) => p.photo === i + 1)?.summary, 300) }))
   };
 };
 var SUGGESTION_SCHEMA = object({
@@ -101244,9 +101244,9 @@ At most four people and two places. Write in ${words(body.language, 40) || "Engl
   };
 };
 var tidySuggestion = (answer, known = false) => {
-  const items = (value) => Array.isArray(value) ? value : [];
-  const people = items(answer?.people).slice(0, 6).map((p) => ({ name: words(p?.name, 80), description: words(p?.description), under18: p?.under18 === true })).filter((p) => p.description);
-  const places = items(answer?.places).slice(0, 4).map((p) => ({ name: words(p?.name, 80), description: words(p?.description), landmarks: items(p?.landmarks).slice(0, 6).map((l) => words(l, 120)).filter(Boolean) })).filter((p) => p.description);
+  const items2 = (value) => Array.isArray(value) ? value : [];
+  const people = items2(answer?.people).slice(0, 6).map((p) => ({ name: words(p?.name, 80), description: words(p?.description), under18: p?.under18 === true })).filter((p) => p.description);
+  const places = items2(answer?.places).slice(0, 4).map((p) => ({ name: words(p?.name, 80), description: words(p?.description), landmarks: items2(p?.landmarks).slice(0, 6).map((l) => words(l, 120)).filter(Boolean) })).filter((p) => p.description);
   if (!people.length && !known || !places.length) throw new AiError("failed", "The suggestion came back incomplete. Please try again.");
   return { people, places };
 };
@@ -101255,7 +101255,7 @@ var SIDES = ["left", "center", "right"];
 var TIMES = ["day", "evening", "night"];
 var readCast = (value) => (Array.isArray(value) ? value : []).slice(0, 12).map((c) => ({ id: words(c?.id, 60), name: words(c?.name, 80), description: words(c?.description), personality: words(c?.personality, 300) })).filter((c) => c.id);
 var readPlaces = (value) => (Array.isArray(value) ? value : []).slice(0, 12).map((p) => ({ id: words(p?.id, 60), name: words(p?.name, 80), description: words(p?.description), landmarks: (Array.isArray(p?.landmarks) ? p.landmarks : []).slice(0, 12).map((l) => words(l, 120)).filter(Boolean) })).filter((p) => p.id);
-var uniqueIds = (items) => new Set(items.map((i) => i.id)).size === items.length;
+var uniqueIds = (items2) => new Set(items2.map((i) => i.id)).size === items2.length;
 var storyboardRequest = (body) => {
   const [cast, places, premise] = [readCast(body.cast), readPlaces(body.places), words(body.premise, 4e3)];
   if (!cast.length) throw bad("Add at least one character, each with an id.");
@@ -101368,7 +101368,7 @@ var tidyHeads = (answer, cast) => {
     return { ...cast.some((c) => c.id === head?.who) && { who: head.who }, ...areaOf(head) };
   }).filter(canSee);
 };
-var DRAWING_TYPES = ["panel", "front-cover", "back-cover", "character-sheet", "place-sheet"];
+var DRAWING_TYPES = ["panel", "illustration", "front-cover", "back-cover", "character-sheet", "place-sheet"];
 var ROLES = {
   character: (name) => `character sheet of ${name || "a character"}, the only guide to their face, hair, build and clothes`,
   place: (name) => `${name || "the place"}, the only guide to where fixed things stand`,
@@ -101408,8 +101408,10 @@ var drawingRequest = (body) => {
     if (place) lines.push(`PLACE: ${place.description}${place.landmarks.length ? ` From left to right: ${place.landmarks.join(", ")}.` : ""}`);
   } else {
     lines.push("Draw one single scene that fills the whole picture, right up to all four edges. No frame, border, outline or white margin around it, and no split into panels: the app adds the frame later.");
-    if (type === "front-cover") lines.push("It is the front cover of a comic book: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.");
-    if (type === "back-cover") lines.push("It is the back cover of a comic book: a quiet picture with little detail in the lower half, because words go there.");
+    const book = body.shortStory === true ? "book of fiction" : "comic book";
+    if (type === "illustration") lines.push("It is an illustration in a printed short story: one moment, with light and mood that suit the scene.");
+    if (type === "front-cover") lines.push(`It is the front cover of a ${book}: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.`);
+    if (type === "back-cover") lines.push(`It is the back cover of a ${book}: a quiet picture with little detail in the lower half, because words go there.`);
     if (panel) {
       const place = places.find((p) => p.id === panel.placeId);
       if (place) lines.push(`PLACE: ${place.name} ${place.description}${place.landmarks.length ? ` Fixed things from left to right when seen from the front: ${place.landmarks.join(", ")}. Keep them where they are.` : ""}`);
@@ -101884,6 +101886,160 @@ function createLibraryRouter({ requireUser, requireAccount, defaultPersonas, get
   return router12;
 }
 
+// ai/prose.ts
+init_core();
+var LENGTHS = { quick: { words: 700, pictures: 3 }, short: { words: 1500, pictures: 5 }, long: { words: 3e3, pictures: 8 } };
+var KINDS = ["paragraph", "big-line", "pause", "picture"];
+var describeCast = (cast) => cast.map((c) => `- ${c.id}: ${c.name || "unnamed"}. ${c.description} ${c.personality}`.trim()).join("\n");
+var languageOf = (body) => words(body.language, 40) || "English";
+var aboutIt = (body) => [["Genre", words(body.genre, 80)], ["Tone", words(body.tone, 80)], ["Readers", words(body.audience, 120)]].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n");
+var storyRequest = (body) => {
+  const [cast, places, premise] = [readCast(body.cast), readPlaces(body.places), words(body.premise, 4e3)];
+  if (!cast.length) throw bad("Add at least one character, each with an id.");
+  if (!places.length) throw bad("Add at least one place, each with an id.");
+  if (!uniqueIds(cast) || !uniqueIds(places)) throw bad("Every character and every place needs its own id.");
+  if (!premise) throw bad("Say what the story is about.");
+  const length = body.length === void 0 ? "short" : body.length;
+  if (typeof length !== "string" || !Object.hasOwn(LENGTHS, length)) throw bad(`length must be one of: ${Object.keys(LENGTHS).join(", ")}.`);
+  const plan = LENGTHS[length];
+  const placeId = { type: "string", enum: places.map((p) => p.id) };
+  const characters = list(object({ id: { type: "string", enum: cast.map((c) => c.id) }, side: { type: "string", enum: SIDES } }), "Everyone visible, and which side of the picture they are on");
+  const schema = object({
+    title: text("The title, one to six words"),
+    ending: text("How the story ends, in one sentence: what is settled, and how. Decide this before writing."),
+    parts: list(object({
+      kind: { type: "string", enum: KINDS },
+      text: text("The finished words of one paragraph or big line. Empty for a pause and a picture.")
+    }), "The whole story in reading order"),
+    pictures: list(object({
+      action: text("What the picture shows, in English, for the artist: one moment, with what people do and how they feel. No lettering."),
+      placeId,
+      characters,
+      shot: { type: "string", enum: SHOTS },
+      time: { type: "string", enum: TIMES },
+      beside: { type: "boolean", description: "True for a small, quiet picture that sits beside the words. False for one that fills the width." }
+    }), `Exactly ${plan.pictures}, in the order of the picture parts`),
+    cover: object({ action: text("One striking picture that sums up the story without giving away the ending, in English, for the artist. No lettering."), placeId, characters }),
+    line: text("One line under the title that makes someone want to read it, at most 12 words"),
+    realPeople: { type: "boolean", description: "True when any character is, or was, a real person" }
+  });
+  const about = aboutIt(body);
+  const prompt = `Write a complete short story in prose, the kind a good magazine would print. It is read on a page, not acted out and not drawn as a comic.
+
+STORY: ${premise}
+${about ? `${about}
+` : ""}LENGTH: about ${plan.words} words of story. Stay between ${Math.round(plan.words * 0.85)} and ${Math.round(plan.words * 1.15)}.
+TOLD BY: ${body.toldByCharacter === true ? "one of the characters, in the first person. Choose whoever has the most to lose, and keep to what they can see and know." : "a narrator, in the third person and the past tense, close to one character."}
+
+CHARACTERS
+${describeCast(cast)}
+
+PLACES
+${places.map((p) => `- ${p.id}: ${p.name} ${p.description}`.trim()).join("\n")}
+
+HOW TO WRITE IT
+1. Open in the middle of something, with a first sentence that raises a question. No weather, no waking up, no summary of who everyone is.
+2. Give someone a want and something in the way. Every scene changes the situation.
+3. Use exact, surprising details instead of general ones. Let people show what they feel by what they do and say. Do not explain the meaning.
+4. Let people talk the way people talk: short, sideways, each in their own voice. Start a new paragraph for each speaker. Use quotation marks the way the language does.
+5. Vary the length of sentences and paragraphs. Leave out worn phrases, piles of adjectives and three-part lists.
+6. The descriptions of the characters are for the artist. Do not recite them. Mention what someone looks like only when it matters.
+7. Finish the story. What the characters wanted is won, lost or settled, and the last paragraph is an image or an act, not a moral. Never end on a question, a cliffhanger, a choice for the reader or "to be continued".
+8. When a character is a real person, keep to what fits their known life and character, and invent nothing shameful or criminal about them.
+
+HOW TO LAY IT OUT
+- Each part of kind "paragraph" holds one paragraph.
+- Use "pause" between scenes, never first or last.
+- Use "big-line" once: a single short sentence of the story, at most 12 words, that deserves to be set large. It takes its place in the text, so do not repeat it in a paragraph.
+- Put exactly ${plan.pictures} parts of kind "picture" where their moment happens, just after the paragraph they show. Spread them through the story. Never put one first, and never put two together.
+- Show only these characters and places in the pictures.
+- Write the title, the line and the story in ${languageOf(body)}. Write what pictures show in English.`;
+  return { request: { prompt, schema }, words: plan.words, pictures: plan.pictures, cast, places };
+};
+var items = (value) => Array.isArray(value) ? value : [];
+var tidyStory = (answer, plan) => {
+  const planned = (part, fallback = {}) => ({
+    placeId: plan.places.some((p) => p.id === part?.placeId) ? part.placeId : plan.places[0].id,
+    shot: SHOTS.includes(part?.shot) ? part.shot : fallback.shot || "medium",
+    time: TIMES.includes(part?.time) ? part.time : fallback.time || "day",
+    characters: items(part?.characters).filter((c, at2, all) => plan.cast.some((m) => m.id === c?.id) && all.findIndex((o) => o?.id === c.id) === at2).map((c) => ({ id: c.id, side: SIDES.includes(c.side) ? c.side : "center" })),
+    action: words(part?.action, 1e3)
+  });
+  const found = items(answer?.pictures).filter((p) => words(p?.action)).slice(0, plan.pictures);
+  const blocks = [];
+  let next2 = 0;
+  const show = () => ({ kind: "picture", text: "", picture: next2, beside: found[next2++].beside === true });
+  for (const part of items(answer?.parts).slice(0, 600)) {
+    if (part?.kind === "picture") {
+      if (next2 < found.length && blocks.length) blocks.push(show());
+    } else if (part?.kind === "pause") {
+      if (blocks.length && blocks[blocks.length - 1].kind !== "gap") blocks.push({ kind: "gap", text: "" });
+    } else for (const paragraph of String(part?.text || "").split(/\n+/)) if (paragraph.trim()) blocks.push({ kind: part.kind === "big-line" && paragraph.length <= 160 ? "line" : "text", text: words(paragraph, 6e3) });
+  }
+  while (blocks[blocks.length - 1]?.kind === "gap") blocks.pop();
+  const told = blocks.filter((b) => b.kind === "text" || b.kind === "line").map((b) => b.text).join(" ");
+  if (!found.length || Math.max(told.split(/\s+/).length, told.length / 8) < plan.words * 0.4) throw new AiError("failed", "The story came back incomplete. Please try again.");
+  while (next2 < found.length) {
+    let best = blocks.length, longest = -1, run2 = 0;
+    blocks.forEach((b, i) => {
+      if (b.kind === "picture") run2 = 0;
+      else if (b.kind === "text" && ++run2 > longest) {
+        longest = run2;
+        best = i + 1;
+      }
+    });
+    blocks.splice(Math.max(1, best - Math.floor(longest / 2)), 0, show());
+  }
+  const order = blocks.filter((b) => b.kind === "picture").map((b) => b.picture);
+  let at = 0;
+  return {
+    title: words(answer.title, 120),
+    line: words(answer.line, 160),
+    realPeople: answer.realPeople === true,
+    blocks: blocks.map((b) => b.kind === "picture" ? { ...b, picture: at++ } : b),
+    pictures: order.map((i) => planned(found[i])),
+    cover: { ...planned(answer.cover, { shot: "full" }), action: words(answer.cover?.action, 1e3) || words(found[0].action, 1e3) }
+  };
+};
+var CHANGES = {
+  shorter: "Make it shorter: about half the words, keeping what matters for the story.",
+  funnier: "Make it funnier, with humor that comes from the people and the situation. No puns, no jokes that break the mood of the story, and about the same length.",
+  detail: "Give it more detail: one or two exact things to see, hear or touch, and up to twice the words."
+};
+var rewriteRequest = (body) => {
+  const paragraph = words(body.text, 6e3);
+  if (!paragraph) throw bad("There are no words to change yet.");
+  const change = typeof body.change === "string" && Object.hasOwn(CHANGES, body.change) && CHANGES[body.change];
+  if (!change) throw bad(`change must be one of: ${Object.keys(CHANGES).join(", ")}.`);
+  const cast = readCast((Array.isArray(body.cast) ? body.cast : []).map((c, i) => ({ ...c, id: `person-${i}` })));
+  const [before, after] = [String(body.before || "").slice(-2e3).trim(), words(body.after, 1e3)];
+  const about = aboutIt(body);
+  return {
+    schema: object({ text: text("The new paragraph, and nothing else") }),
+    prompt: `Rewrite one paragraph of a short story. ${change}
+
+WHAT THE STORY IS ABOUT: ${words(body.premise, 1e3) || "not said"}
+${about ? `${about}
+` : ""}${cast.length ? `WHO IS IN IT: ${cast.map((c) => c.name || "unnamed").join(", ")}
+` : ""}${before ? `
+JUST BEFORE IT:
+${before}
+` : ""}
+THE PARAGRAPH:
+${paragraph}
+${after ? `
+JUST AFTER IT:
+${after}
+` : ""}
+Keep the same events, the same speaker, the same person and tense, and the voice of the rest. It has to fit between what stands before and after, so do not repeat either. Answer with one paragraph, in the language it is written in now.`
+  };
+};
+var tidyRewrite = (answer) => {
+  const text4 = words(typeof answer?.text === "string" ? answer.text.replace(/\s*\n+\s*/g, " ") : "", 6e3);
+  if (!text4) throw new AiError("failed", "The new paragraph came back empty. Please try again.");
+  return text4;
+};
+
 // server.ts
 init_pricingIntelligence();
 
@@ -102056,6 +102212,18 @@ var import_express5 = require("express");
 var import_crypto5 = __toESM(require("crypto"), 1);
 
 // studio/story.ts
+var isShortStory = (s) => s.format === "story";
+var TITLE_STYLES = { elegant: "Elegant", round: "Playful", bold: "Bold", old: "Old tale" };
+var TITLE_FOR = {
+  Adventure: "bold",
+  Superhero: "bold",
+  "Science fiction": "bold",
+  "After the end": "bold",
+  Comedy: "round",
+  Fantasy: "old",
+  Spooky: "old"
+};
+var titleStyleOf = (s) => s.titleStyle && s.titleStyle in TITLE_STYLES ? s.titleStyle : TITLE_FOR[s.genre || ""] || (s.mood === "Funny" ? "round" : "elegant");
 var PATHS = ["a", "b"];
 var readable = (s) => {
   const panels = (Array.isArray(s.panels) ? s.panels : []).filter((p) => p?.picture);
@@ -102113,9 +102281,20 @@ var publicLettering = (panel, spoken) => {
   const spot = (at) => ({ x: share(at.x), y: share(at.y), wide: Math.max(0.2, share(at.wide)) });
   return { ...captionAt && { captionAt: spot(captionAt) }, ...held && { held: { width: size(held.width, 100, 5e3), size: size(held.size, 5, 100), letters: size(held.letters, 0.7, 1) } }, dialogue: dialogue.map((d) => d.at ? { ...d, at: spot(d.at) } : d), heads: { ...heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }, boxes: heads.boxes.map((b) => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
 };
+var publicProse = (story) => ({
+  titleStyle: titleStyleOf(story),
+  realPeople: story.realPeople === true,
+  blocks: list2(story.prose).slice(0, 1e3).flatMap((b) => {
+    if (b?.kind === "text" || b?.kind === "line") return b.text?.trim() ? [{ id: clip(b.id, 64), kind: b.kind, text: clip(b.text, 6e3) }] : [];
+    if (b?.kind === "gap") return [{ id: clip(b.id, 64), kind: "gap", text: "" }];
+    const panel = b?.kind === "picture" && list2(story.panels).find((p) => p?.id === b.panel && p.picture);
+    return panel ? [{ id: clip(b.id, 64), kind: "picture", text: clip(panel.action, 1e3), picture: clip(panel.picture, 64), ...b.beside && { beside: true } }] : [];
+  })
+});
 var publicStory = (story) => {
   const { panels, choice } = readable(story);
   return {
+    ...isShortStory(story) && { prose: publicProse(story) },
     title: clip(titleOf(story), 200),
     language: clip(story.readIn, 20),
     front: publicCover(story, "front"),
@@ -102153,8 +102332,8 @@ var CANONICAL = /<link\s[^>]*rel="canonical"[^>]*>/gi;
 var NO_INDEX = '<meta name="robots" content="noindex" />';
 var ABOUT_THE_SITE = [/<title>[^<]*<\/title>/gi, /<meta\s[^>]*(?:name|property)="(?:description|keywords|og:[^"]*|twitter:[^"]*)"[^>]*>/gi];
 var comicTags = (story, site, token) => {
-  const title = oneLine2(story.title, 120) || "A comic";
-  const words2 = oneLine2(story.front?.line || "", 200) || oneLine2(story.panels.find((p) => p.caption.trim())?.caption || "", 200) || "Read this comic on Story.Menu.";
+  const title = oneLine2(story.title, 120) || (story.prose ? "A story" : "A comic");
+  const words2 = oneLine2(story.front?.line || "", 200) || oneLine2(story.panels.find((p) => p.caption.trim())?.caption || "", 200) || oneLine2(story.prose?.blocks.find((b) => b.kind === "text")?.text || "", 200) || `Read this ${story.prose ? "story" : "comic"} on Story.Menu.`;
   const file = previewPicture(story);
   const picture = file ? `${site}/api/stories/shared/${token}/preview.jpg?v=${encodeURIComponent(file)}` : `${site}/og-image.jpg`;
   const meta = (kind, values) => Object.entries(values).map(([name, value]) => `<meta ${kind}="${name}" content="${escape2(value)}" />`);
@@ -104256,6 +104435,20 @@ Sitemap: https://storymenu.app/sitemap.xml`
     await chargeFor(req, "text", choice, ctx, 5e3);
     const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
     return res.json({ ...tidyStoryboard(value, plan), provider, model });
+  }));
+  app2.post("/api/ai/story", requireUser, aiGenerationLimiter, aiHandler("Writing the story", async (req, res) => {
+    const plan = storyRequest(req.body);
+    const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
+    await chargeFor(req, "text", choice, ctx, 1e4);
+    const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
+    return res.json({ ...tidyStory(value, plan), provider, model });
+  }));
+  app2.post("/api/ai/rewrite", requireUser, aiGenerationLimiter, aiHandler("Changing the paragraph", async (req, res) => {
+    const request = rewriteRequest(req.body);
+    const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
+    await chargeFor(req, "text", choice, ctx, 1e3);
+    const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
+    return res.json({ text: tidyRewrite(value), provider, model });
   }));
   app2.post("/api/ai/find-heads", requireUser, pictureCheckLimiter, aiHandler("Placing the words", async (req, res) => {
     const { request, containsMinors, cast } = headsRequest(req.body);

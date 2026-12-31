@@ -2,10 +2,11 @@
 import * as api from './api';
 import { comicFile } from './comics';
 import { cutOut, fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
+import { applyWriting, around, changeBlock, undrawn } from './prose';
 import type { Awaited } from './localStore';
 import type { Session } from './session';
 import {
-    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, fromChildPhoto, isCover, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
+    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, fromChildPhoto, isCover, isShortStory, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
     planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, withRoom,
 } from './story';
 import type { Area, CastMember, MadeFrom, Panel, Place, Story } from './types';
@@ -164,13 +165,43 @@ export const planStory = (session: Session) => session.run('plan', async () => {
     session.update(s => applyStoryboard(s, board));
 });
 
+/** Writes the whole short story and plans its pictures */
+export const writeStory = (session: Session) => session.run('plan', async () => {
+    const { story } = session;
+    need(missingForPlan(story));
+    const written = await api.writeStory({
+        premise: story.premise, length: story.length, toldByCharacter: !!story.toldByCharacter, language: languageName(story.language),
+        cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
+        places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
+        genre: story.genre, tone: story.mood, audience: audienceFor(story),
+    });
+    session.update(s => applyWriting(s, written));
+});
+
+export type Change = 'shorter' | 'funnier' | 'detail';
+/** Changes one paragraph. It can be undone like anything typed by hand. */
+export const rewriteBlock = (session: Session, id: string, change: Change) => session.run(`words:${id}`, async () => {
+    const { story } = session;
+    const text = story.prose?.find(b => b.id === id)?.text.trim();
+    need(text ? null : 'There are no words to change yet.');
+    const changed = await api.rewrite({
+        text, change, ...around(story, id), premise: story.premise, cast: story.cast.map(({ name }) => ({ name })),
+        genre: story.genre, tone: story.mood, audience: audienceFor(story),
+    });
+    session.edit(s => changeBlock(s, id, { text: changed }));
+});
+
+/** Pictures in a short story: wide ones span the page, the others stand beside the words */
+const pictureShape = (story: Story, id: string) => !isShortStory(story) ? ratioOf(story.panels, id)
+    : isCover(id) ? '2:3' : story.prose?.find(b => b.panel === id)?.beside ? '3:4' : '3:2';
+
 /** Draws a panel, or a cover with the id front or back */
 export const drawPanel = (session: Session, id: string, providers: api.Providers | null) => session.run(`panel:${id}`, async () => {
     if (await collectFirst(session, 'panel', id)) return;
     const { story } = session;
     const panel = findPanel(story, id);
     if (!panel || panel.kept) return;
-    need(panel.action.trim() ? null : isCover(id) ? 'Say what the picture shows first.' : 'Say what the picture shows in the storyboard first.');
+    need(panel.action.trim() ? null : isCover(id) ? 'Say what the picture shows first.' : isShortStory(story) ? 'Say what the picture shows first.' : 'Say what the picture shows in the storyboard first.');
     const plan = planOf(story, panel);
     // Drawings made from a photo of a child are left out as well when the service may not see such photos
     const minorsOk = minorsAllowed(providers, 'image');
@@ -187,7 +218,7 @@ export const drawPanel = (session: Session, id: string, providers: api.Providers
     const madeFrom: MadeFrom | undefined = fromPhoto ? { ids: [...new Set(real.flatMap(r => r.madeFrom?.ids || [...(r.id ? [r.id] : []), ...story.photos.map(p => p.id)]))], child } : undefined;
     const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
     await draw(session, { kind: 'panel', of: id, fromPhoto, plan, madeFrom }, {
-        type: isCover(id) ? `${id}-cover` : 'panel', artStyle: artDirection(story), aspectRatio: ratioOf(story.panels, id),
+        type: isCover(id) ? `${id}-cover` : isShortStory(story) ? 'illustration' : 'panel', artStyle: artDirection(story), aspectRatio: pictureShape(story, id), ...(isShortStory(story) && { shortStory: true }),
         panel: { placeId: panel.placeId, shot: panel.shot, time: panel.time, characters: panel.characters, action: panel.action },
         cast: people.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
@@ -214,6 +245,8 @@ const lookFor = async (session: Session, panel: Panel) => {
 /** Looks where the heads are in every drawing that has not been looked at, so the words can stay off them.
     Each drawing gets one try. When it fails, the words are placed from the plan instead. */
 export const findHeads = async (session: Session): Promise<void> => {
+    // Nothing is lettered on the pictures of a short story
+    if (isShortStory(session.story)) return;
     const tried = looking.get(session) || new Map<string, Promise<void>>();
     looking.set(session, tried);
     const waiting = session.story.panels.filter(p => p.picture && p.heads?.picture !== p.picture);
@@ -227,8 +260,11 @@ export const stopDrawing = (session: Session) => { stopping.add(session); };
 /** Draws every pencil panel in order, so each one can follow the panel before it */
 export const drawRest = (session: Session, providers: api.Providers | null) => session.run('rest', async () => {
     stopping.delete(session);
-    for (const { id, picture } of session.story.panels) {
-        if (picture) continue;
+    const { story } = session;
+    for (const id of isShortStory(story) ? undrawn(story) : story.panels.filter(p => !p.picture).map(p => p.id)) {
+        // Drawn or taken out while the others were being made
+        const panel = findPanel(session.story, id);
+        if (!panel || panel.picture) continue;
         if (stopping.has(session) || !await drawPanel(session, id, providers)) return;
     }
 });

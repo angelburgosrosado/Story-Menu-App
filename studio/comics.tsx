@@ -48,7 +48,7 @@ export const ComicCard: React.FC<{ comic: Comic; open: (id: string) => void; chi
         <li className="comic">
             <button type="button" className="open" onClick={() => open(id)}>
                 <span className="cover">{cover ? <StoredPicture load={load} id={cover.file} alt="" /> : <span className="missing">{story ? 'Nothing drawn yet' : ''}</span>}</span>
-                <strong dir="auto">{title || 'Untitled comic'}</strong>
+                <strong dir="auto">{title || 'Untitled story'}</strong>
                 <span>{story ? progressOf(story).text : where}</span>
             </button>
             {children}

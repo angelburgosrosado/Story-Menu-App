@@ -4,10 +4,12 @@ import { rewriteRequest, storyRequest, tidyRewrite, tidyStory } from '../ai/pros
 import { captionOf, cardsOf, openingOf } from '../studio/cards';
 import { epubTexts } from '../studio/epub';
 import { zip } from '../studio/zip';
+import { layOutBook } from '../studio/bookPdf';
+import { pagesOf } from '../studio/bookPages';
 import { layOutProse, LOOKS } from '../studio/prosePdf';
-import { addAfter, applyWriting, joinBefore, moveBlock, removeBlock, typeWords, undrawn } from '../studio/prose';
+import { addAfter, addPage, applyWriting, joinBefore, moveBlock, movePage, pageCount, pageNumber, removeBlock, removePage, typeWords, undrawn } from '../studio/prose';
 import { flows } from '../studio/ProsePage';
-import { countWords, inFormat, isEmpty, isShortStory, needsDrawing, newMember, newPlace, newStory, picturesNeeded, progressOf, publicStory, titleStyleOf, wordsIn } from '../studio/story';
+import { formatOf, lengthOf, countWords, inFormat, isEmpty, isShortStory, needsDrawing, newMember, newPlace, newStory, picturesNeeded, progressOf, publicStory, titleStyleOf, wordsIn } from '../studio/story';
 import type { PublicBlock, PublicStory, Story } from '../studio/types';
 
 const cast = [{ id: 'nell', name: 'Nell', description: 'Pencil in her hair' }], places = [{ id: 'station', name: 'Station', description: 'A stove', landmarks: [] }];
@@ -204,5 +206,64 @@ describe('cards, caption and e-book', () => {
         expect(view.getUint32(58 + 14, true)).toBe(0xCBF43926);
         expect(view.getUint32(bytes.length - 22, true)).toBe(0x06054B50);
         expect(view.getUint16(bytes.length - 12, true)).toBe(2);
+    });
+});
+
+describe('picture books', () => {
+    const bookPlan = storyRequest({ ...ask, pictureBook: true });
+    const page = (n: number) => ({ ...picture(`picture ${n}`), text: `Page ${n} says ten words so that the story is long enough.` });
+    const eight = Array.from({ length: 8 }, (_, i) => page(i + 1));
+    const book = () => applyWriting({ ...start(), pictureBook: true }, tidyStory({ ...answer, pages: eight }, bookPlan));
+    const texts = (s: Story) => s.prose!.filter(b => b.kind === 'text').map(b => b.text.split(' ')[1]).join('');
+
+    it('asks for pages, and still for one ending', () => {
+        expect(bookPlan).toMatchObject({ pictures: 8, pictureBook: true });
+        expect(bookPlan.request.prompt).toContain('exactly 8 pages');
+        expect(bookPlan.request.prompt).toContain('Never end on a question');
+        expect(plan.request.prompt).not.toContain('picture book');
+        for (const length of ['quick', 'short', 'long'] as const) {
+            const asked = storyRequest({ ...ask, length, pictureBook: true });
+            expect(lengthOf({ length, pictureBook: true })).toMatchObject({ words: asked.words, pictures: asked.pictures });
+        }
+    });
+    it('makes every page a picture with words, and refuses half a book', () => {
+        expect(kinds(book())).toBe(Array(8).fill('picture text').join(' '));
+        expect(book().panels.map(p => p.action)).toEqual(eight.map(p => p.action));
+        expect(() => tidyStory({ ...answer, pages: eight.slice(0, 4) }, bookPlan)).toThrow('incomplete');
+    });
+    it('adds, moves and removes whole pages', () => {
+        const s = book(), second = s.prose![2].id;
+        expect(pageNumber(s, second)).toBe(2);
+        expect(texts(movePage(s, second, -1))).toBe('21345678');
+        expect(texts(movePage(s, second, 1))).toBe('13245678');
+        expect(movePage(s, s.prose![0].id, -1)).toBe(s);
+        expect(movePage(s, s.prose![15].id, 1)).toBe(s);
+        const less = removePage(s, second);
+        expect([texts(less), less.panels.length]).toEqual(['1345678', 7]);
+        const more = addPage(s, second);
+        expect([pageCount(more.story), pageNumber(more.story, more.added), more.story.panels.length]).toEqual([9, 3, 9]);
+        expect(kinds(more.story)).toBe(Array(9).fill('picture text').join(' '));
+        const one = { ...s, prose: s.prose!.slice(0, 2) };
+        expect(removePage(one, one.prose[0].id)).toBe(one);
+    });
+    it('is a short story everywhere else, and can be turned into one or into a comic', () => {
+        const b = inFormat(newStory('story'), 'picture-book');
+        expect([isShortStory(b), formatOf(b), b.artStyle, picturesNeeded(b)]).toEqual([true, 'picture-book', 'Soft watercolor', 11]);
+        expect(inFormat(b, 'story')).toMatchObject({ format: 'story', artStyle: 'Painted graphic novel' });
+        expect(formatOf(inFormat(b, 'story'))).toBe('story');
+        expect(formatOf(inFormat(b, 'comic'))).toBe('comic');
+        expect(publicStory(book()).prose!.pictureBook).toBe(true);
+        expect(publicStory(made()).prose!.pictureBook).toBeUndefined();
+    });
+    it('gives long words room from the picture first, then another page, and loses none', () => {
+        const measure = (text: string, size: number) => text.length * size * 0.5;
+        const lay = (words: number) => layOutBook(pagesOf<PublicBlock>([{ id: 'p', kind: 'picture', text: '', picture: 'f' }, { id: 't', kind: 'text', text: 'word '.repeat(words).trim() }]), measure);
+        expect(lay(20)).toMatchObject([{ picture: { h: 576 } }]);
+        expect(lay(90)[0].picture!.h).toBeLessThan(576);
+        for (const n of [1, 45, 90, 400, 1500]) {
+            const sheets = lay(n);
+            expect(sheets.flatMap(s => s.lines).join(' ').split(' ').length).toBe(n);
+            for (const s of sheets) { expect(s.top + s.lines.length * s.size * 1.36).toBeLessThanOrEqual(720 - 44); expect(s.top).toBeGreaterThanOrEqual(s.picture?.h || 0); }
+        }
     });
 });

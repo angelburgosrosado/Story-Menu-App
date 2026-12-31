@@ -22,6 +22,9 @@ p { margin: 0; text-indent: 1.3em; }
 figure { margin: 1.4em 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }
 figure img { max-width: 100%; height: auto; }
 figure.beside img { max-width: 62%; }
+.page { page-break-before: always; break-before: page; margin: 0 0 1em; }
+.page img { max-height: 70vh; }
+.told { font-size: 1.3em; line-height: 1.4; text-indent: 0; margin-bottom: 0.6em; page-break-inside: avoid; break-inside: avoid; }
 .note { font-size: 0.85em; text-indent: 0; margin-top: 3em; }
 .cover { margin: 0; text-align: center; }
 .cover img { max-width: 100%; max-height: 100%; }
@@ -30,7 +33,7 @@ figure.beside img { max-width: 62%; }
 export interface EpubParts { id: string; story: PublicStory; made: Date }
 /** Every text file in the book. Pictures are named p1.jpg, p2.jpg and so on, in reading order. */
 export const epubTexts = ({ id, story, made }: EpubParts): { name: string; data: string }[] => {
-    const { blocks, realPeople } = story.prose!;
+    const { blocks, realPeople, pictureBook } = story.prose!;
     const lang = esc(story.language || 'en'), dir = /^(ar|he)/.test(story.language) ? 'rtl' : 'ltr', title = esc(story.title.trim() || 'Story');
     const page = (head: string, body: string, attrs = '') => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
@@ -45,9 +48,9 @@ ${body}
     const words = blocks.map((b, i) => {
         const before = last;
         last = b.kind;
-        if (b.kind === 'picture') return `<figure${b.beside ? ' class="beside"' : ''}><img src="p${++picture}.jpg" alt="${esc(b.text)}"/></figure>`;
+        if (b.kind === 'picture') return `<figure${pictureBook ? ' class="page"' : b.beside ? ' class="beside"' : ''}><img src="p${++picture}.jpg" alt="${esc(b.text)}"/></figure>`;
         if (b.kind === 'gap') return '<hr class="gap"/>';
-        return `<p${b.kind === 'line' ? ' class="line"' : i === 0 ? ' class="first"' : before === 'text' ? '' : ' class="after"'}>${esc(b.text)}</p>`;
+        return `<p${pictureBook ? ' class="told"' : b.kind === 'line' ? ' class="line"' : i === 0 ? ' class="first"' : before === 'text' ? '' : ' class="after"'}>${esc(b.text)}</p>`;
     }).join('\n');
     const under = story.front?.line ? `<p class="under">${esc(story.front.line)}</p>\n` : '';
     const note = realPeople ? `\n<p class="note">${esc(fictionNote(story.language))}</p>` : '';

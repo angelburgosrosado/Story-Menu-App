@@ -21,12 +21,16 @@ const SHORT_STORY: Record<string, string> = {
     en: 'A short story', es: 'Un cuento', fr: 'Une nouvelle', de: 'Eine Kurzgeschichte', it: 'Un racconto', pt: 'Um conto', nl: 'Een kort verhaal', pl: 'Opowiadanie',
     uk: 'Оповідання', tr: 'Bir öykü', ar: 'قصة قصيرة', he: 'סיפור קצר', hi: 'एक कहानी', ja: '短編小説', ko: '단편 소설', zh: '短篇小说',
 };
+const PICTURE_BOOK: typeof SHORT_STORY = {
+    en: 'A picture book', es: 'Un álbum ilustrado', fr: 'Un album illustré', de: 'Ein Bilderbuch', it: 'Un albo illustrato', pt: 'Um livro ilustrado', nl: 'Een prentenboek', pl: 'Książka obrazkowa',
+    uk: 'Книжка-картинка', tr: 'Resimli bir kitap', ar: 'كتاب مصوّر', he: 'ספר תמונות', hi: 'एक चित्र पुस्तक', ja: '絵本', ko: '그림책', zh: '绘本',
+};
 /** "A short story, 4 minutes" */
 export const aboutStory = ({ language, prose }: PublicStory): string => {
     const known = language.slice(0, 2) in SHORT_STORY ? language.slice(0, 2) : 'en';
     const words = countWords(prose!.blocks.filter(b => b.kind === 'text' || b.kind === 'line').map(b => b.text).join(' '));
     const time = new Intl.NumberFormat(known, { style: 'unit', unit: 'minute', unitDisplay: 'long' }).format(Math.max(1, Math.round(words / 230)));
-    return `${SHORT_STORY[known]}${{ ar: '، ', ja: '、', zh: '，' }[known] || ', '}${time}`;
+    return `${(prose!.pictureBook ? PICTURE_BOOK : SHORT_STORY)[known]}${{ ar: '، ', ja: '、', zh: '，' }[known] || ', '}${time}`;
 };
 
 /** Whole sentences from the start, as many as fit. A long first sentence stops between two words. */
@@ -90,7 +94,7 @@ export const makeCards = async (story: PublicStory, file: GetFile): Promise<Blob
         ctx.textAlign = rtl ? 'right' : 'left';
         ctx.textBaseline = 'middle';
         if (card.kind === 'opening') {
-            const top = card.picture ? W * 2 / 3 : 0;
+            const top = card.picture ? W * (story.prose!.pictureBook ? 0.85 : 2 / 3) : 0;
             if (card.picture) await drawInto(ctx, await file(card.picture), 0, 0, W, top, 0.35);
             const room = H - top - 52;
             const { size, lines } = fitWords(ctx, card.text, s => `400 ${s}px ${BOOK_FONT}`, width, room, card.picture ? 23 : 32, 1.42);

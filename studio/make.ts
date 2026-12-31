@@ -6,7 +6,7 @@ import { applyWriting, around, changeBlock, undrawn } from './prose';
 import type { Awaited } from './localStore';
 import type { Session } from './session';
 import {
-    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, fromChildPhoto, isCover, isShortStory, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
+    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, fromChildPhoto, isCover, isShortStory, lengthId, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
     planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, withRoom,
 } from './story';
 import type { Area, CastMember, MadeFrom, Panel, Place, Story } from './types';
@@ -170,7 +170,7 @@ export const writeStory = (session: Session) => session.run('plan', async () => 
     const { story } = session;
     need(missingForPlan(story));
     const written = await api.writeStory({
-        premise: story.premise, length: story.length, toldByCharacter: !!story.toldByCharacter, language: languageName(story.language),
+        premise: story.premise, length: lengthId(story), pictureBook: !!story.pictureBook, toldByCharacter: !!story.toldByCharacter, language: languageName(story.language),
         cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         genre: story.genre, tone: story.mood, audience: audienceFor(story),
@@ -193,7 +193,7 @@ export const rewriteBlock = (session: Session, id: string, change: Change) => se
 
 /** Pictures in a short story: wide ones span the page, the others stand beside the words */
 const pictureShape = (story: Story, id: string) => !isShortStory(story) ? ratioOf(story.panels, id)
-    : isCover(id) ? '2:3' : story.prose?.find(b => b.panel === id)?.beside ? '3:4' : '3:2';
+    : isCover(id) ? '2:3' : story.pictureBook ? '1:1' : story.prose?.find(b => b.panel === id)?.beside ? '3:4' : '3:2';
 
 /** Draws a panel, or a cover with the id front or back */
 export const drawPanel = (session: Session, id: string, providers: api.Providers | null) => session.run(`panel:${id}`, async () => {
@@ -218,7 +218,7 @@ export const drawPanel = (session: Session, id: string, providers: api.Providers
     const madeFrom: MadeFrom | undefined = fromPhoto ? { ids: [...new Set(real.flatMap(r => r.madeFrom?.ids || [...(r.id ? [r.id] : []), ...story.photos.map(p => p.id)]))], child } : undefined;
     const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
     await draw(session, { kind: 'panel', of: id, fromPhoto, plan, madeFrom }, {
-        type: isCover(id) ? `${id}-cover` : isShortStory(story) ? 'illustration' : 'panel', artStyle: artDirection(story), aspectRatio: pictureShape(story, id), ...(isShortStory(story) && { shortStory: true }),
+        type: isCover(id) ? `${id}-cover` : isShortStory(story) ? 'illustration' : 'panel', artStyle: artDirection(story), aspectRatio: pictureShape(story, id), ...(isShortStory(story) && { shortStory: true, pictureBook: !!story.pictureBook }),
         panel: { placeId: panel.placeId, shot: panel.shot, time: panel.time, characters: panel.characters, action: panel.action },
         cast: people.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),

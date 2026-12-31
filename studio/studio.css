@@ -414,6 +414,9 @@
     .studio .settings-foot { position: sticky; bottom: 0; background: var(--panel); }
 
     .studio :is(.split, .hero, .pair, .job, .card.place) { grid-template-columns: minmax(0, 1fr); }
+    .studio .share-made { display: contents; }
+    .studio .share-made > * { order: 1; }
+    .studio .share-made > .reading { order: 2; }
 }
 @media (max-width: 640px) {
     .studio .who { width: 44px; justify-content: center; }
@@ -482,6 +485,12 @@
 .studio .card.place.in-words { grid-template-columns: minmax(0, 1fr); }
 .studio .in-words .place-art { display: none; }
 .studio .reading { min-width: 0; box-shadow: 0 18px 50px rgb(0 0 0 / .4); }
+/* The Share page of a short story. On a phone: the links and files, then the cards, then the story itself. */
+.studio .share-made { gap: 36px; }
+.studio .post-cards { display: flex; gap: 12px; margin: 0; padding: 0 0 12px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.studio .post-cards > li { flex: 0 0 min(72vw, 270px); aspect-ratio: 4 / 5; scroll-snap-align: start; background: var(--raised); }
+.studio .post-cards img { display: block; width: 100%; height: 100%; }
+.studio .post-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 
 /* The page a short story is written on. Each field is as tall as its words, because a copy of them lies underneath. */
 .studio main.write-editor { grid-template-columns: minmax(0, 1fr) 348px; }

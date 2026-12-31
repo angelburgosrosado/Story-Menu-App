@@ -118,6 +118,8 @@ export interface Story {
     titleStyle?: TitleStyle;
     /** Someone in it is, or was, a real person. Readers are told that it is fiction. */
     realPeople?: boolean;
+    /** Words to post with the cards, once the person has changed them */
+    caption?: string;
     title: string;
     premise: string;
     /** Is anyone in the photos under 18? null until the person answers, and again when photos are added after a no. */

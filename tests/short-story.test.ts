@@ -1,11 +1,14 @@
 /** Short stories: what the writer is asked, how its answer becomes a page, and how that page is edited, printed and shown to readers. */
 import { describe, expect, it } from 'vitest';
 import { rewriteRequest, storyRequest, tidyRewrite, tidyStory } from '../ai/prose';
+import { captionOf, cardsOf, openingOf } from '../studio/cards';
+import { epubTexts } from '../studio/epub';
+import { zip } from '../studio/zip';
 import { layOutProse, LOOKS } from '../studio/prosePdf';
 import { addAfter, applyWriting, joinBefore, moveBlock, removeBlock, typeWords, undrawn } from '../studio/prose';
 import { flows } from '../studio/ProsePage';
 import { countWords, inFormat, isEmpty, isShortStory, needsDrawing, newMember, newPlace, newStory, picturesNeeded, progressOf, publicStory, titleStyleOf, wordsIn } from '../studio/story';
-import type { PublicBlock, Story } from '../studio/types';
+import type { PublicBlock, PublicStory, Story } from '../studio/types';
 
 const cast = [{ id: 'nell', name: 'Nell', description: 'Pencil in her hair' }], places = [{ id: 'station', name: 'Station', description: 'A stove', landmarks: [] }];
 const ask = { premise: 'A late train', length: 'quick', cast, places };
@@ -154,5 +157,52 @@ describe('the picture style a story starts with', () => {
         expect(inFormat(newStory('story'), 'comic')).toMatchObject({ format: 'comic', artStyle: 'Bold ink and flat color' });
         expect(inFormat(newStory('comic'), 'story').artStyle).toBe('Painted graphic novel');
         expect(inFormat({ ...newStory('story'), artStyle: 'Pixel art' }, 'comic').artStyle).toBe('Pixel art');
+    });
+});
+
+describe('cards, caption and e-book', () => {
+    const block = (kind: PublicBlock['kind'], text = '', picture?: string): PublicBlock => ({ id: `${kind}${text}${picture}`, kind, text, ...(picture && { picture }) });
+    const told: PublicStory = {
+        title: 'Salt & <Light>', language: 'en-US', panels: [], choice: null, back: null, front: { picture: 'front', description: 'A lamp', line: 'One lamp left.' },
+        prose: { titleStyle: 'elegant', realPeople: true, blocks: [block('text', 'She lit it. Nobody came.'), block('picture', 'A "lamp"', 'a'), block('text', long), block('line', 'It burned.'), block('picture', 'The sea', 'b'), block('gap'), block('text', long), block('picture', 'The end', 'c')] },
+    };
+    it('makes four cards, and keeps the last picture for the story', () => {
+        const cards = cardsOf(told);
+        expect(cards.map(c => c.kind)).toEqual(['cover', 'opening', 'line', 'end']);
+        expect(cards[1]).toMatchObject({ text: 'She lit it. Nobody came.', picture: 'a' });
+        expect(cards[3]).toMatchObject({ picture: 'b', about: 'A short story, 1 minute' });
+        expect(cardsOf({ ...told, prose: { ...told.prose!, blocks: [block('text', 'Hi.'), block('picture', 'x', 'only')] } })[3]).toMatchObject({ picture: 'front' });
+    });
+    it('says that real people are in made-up scenes, on every card with words from it and in the caption', () => {
+        const noted = (s: PublicStory) => cardsOf(s).filter(c => 'note' in c && c.note).length;
+        expect(noted(told)).toBe(2);
+        expect(captionOf(told)).toBe('One lamp left.\n\nSalt & <Light>. A short story, 1 minute.\n\nThis is fiction. Some of the people in it are real, but what happens here is made up.');
+        const plain = { ...told, prose: { ...told.prose!, realPeople: false } };
+        expect(noted(plain)).toBe(0);
+        expect(captionOf(plain)).not.toContain('fiction');
+        expect(captionOf({ ...plain, language: 'es-ES' })).toContain('Un cuento, 1 minuto');
+    });
+    it('opens with whole sentences where it can', () => {
+        expect(openingOf('The door shut behind her. Then the long quiet began again.', 40)).toBe('The door shut behind her.');
+        expect(openingOf('“Is it bigger?” he asked, and nobody in the station said a word', 30)).toBe('“Is it bigger?”');
+        expect(openingOf('a very long sentence that never seems to stop anywhere', 30)).toBe('a very long sentence that…');
+        expect(openingOf('扉が閉まった。静けさが戻った。彼女は待った。', 15)).toBe('扉が閉まった。静けさが戻った。');
+    });
+    it('writes a book with every picture listed, and escapes the words', () => {
+        const files = Object.fromEntries(epubTexts({ id: 'x1', story: told, made: new Date('2026-12-31T20:00:00Z') }).map(f => [f.name, f.data]));
+        expect(files['book/story.xhtml']).toContain('Salt &amp; &lt;Light&gt;');
+        expect(files['book/story.xhtml']).toContain('alt="A &quot;lamp&quot;"');
+        expect(files['book/story.xhtml']).toContain('This is fiction');
+        for (const n of [1, 2, 3]) { expect(files['book/story.xhtml']).toContain(`src="p${n}.jpg"`); expect(files['book/book.opf']).toContain(`href="p${n}.jpg"`); }
+        expect(files['book/book.opf']).toContain('2026-12-31T20:00:00Z');
+        expect(epubTexts({ id: 'x', story: { ...told, language: 'ar' }, made: new Date() }).find(f => f.name === 'book/book.opf')!.data).toContain('page-progression-direction="rtl"');
+    });
+    it('puts files in a zip other programs can check', async () => {
+        const bytes = new Uint8Array(await (await zip([{ name: 'mimetype', data: 'application/epub+zip' }, { name: 'é.txt', data: '123456789' }])).arrayBuffer()), view = new DataView(bytes.buffer);
+        // An e-book is recognized by its first file, which stands at a fixed place
+        expect(new TextDecoder().decode(bytes.slice(30, 58))).toBe('mimetypeapplication/epub+zip');
+        expect(view.getUint32(58 + 14, true)).toBe(0xCBF43926);
+        expect(view.getUint32(bytes.length - 22, true)).toBe(0x06054B50);
+        expect(view.getUint16(bytes.length - 12, true)).toBe(2);
     });
 });

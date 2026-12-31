@@ -1,6 +1,7 @@
 /** Makes a short story into a PDF the size of a paperback. Words are drawn with the browser's own text, so every language comes out right. */
 import { wrap } from './lettering';
-import { BOOK_FONT, fictionNote, TITLE_FONTS } from './titleFonts';
+import { canvasOf, drawInto, INK, lettersReady, NIGHT, paintCover, titleFontOf } from './paint';
+import { BOOK_FONT, fictionNote } from './titleFonts';
 import type { PublicBlock, PublicStory } from './types';
 
 const [PAGE_W, PAGE_H] = [432, 648]; // 6 by 9 inches, in points
@@ -71,84 +72,34 @@ export const layOutProse = (blocks: PublicBlock[], measure: (text: string, style
     return pages;
 };
 
-const canvasOf = (w: number, h: number, paper: string): [HTMLCanvasElement, CanvasRenderingContext2D] => {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(w * PIXELS);
-    canvas.height = Math.round(h * PIXELS);
-    const ctx = canvas.getContext('2d')!;
-    ctx.scale(PIXELS, PIXELS);
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, w, h);
-    return [canvas, ctx];
-};
-const drawInto = async (ctx: CanvasRenderingContext2D, picture: Blob, x: number, y: number, w: number, h: number, focus = 0.5) => {
-    const img = await createImageBitmap(picture);
-    const scale = Math.max(w / img.width, h / img.height), [iw, ih] = [img.width * scale, img.height * scale];
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) * focus, iw, ih);
-    ctx.restore();
-    img.close();
-};
-
 export const makeProsePdf = async (story: PublicStory, file: (id: string) => Promise<Blob>): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');
     const { blocks, titleStyle, realPeople } = story.prose!;
-    const title = TITLE_FONTS[titleStyle] || TITLE_FONTS.elegant;
     const fonts: Record<Style, string> = {
         body: `400 ${BODY.size}px ${BOOK_FONT}`, first: `400 ${FIRST.size}px ${BOOK_FONT}`, note: `400 ${NOTE.size}px ${BOOK_FONT}`,
-        line: `${title.weight} ${LINE.size * title.size}px ${title.family}`,
+        line: titleFontOf(titleStyle, LINE.size),
     };
-    const heading = (size: number) => `${title.weight} ${size * title.size}px ${title.family}`;
-    // Only the letters that are used have to be there
-    const letters = [...new Set(`${story.title}${story.front?.line || ''}${blocks.map(b => b.text).join('')}0123456789`)].join('');
-    await Promise.all([fonts.body, fonts.line].map(font => document.fonts?.load(font, letters).catch(() => [])));
+    await lettersReady(story);
 
     const doc = new jsPDF({ unit: 'pt', format: [PAGE_W, PAGE_H] });
     doc.setProperties({ title: story.title || 'Story', creator: 'Story.Menu' });
     const add = (canvas: HTMLCanvasElement) => { doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, PAGE_W, PAGE_H); };
 
-    const [cover, ctx] = canvasOf(PAGE_W, PAGE_H, story.front ? '#101B33' : '#FFFFFF');
-    if (story.front) {
-        await drawInto(ctx, await file(story.front.picture), 0, 0, PAGE_W, PAGE_H, 1);
-        const shade = ctx.createLinearGradient(0, 0, 0, PAGE_H * 0.42);
-        shade.addColorStop(0, '#0C1730E6'); shade.addColorStop(0.6, '#0C173099'); shade.addColorStop(1, '#0C173000');
-        ctx.fillStyle = shade;
-        ctx.fillRect(0, 0, PAGE_W, PAGE_H * 0.42);
-    }
-    ctx.fillStyle = story.front ? '#FFFFFF' : '#161A2B';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    const wide = (s: string) => ctx.measureText(s).width;
-    let size = 60, lines: string[] = [];
-    for (; size > 18; size *= 0.94) {
-        ctx.font = heading(size);
-        lines = wrap(wide, story.title, PAGE_W - 60);
-        // A word is never broken to keep the letters large
-        if (lines.length * size <= PAGE_H * 0.24 && Math.max(0, ...story.title.split(/\s+/).map(wide)) <= PAGE_W - 60) break;
-    }
-    let y = story.front ? 38 : PAGE_H * 0.3;
-    for (const line of lines) { ctx.fillText(line, PAGE_W / 2, y); y += size * 1.04; }
-    if (story.front?.line) {
-        ctx.font = `400 13px ${BOOK_FONT}`;
-        y += 8;
-        for (const line of wrap(wide, story.front.line, PAGE_W - 90)) { ctx.fillText(line, PAGE_W / 2, y); y += 18; }
-    }
+    const [cover, ctx] = canvasOf(PAGE_W, PAGE_H, story.front ? NIGHT : '#FFFFFF', PIXELS);
+    await paintCover(ctx, story, file, PAGE_W, PAGE_H);
     add(cover);
 
     const rtl = /^(ar|he)/.test(story.language);
     const pages = layOutProse(blocks, (text, style) => { ctx.font = fonts[style]; return ctx.measureText(text).width; }, realPeople ? fictionNote(story.language) : '');
     for (const [n, items] of pages.entries()) {
-        const [canvas, pen] = canvasOf(PAGE_W, PAGE_H, '#FFFFFF');
+        const [canvas, pen] = canvasOf(PAGE_W, PAGE_H, '#FFFFFF', PIXELS);
         pen.textBaseline = 'middle';
         if (rtl) pen.direction = 'rtl';
         for (const item of items) {
             if (item.kind === 'picture') { await drawInto(pen, await file(item.file), item.x, item.y, item.w, item.h, 0.35); continue; }
             const centered = item.style === 'line';
             pen.font = fonts[item.style];
-            pen.fillStyle = item.style === 'note' ? '#4C566E' : '#161A2B';
+            pen.fillStyle = item.style === 'note' ? '#4C566E' : INK;
             pen.textAlign = centered ? 'center' : rtl ? 'right' : 'left';
             pen.fillText(item.text, centered ? PAGE_W / 2 : rtl ? PAGE_W - SIDE - item.indent : SIDE + item.indent, item.y + LOOKS[item.style].lead / 2);
         }

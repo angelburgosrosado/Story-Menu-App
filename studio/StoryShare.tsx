@@ -1,9 +1,10 @@
 /** The last step of a short story: read it the way others will, then send it to them. */
 import React, { useState } from 'react';
-import { downloadPdf } from './download';
+import { downloadEpub, downloadPdf } from './download';
 import { Confirm, Problem, ScreenProps } from './parts';
 import { ProsePage } from './ProsePage';
 import { undrawn } from './prose';
+import { SocialCards } from './SocialCards';
 import { changePanel, coversOf, publicStory, TITLE_STYLES, titleStyleOf } from './story';
 import type { TitleStyle } from './types';
 
@@ -26,7 +27,10 @@ export const StoryShare: React.FC<ScreenProps> = ({ session, view, account, go, 
     return (
         <main>
             <div className="split">
-                <div className="reading"><ProsePage story={publicStory(story)} load={session.file} inside /></div>
+                <div className="stack share-made">
+                    <SocialCards session={session} view={view} />
+                    <div className="reading"><ProsePage story={publicStory(story)} load={session.file} inside /></div>
+                </div>
                 <aside className="stack">
                     <h1 className="display small" dir="auto">{story.title || 'Your story'}</h1>
                     {left > 0 && <div className="notice"><p>{left === 1 ? '1 picture isn’t' : `${left} pictures aren’t`} drawn yet, so readers don’t see {left === 1 ? 'it' : 'them'}.</p><button type="button" className="btn" onClick={() => go('write')}>Go on drawing</button></div>}
@@ -39,11 +43,13 @@ export const StoryShare: React.FC<ScreenProps> = ({ session, view, account, go, 
                     <div className="stack tight wide-buttons">
                         <button type="button" className="btn main" disabled={busy.has('share')} onClick={() => account ? void copyLink() : signIn()}>{busy.has('share') ? 'Saving the story' : copied === 'yes' ? 'Link copied' : 'Copy reading link'}</button>
                         <button type="button" className="btn" disabled={busy.has('pdf')} onClick={() => { void downloadPdf(session, account); }}>{busy.has('pdf') ? 'Making the PDF' : 'Download PDF'}</button>
+                        <button type="button" className="btn" disabled={busy.has('epub')} onClick={() => { void downloadEpub(session); }}>{busy.has('epub') ? 'Making the e-book' : 'Download e-book'}</button>
                     </div>
                     <Problem error={errors.share} signIn={signIn} />
                     <Problem error={errors.pdf} />
+                    <Problem error={errors.epub} />
                     {shareToken && copied !== '' && <label className="field">Reading link<input readOnly value={`${window.location.origin}/read/${shareToken}`} onFocus={e => e.target.select()} /></label>}
-                    <p className="quiet">{shareToken ? 'The link is on, and shows the latest version you save. ' : ''}Only people with the link can read it. Your original photos are never part of the story.</p>
+                    <p className="quiet">{shareToken ? 'The link is on, and shows the latest version you save. ' : ''}Only people with the link can read it. Your original photos are never part of the story. The e-book opens in Apple Books, Kindle and Kobo.</p>
                     {shareToken && <Confirm label="Turn the link off" question="The link stops working for everyone who has it." confirm="Turn it off" onConfirm={() => { setCopied(''); void session.run('share', async () => { await session.share(false); }); }} />}
                 </aside>
             </div>

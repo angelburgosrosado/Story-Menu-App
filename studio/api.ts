@@ -47,6 +47,8 @@ const ai = (job: Job, path: string, body: object) => send('POST', `/api/ai/${pat
 export const readPhotos = (body: object) => ai('text', 'read-photos', body);
 export const suggestCast = (body: object) => ai('text', 'suggest-cast', body);
 export const planStoryboard = (body: object) => ai('text', 'storyboard', body);
+export const writeStory = (body: object) => ai('text', 'story', body);
+export const rewrite = async (body: object): Promise<string> => (await ai('text', 'rewrite', body)).text;
 export const findHeads = (body: object): Promise<{ heads: Head[] }> => ai('text', 'find-heads', body);
 
 const LOOK_EVERY = 3000, UNKNOWN_TRIES = 3, OFFLINE_TRIES = 20;

@@ -57,6 +57,14 @@ describe('the page behind a reading link', () => {
         expect(html).toContain('<div id="root"></div>');
     });
 
+    it('describes a short story with its first words', async () => {
+        await save({ ...comic, format: 'story', panels: [{ ...panel, caption: '' }], prose: [{ id: 'a', kind: 'text', text: 'The last train had gone.' }, { id: 'b', kind: 'picture', text: '', panel: 'p1' }] });
+        const { all } = await open(`/read/${token}`);
+        expect(all('og:description')).toEqual(['The last train had gone.']);
+        expect(all('og:image')[0]).toMatch(/v=pic-1$/);
+        await save(comic);
+    });
+
     it('stays out of search results and is never kept by a cache', async () => {
         const { res, all, page } = await open(`/read/${token}`);
         expect(all('robots')).toEqual(['noindex']);

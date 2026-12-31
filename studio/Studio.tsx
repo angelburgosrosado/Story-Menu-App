@@ -29,17 +29,29 @@ import { PhotosStep } from './PhotosStep';
 import { Sample } from './Sample';
 import { SaveState, Session, syncAll } from './session';
 import { ShareStep } from './ShareStep';
-import { ART_STYLES, PANEL_COUNTS, progressOf } from './story';
+import { StoryShare } from './StoryShare';
+import { WriteStep } from './WriteStep';
+import { ART_STYLES, isShortStory, nameOf, PANEL_COUNTS, progressOf } from './story';
 import type { Step, Story } from './types';
 
 const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
     { id: 'photos', name: 'Photos', screen: PhotosStep }, { id: 'cast', name: 'Cast', screen: CastStep }, { id: 'board', name: 'Storyboard', screen: BoardStep },
     { id: 'draw', name: 'Draw', screen: DrawStep }, { id: 'share', name: 'Share', screen: ShareStep },
 ];
+/** A short story is written and drawn on one page */
+const STORY_STEPS: typeof STEPS = [
+    { id: 'photos', name: 'Photos', screen: PhotosStep }, { id: 'cast', name: 'People', screen: CastStep }, { id: 'write', name: 'Story', screen: WriteStep }, { id: 'share', name: 'Share', screen: StoryShare },
+];
+const isStep = (page: Page): page is Step => [...STEPS, ...STORY_STEPS].some(s => s.id === page);
+/** The step to show. The page this tab was on may belong to the other kind of story. */
+const stepOf = (story: Story, page: Page) => {
+    const steps = isShortStory(story) ? STORY_STEPS : STEPS;
+    return steps.find(s => s.id === page) || steps.find(s => s.id === (isShortStory(story) ? 'write' : 'board'))!;
+};
 type Hub = 'start' | 'mine' | 'people' | 'styles' | 'sample' | 'ai' | 'plans' | 'account';
 type Page = Step | Hub;
 const HUBS: { id: Hub; name: string; icon: IconName }[] = [
-    { id: 'start', name: 'New comic', icon: 'plus' }, { id: 'mine', name: 'My comics', icon: 'book' }, { id: 'people', name: 'Characters', icon: 'person' },
+    { id: 'start', name: 'New story', icon: 'plus' }, { id: 'mine', name: 'My stories', icon: 'book' }, { id: 'people', name: 'Characters', icon: 'person' },
     { id: 'styles', name: 'Styles', icon: 'style' }, { id: 'sample', name: 'Sample comic', icon: 'photo' }, { id: 'ai', name: 'AI services', icon: 'ai' },
     { id: 'plans', name: 'Plans and tokens', icon: 'tokens' }, { id: 'account', name: 'Account', icon: 'account' },
 ];
@@ -48,13 +60,13 @@ const HUBS: { id: Hub; name: string; icon: IconName }[] = [
 interface Tab { id: string; title: string }
 const TABS = 'story_menu_tabs', MAX_TABS = 4;
 const savedTabs = (): Tab[] => { try { const tabs = JSON.parse(localStorage.getItem(TABS) || '[]'); return Array.isArray(tabs) ? tabs.filter(t => typeof t?.id === 'string' && typeof t.title === 'string').slice(0, MAX_TABS) : []; } catch { return []; } };
-const tabTitle = (s: Story) => s.title.trim() || s.premise.trim().slice(0, 40) || 'New comic';
+const tabTitle = (s: Story) => s.title.trim() || s.premise.trim().slice(0, 40) || 'New story';
 
 const CURRENT = 'story_menu_current_comic';
 const recall = (): { id?: string; step?: Step } => { try { return JSON.parse(localStorage.getItem(CURRENT) || '{}') || {}; } catch { return {}; } };
 /** The page this tab was on, so a reload or a sign-in comes back to it. A new visit starts on the dashboard. */
 const PAGE = 'story_menu_page';
-const lastPage = (): Page => { const saved = sessionStorage.getItem(PAGE); return [...HUBS, ...STEPS].find(p => p.id === saved)?.id || 'start'; };
+const lastPage = (): Page => { const saved = sessionStorage.getItem(PAGE); return [...HUBS, ...STEPS, ...STORY_STEPS].find(p => p.id === saved)?.id || 'start'; };
 const DRAFT = 'story_menu_draft';
 
 const SAVE_TEXT: Record<SaveState, string> = {
@@ -85,7 +97,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
             if (e instanceof ApiError && e.status !== 404 && e.status !== 401) setError(e);
             if (id) closeTab(id);
             next = Session.create();
-            setPage(now => STEPS.some(s => s.id === now) ? 'start' : now);
+            setPage(now => isStep(now) ? 'start' : now);
         }
         setSession(next);
         void next.tidy();
@@ -93,14 +105,15 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
     }, [closeTab]);
 
     /** The comic being set up on the dashboard. It becomes a real one when it is started. */
-    const newDraft = useCallback((session = Session.create()) => { localStorage.setItem(DRAFT, session.id); setDraft(session); return session; }, []);
+    const newDraft = useCallback((session = Session.create('story')) => { localStorage.setItem(DRAFT, session.id); setDraft(session); return session; }, []);
     const recallDraft = useCallback(async () => {
         const id = localStorage.getItem(DRAFT);
         const saved = id && id !== recall().id ? await Session.load(id).catch(() => null) : null;
         const idea = takeIdea();
-        // A line from the homepage is a new story. The draft it replaces stays in My comics.
-        const draft = newDraft(saved && !saved.story.panels.length && !idea?.premise ? saved : undefined);
-        if (idea) draft.update(s => ({ ...s, premise: idea.premise || s.premise, artStyle: idea.artStyle && idea.artStyle in ART_STYLES ? idea.artStyle : s.artStyle, panelCount: PANEL_COUNTS.find(n => n === idea.panelCount) || s.panelCount }));
+        // A line from the homepage is a new story. The draft it replaces stays in My stories.
+        // The homepage shows comics, so what is started there is one.
+        const draft = newDraft(saved && !saved.story.panels.length && !saved.story.prose?.length && !idea?.premise ? saved : idea ? Session.create('comic') : undefined);
+        if (idea) draft.update(s => ({ ...s, format: 'comic', premise: idea.premise || s.premise, artStyle: idea.artStyle && idea.artStyle in ART_STYLES ? idea.artStyle : s.artStyle, panelCount: PANEL_COUNTS.find(n => n === idea.panelCount) || s.panelCount }));
     }, [newDraft]);
 
     // Opens the last comic once it is known who is here, and lets go of it when someone else signs in
@@ -125,7 +138,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
     useEffect(loadProviders, [loadProviders]);
 
     useEffect(() => {
-        if (session) localStorage.setItem(CURRENT, JSON.stringify({ id: session.id, step: STEPS.some(s => s.id === page) ? page : recall().step }));
+        if (session) localStorage.setItem(CURRENT, JSON.stringify({ id: session.id, step: isStep(page) ? page : recall().step }));
     }, [session, page]);
 
     useEffect(() => { sessionStorage.setItem(PAGE, page); }, [page]);
@@ -155,7 +168,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
     };
     const open = (id: string) => { void show(id).then(s => { if (s.id === id) go(progressOf(s.story).step); else go('start'); }); };
     const begin = (step: Step) => { if (draft) setSession(draft); newDraft(); go(step); };
-    const inComic = STEPS.some(s => s.id === page);
+    const inComic = isStep(page);
     const openTab = (id: string) => { if (session?.id === id) go(recall().step || progressOf(session.story).step); else open(id); };
     const close = (id: string) => { closeTab(id); if (inComic && session?.id === id) go('start'); };
     const drop = (id: string) => { closeTab(id); if (session?.id === id) void show(undefined); if (draft?.id === id) newDraft(); };
@@ -164,7 +177,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
         <div className={`studio ${inComic ? 'making' : 'hub'}`}>
             <header className="bar">
                 <button type="button" className="brand display" onClick={() => onNavigate('home')}>Story.Menu</button>
-                <nav className="tabs" aria-label="Open comics">
+                <nav className="tabs" aria-label="Open stories">
                     <span className={inComic ? '' : 'on'}><button type="button" aria-current={inComic ? undefined : 'page'} onClick={() => go('start')}>Home</button></span>
                     {tabs.map(t => { const on = inComic && session?.id === t.id; return (
                         <span key={t.id} className={on ? 'on' : ''}><button type="button" dir="auto" aria-current={on ? 'page' : undefined} onClick={() => openTab(t.id)}>{t.title}</button>
@@ -187,7 +200,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
                 {page === 'ai' ? <AiServices providers={providers} failed={providersFailed} retry={loadProviders} />
                     : page === 'plans' && account !== undefined ? <Plans account={account} signIn={signIn} />
                     : page === 'account' && account !== undefined ? <AccountPage key={account?.id} account={account} signIn={signIn} signOut={() => { void leave(); }} showPlans={() => go('plans')} deleted={() => setGone(true)} />
-                    : page === 'sample' ? <Sample use={() => { draft?.update(s => applyIdea(s, SAMPLE)); go('start'); }} />
+                    : page === 'sample' ? <Sample use={() => { draft?.update(s => ({ ...applyIdea(s, SAMPLE), format: 'comic' })); go('start'); }} />
                         : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} open={open} create={() => go('start')} deleted={drop} />
                             : (page === 'people' || page === 'styles') && draft && account !== undefined ? <Shelf key={draft.id} page={page} draft={draft} account={account} done={() => go('start')} />
                                 : page === 'start' && draft && account !== undefined ? <Home key={draft.id} draft={draft} account={account} providers={providers} begin={begin} open={open} signIn={signIn} showAll={() => go('mine')} />
@@ -216,14 +229,14 @@ const Shelf: React.FC<{ page: 'people' | 'styles'; draft: Session; account: Acco
     const names = cast.map(c => c.name || 'someone').join(', ');
     return page === 'people' ? (
         <main>
-            <div className="intro"><h1 className="display small">Characters</h1><p>Everyone who has been drawn in your comics. Pick who should be in the new one, and they look the same as before.</p></div>
-            {cast.length > 0 && <div className="picked"><p>In the new comic: {names}</p><button type="button" className="btn main" onClick={done}>Go on with the new comic</button></div>}
-            <Characters session={draft} view={view} account={account} everyone empty={!cast.length && <p>Nobody here yet. Characters show up as soon as a cast is drawn in one of your comics.</p>} />
+            <div className="intro"><h1 className="display small">Characters</h1><p>Everyone who has been drawn in your stories. Pick who should be in the new one, and they look the same as before.</p></div>
+            {cast.length > 0 && <div className="picked"><p>In the new story: {names}</p><button type="button" className="btn main" onClick={done}>Go on with the new story</button></div>}
+            <Characters session={draft} view={view} account={account} everyone empty={!cast.length && <p>Nobody here yet. Characters show up as soon as a cast is drawn in one of your stories.</p>} />
         </main>
     ) : (
         <main>
             <div className="intro"><h1 className="display small">Styles</h1><p>The same scene, drawn by the app in each style.</p></div>
-            <div className="picked"><p>For the new comic: {artStyle}</p><button type="button" className="btn main" onClick={done}>Go on with the new comic</button></div>
+            <div className="picked"><p>For the new story: {artStyle}</p><button type="button" className="btn main" onClick={done}>Go on with the new story</button></div>
             <StyleGallery value={artStyle} onPick={style => draft.update(s => ({ ...s, artStyle: style }))} />
         </main>
     );
@@ -231,9 +244,9 @@ const Shelf: React.FC<{ page: 'people' | 'styles'; draft: Session; account: Acco
 
 const Open: React.FC<Omit<ScreenProps, 'view'> & { page: Page; keepTab: (id: string, title: string) => void }> = ({ page, keepTab, ...props }) => {
     const view = useSyncExternalStore(props.session.subscribe, props.session.getView);
-    const Screen = (STEPS.find(s => s.id === page) || STEPS[0]).screen;
     const { session, go } = props, { story, busy } = view;
-    const title = tabTitle(story), drawn = story.panels.some(p => p.picture);
+    const { id: step, screen: Screen } = stepOf(story, page);
+    const title = tabTitle(story), drawn = isShortStory(story) ? !!story.prose?.length : story.panels.some(p => p.picture);
     useEffect(() => keepTab(session.id, title), [keepTab, session.id, title]);
     const unsaved = view.save === 'saving' || view.save === 'failed';
     useEffect(() => {
@@ -256,14 +269,14 @@ const Open: React.FC<Omit<ScreenProps, 'view'> & { page: Page; keepTab: (id: str
                     <button type="button" className="tool" title="Redo" aria-label="Redo" disabled={!view.canRedo} onClick={session.redo}><Icon name="redo" /></button>
                 </div>
                 <nav className="steps" aria-label="Story steps">
-                    {STEPS.map(s => <button key={s.id} type="button" aria-current={page === s.id ? 'step' : undefined} onClick={() => go(s.id)}>{s.name}</button>)}
+                    {(isShortStory(story) ? STORY_STEPS : STEPS).map(s => <button key={s.id} type="button" aria-current={step === s.id ? 'step' : undefined} onClick={() => go(s.id)}>{s.name}</button>)}
                 </nav>
                 <p className="save-state" role="status">{SAVE_TEXT[view.save]}</p>
-                {page !== 'share' && <button type="button" className="btn" disabled={!drawn} onClick={() => go('share')}><Icon name="book" />Read it</button>}
+                {step !== 'share' && <button type="button" className="btn" disabled={!drawn} onClick={() => go('share')}><Icon name="book" />Read it</button>}
                 <button type="button" className="btn" disabled={!drawn || busy.has('pdf')} onClick={() => { void downloadPdf(session, props.account); }}>{busy.has('pdf') ? 'Making the PDF' : 'Export PDF'}</button>
             </div>
-            {page !== 'share' && view.errors.pdf && <div className="strip"><Problem error={view.errors.pdf} /></div>}
-            {view.save === 'conflict' && <div className="strip"><div className="notice" role="alert"><p>This comic was changed on another device too. Which version do you want to keep?</p>
+            {step !== 'share' && view.errors.pdf && <div className="strip"><Problem error={view.errors.pdf} /></div>}
+            {view.save === 'conflict' && <div className="strip"><div className="notice" role="alert"><p>This {nameOf(story)} was changed on another device too. Which version do you want to keep?</p>
                 <span className="buttons"><button type="button" className="btn" onClick={() => { void props.session.resolveConflict('this'); }}>Keep this one</button><button type="button" className="btn" onClick={() => { void props.session.resolveConflict('other'); }}>Use the other one</button></span></div></div>}
             {view.saveNote && <div className="strip"><p className="notice" role="status">{view.saveNote}</p></div>}
             <Screen {...props} view={view} />

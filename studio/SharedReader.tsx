@@ -1,6 +1,7 @@
 /** What someone sees when they open a reading link. No sign-in, and nothing but the comic. */
 import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/comic-neue/700.css';
 import '@fontsource/bowlby-one';
 import './studio.css';
@@ -11,6 +12,7 @@ import { ApiError, shared } from './api';
 import { ReaderPages } from './Choice';
 import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
+import { ProsePage } from './ProsePage';
 import type { Path, PublicPanel, PublicStory } from './types';
 
 export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
@@ -60,15 +62,22 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
         if (mine === turn.current) setReading(null);
     };
 
+    if (story?.prose) return (
+        <div lang={story.language}>
+            <Helmet><title>{story.title ? `${story.title} | Story.Menu` : 'Story.Menu'}</title><meta name="robots" content="noindex" /></Helmet>
+            <main><ProsePage story={story} load={load}><p lang="en">Made with <a href="/">Story.Menu</a></p></ProsePage></main>
+        </div>
+    );
+
     return (
         <div className="studio pop reader" lang={story?.language}>
             <Helmet><title>{story?.title ? `${story.title} | Story.Menu` : 'Story.Menu'}</title><meta name="robots" content="noindex" /></Helmet>
             <main>
                 {error ? (
-                    <div className="intro" lang="en"><h1 className="display small">{error.status === 404 ? 'This comic isn’t here' : 'This comic didn’t load'}</h1>
+                    <div className="intro" lang="en"><h1 className="display small">{error.status === 404 ? 'This story isn’t here' : 'This story didn’t load'}</h1>
                         <p>{error.status === 404 ? 'The link may have been turned off. Ask the person who sent it for a new one.' : error.message}</p>
                         {error.status !== 404 && <div><button type="button" className="btn main" onClick={open}>Try again</button></div>}</div>
-                ) : !story ? <p role="status">Opening the comic</p> : <>
+                ) : !story ? <p role="status">Opening the story</p> : <>
                     <div className="reader-top">
                         <h1 className="display" dir="auto">{story.title || 'A comic'}</h1>
                         {story.panels.some(p => p.narration) && <button type="button" className="btn main" lang="en" onClick={() => reading ? stop() : void readAloud()}>{reading ? 'Stop reading' : 'Read aloud (AI voice)'}</button>}

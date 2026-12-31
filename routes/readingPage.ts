@@ -26,8 +26,8 @@ const NO_INDEX = '<meta name="robots" content="noindex" />';
 const ABOUT_THE_SITE = [/<title>[^<]*<\/title>/gi, /<meta\s[^>]*(?:name|property)="(?:description|keywords|og:[^"]*|twitter:[^"]*)"[^>]*>/gi];
 
 const comicTags = (story: PublicStory, site: string, token: string): string[] => {
-    const title = oneLine(story.title, 120) || 'A comic';
-    const words = oneLine(story.front?.line || '', 200) || oneLine(story.panels.find(p => p.caption.trim())?.caption || '', 200) || 'Read this comic on Story.Menu.';
+    const title = oneLine(story.title, 120) || (story.prose ? 'A story' : 'A comic');
+    const words = oneLine(story.front?.line || '', 200) || oneLine(story.panels.find(p => p.caption.trim())?.caption || '', 200) || oneLine(story.prose?.blocks.find(b => b.kind === 'text')?.text || '', 200) || `Read this ${story.prose ? 'story' : 'comic'} on Story.Menu.`;
     const file = previewPicture(story);
     // The picture's id is in its address, so a new cover is not mistaken for the old one
     const picture = file ? `${site}/api/stories/shared/${token}/preview.jpg?v=${encodeURIComponent(file)}` : `${site}/og-image.jpg`;

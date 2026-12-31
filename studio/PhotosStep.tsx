@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { findCast, minorsAllowed } from './make';
 import { Problem, ScreenProps } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
-import { MAX_PHOTOS, maySend, needsAnswer } from './story';
+import { isShortStory, MAX_PHOTOS, maySend, needsAnswer } from './story';
 
 /** Slides from a photo, through the pencil plan, to the finished panel */
 const Hero: React.FC = () => {
@@ -40,8 +40,8 @@ export const PhotosStep: React.FC<ScreenProps> = ({ session, view, account, prov
         <main>
             <div className={`hero ${story.photos.length ? 'has-photos' : ''}`}>
                 <div className="hero-words">
-                    <h1 className="display">Turn your photos into a comic</h1>
-                    <p>Story.Menu finds the people and places in your photos, plans the story with you, then draws it one panel at a time.</p>
+                    <h1 className="display">Turn your photos into a {isShortStory(story) ? 'story' : 'comic'}</h1>
+                    <p>Story.Menu finds the people and places in your photos, {isShortStory(story) ? 'writes a story with them in it, then draws the pictures.' : 'plans the story with you, then draws it one panel at a time.'}</p>
                     {!story.photos.length && picker('Add photos', 'main big')}
                 </div>
                 <Hero />

@@ -40,7 +40,7 @@ export const Tools: React.FC<{ session: Session; story: Story; panel: Panel; cov
     );
 };
 
-export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Panel; cover?: 'front' | 'back' | null; onPage?: boolean }> = ({ session, story, panel, cover, onPage }) => {
+export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Panel; cover?: 'front' | 'back' | null; onPage?: boolean; /** A picture in a short story: nothing is written on it */ inStory?: boolean }> = ({ session, story, panel, cover, onPage, inStory }) => {
     const change = (over: Partial<Panel>) => session.edit(s => changePanel(s, panel.id, p => ({ ...p, ...over })));
     const setLine = (i: number, over: Partial<Panel['dialogue'][number]>) => change({ dialogue: panel.dialogue.map((d, n) => n === i ? { ...d, ...over } : d) });
     const speakers = story.cast.filter(c => panel.characters.some(p => p.id === c.id));
@@ -48,7 +48,7 @@ export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Pa
     return (
         <>
             {cover === 'front' && <label className="field">Title<input value={story.title} maxLength={120} placeholder="Give it a title" onChange={e => session.edit(s => ({ ...s, title: e.target.value }))} /></label>}
-            {cover === 'front' && <label className="field">Line at the bottom<input {...caption} maxLength={120} placeholder="Written by Ana" /></label>}
+            {cover === 'front' && <label className="field">{inStory ? 'Line under the title' : 'Line at the bottom'}<input {...caption} maxLength={160} placeholder="Written by Ana" /></label>}
             {cover === 'back' && <label className="field">Words on the back<textarea {...caption} rows={3} maxLength={400} placeholder="A line or two that makes people want to read it." /></label>}
             <label className="field">What the picture shows<textarea rows={4} maxLength={1000} value={panel.action} onChange={e => change({ action: e.target.value })} /></label>
             {!cover && (
@@ -64,7 +64,7 @@ export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Pa
                 </fieldset>
             )}
             <fieldset className="choice">
-                <legend>{cover ? 'On this cover' : 'In this panel'}</legend>
+                <legend>{cover ? 'On this cover' : inStory ? 'In this picture' : 'In this panel'}</legend>
                 {story.cast.map((c, i) => {
                     const side = panel.characters.find(p => p.id === c.id)?.side || '';
                     return (
@@ -85,7 +85,7 @@ export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Pa
                     {story.places.map(p => <option key={p.id} value={p.id}>{p.name || 'Unnamed place'}</option>)}</select></label>
                 {!cover && <label className="field">Time<select value={panel.time} onChange={e => change({ time: e.target.value as Time })}>{Object.entries(TIMES).map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>}
             </div>
-            {!cover && <>
+            {!cover && !inStory && <>
                 <label className="field">Caption<textarea {...caption} rows={2} maxLength={400} /></label>
                 <fieldset className="choice speech">
                     <legend>Speech</legend>
@@ -103,8 +103,8 @@ export const PanelSettings: React.FC<{ session: Session; story: Story; panel: Pa
                 {onPage && (isPlacedByHand(panel) ? <div className="by-hand"><p className="quiet">You placed the words in this panel by hand.</p><button type="button" className="btn" onClick={() => session.edit(s => changePanel(s, panel.id, placeByApp))}>Place them for me</button></div>
                     : (panel.caption.trim() || panel.dialogue.some(d => d.text.trim())) && <p className="quiet">Drag a bubble or a caption on the page to move it.</p>)}
             </>}
-            <p className="quiet">Words sit on top of the art, so changing them never costs a redraw.</p>
-            {!cover && canDelete(story, panel) && <Confirm key={panel.id} className="link" label="Delete this panel" question={`Delete this panel${panel.picture ? ' and its drawing' : ''}?`} confirm="Delete" onConfirm={() => session.edit(s => ({ ...s, panels: s.panels.filter(p => p.id !== panel.id) }))} />}
+            {!inStory && <p className="quiet">Words sit on top of the art, so changing them never costs a redraw.</p>}
+            {!cover && !inStory && canDelete(story, panel) && <Confirm key={panel.id} className="link" label="Delete this panel" question={`Delete this panel${panel.picture ? ' and its drawing' : ''}?`} confirm="Delete" onConfirm={() => session.edit(s => ({ ...s, panels: s.panels.filter(p => p.id !== panel.id) }))} />}
         </>
     );
 };

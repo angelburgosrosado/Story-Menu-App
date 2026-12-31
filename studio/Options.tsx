@@ -2,8 +2,8 @@
 import React from 'react';
 import { Languages } from './parts';
 import type { Session, SessionView } from './session';
-import { ART_STYLES, COLORS, GENRES, MOODS, OWN_COLORS, PANEL_COUNTS, READERS } from './story';
-import type { Story } from './types';
+import { ART_STYLES, COLORS, GENRES, isShortStory, LENGTHS, MOODS, OWN_COLORS, PANEL_COUNTS, READERS } from './story';
+import type { Story, StoryLength } from './types';
 
 const ART: Record<string, string> = {
     'Bold ink and flat color': 'ink', 'Soft watercolor': 'watercolor', 'Color anime': 'anime', 'Black and white manga': 'manga', '3D cartoon film': 'film3d',
@@ -54,7 +54,9 @@ export const StoryOptions: React.FC<{ session: Session; view: SessionView; withS
             <Pick label="Kind of story" any="Any kind" options={GENRES} value={story.genre} onPick={genre => set({ genre })} />
             {!dashboard && <Pick label="Mood" any="Fits the story" options={MOODS} value={story.mood} onPick={mood => set({ mood })} />}
             <Pick label="Made for" any="Everyone" options={Object.keys(READERS)} value={story.readers} onPick={readers => set({ readers })} />
-            {!dashboard && <label className="field">Length<select value={story.panelCount} onChange={e => set({ panelCount: Number(e.target.value) })}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>}
+            {isShortStory(story) && <label className="field">Told by<select value={story.toldByCharacter ? 'character' : ''} onChange={e => set({ toldByCharacter: e.target.value === 'character' })}><option value="">A narrator</option><option value="character">Someone in it</option></select></label>}
+            {!dashboard && isShortStory(story) && <label className="field">Length<select value={story.length || 'short'} onChange={e => set({ length: e.target.value as StoryLength })}>{Object.entries(LENGTHS).map(([id, l]) => <option key={id} value={id}>{l.name}, {l.words.toLocaleString('en-US')} words</option>)}</select></label>}
+            {!dashboard && !isShortStory(story) && <label className="field">Length<select value={story.panelCount} onChange={e => set({ panelCount: Number(e.target.value) })}>{PANEL_COUNTS.map(n => <option key={n} value={n}>{n} panels</option>)}</select></label>}
             <Languages label="Written in" value={story.language} disabled={story.panels.length > 0} onPick={language => set({ language, readIn: language })} />
             {children}
         </div>

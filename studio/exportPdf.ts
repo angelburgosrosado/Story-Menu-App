@@ -1,4 +1,5 @@
 /** Makes the comic into a PDF. Words are drawn with the browser's own text, so every language comes out right. */
+import { addLastPage } from './lastPage';
 import { placeWords, tailShape, Words, wrap } from './lettering';
 import { coverTitleSize, pageRows, PATHS, sectionsOf } from './story';
 import type { Path, ReaderChoice } from './types';
@@ -162,10 +163,10 @@ const drawChoice = (choice: ReaderChoice, go: string, pages: Record<Path, number
 };
 
 interface CoverSheet { picture: Blob; line: string }
-export const makePdf = async (title: string, panels: { path?: Path; shot: string; picture: Blob; words: Words }[], front?: CoverSheet, back?: CoverSheet, choice?: (ReaderChoice & { language: string }) | null): Promise<Blob> => {
+export const makePdf = async (title: string, panels: { path?: Path; shot: string; picture: Blob; words: Words }[], front?: CoverSheet, back?: CoverSheet, choice?: (ReaderChoice & { language: string }) | null, end: { language: string; link?: string } = { language: 'en' }): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');
     await document.fonts?.load(`700 12px "Comic Neue"`).catch(() => []);
-    if (front) await document.fonts?.load(`800 12px "Anybody Variable"`, title).catch(() => []);
+    await document.fonts?.load(`800 12px "Anybody Variable"`, title).catch(() => []);
     const doc = new jsPDF({ unit: 'pt', format: [PAGE_W, PAGE_H] });
     doc.setProperties({ title: title || 'Comic', creator: 'Story.Menu' });
     const width = PAGE_W - MARGIN * 2;
@@ -232,5 +233,6 @@ export const makePdf = async (title: string, panels: { path?: Path; shot: string
         doc.addPage();
         doc.addImage(await drawCover(back.picture, title, back.line, true), 'JPEG', 0, 0, PAGE_W, PAGE_H);
     }
+    await addLastPage(doc, PAGE_W, PAGE_H, { ...end, title, font: size => `800 ${size}px "Anybody Variable", "Arial Black", sans-serif`, picture: front?.picture || panels[0]?.picture });
     return doc.output('blob');
 };

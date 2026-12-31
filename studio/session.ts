@@ -242,6 +242,13 @@ export class Session {
         return shareToken;
     }
 
+    /** Turns the link on when it is off, and sends the latest version, because that is what the link shows */
+    async readingLink(): Promise<string> {
+        const token = this.view.shareToken || await this.share(true);
+        await this.sync();
+        return `${window.location.origin}/read/${token}`;
+    }
+
     /** Tidies up when a story is opened: files left over from redraws */
     async tidy() {
         // What can still be undone or redone keeps its drawings here, and goes back to the account when it returns

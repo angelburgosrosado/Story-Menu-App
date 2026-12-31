@@ -2,7 +2,8 @@
 import { wrap } from './lettering';
 import { pagesOf } from './bookPages';
 import type { BookPage } from './bookPages';
-import { canvasOf, drawInto, INK, lettersReady, NIGHT, paintCover, toJpeg } from './paint';
+import { addLastPage } from './lastPage';
+import { canvasOf, drawInto, INK, lettersReady, NIGHT, paintCover, titleFontOf, toJpeg } from './paint';
 import type { GetFile } from './paint';
 import { BOOK_FONT, fictionNote } from './titleFonts';
 import type { PublicBlock, PublicStory } from './types';
@@ -35,7 +36,7 @@ export const layOutBook = (pages: BookPage<PublicBlock>[], measure: (text: strin
     });
 };
 
-export const makeBookPdf = async (story: PublicStory, file: GetFile): Promise<Blob> => {
+export const makeBookPdf = async (story: PublicStory, file: GetFile, link?: string): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');
     const { blocks, realPeople } = story.prose!, note = realPeople ? fictionNote(story.language) : '';
     await lettersReady(story, note);
@@ -69,5 +70,6 @@ export const makeBookPdf = async (story: PublicStory, file: GetFile): Promise<Bl
         doc.addPage();
         await add(canvas);
     }
+    await addLastPage(doc, W, H, { title: story.title, language: story.language, font: size => titleFontOf(story.prose!.titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
     return doc.output('blob');
 };

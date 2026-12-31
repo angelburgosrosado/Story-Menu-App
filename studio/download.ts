@@ -47,10 +47,11 @@ export const saveCards = (session: Session, cards: Blob[]) => session.run('cards
 
 /** Makes the finished part of the comic or the short story into a PDF and hands it to the browser. Problems show up under "pdf". */
 export const downloadPdf = (session: Session, account: Account | null) => session.run('pdf', async () => {
+    const link = session.story.pdfLink && account ? await session.readingLink() : undefined;
     if (isShortStory(session.story)) {
         const story = publicStory(session.story);
         const make = story.prose!.pictureBook ? (await import('./bookPdf')).makeBookPdf : (await import('./prosePdf')).makeProsePdf;
-        return save(await make(story, pictureOf(session)), story.title || 'story');
+        return save(await make(story, pictureOf(session), link), story.title || 'story');
     }
     if (account) await findHeads(session);
     const { story } = session;
@@ -69,5 +70,5 @@ export const downloadPdf = (session: Session, account: Account | null) => sessio
         if (!picture) throw new Error('One of the covers is still on another device. Open the comic there and try again.');
         return { picture, line: wordsOf(story, covers[kind]).caption };
     };
-    save(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }), titleOf(story) || 'comic');
+    save(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }, { language: story.readIn, link }), titleOf(story) || 'comic');
 });

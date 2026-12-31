@@ -118,6 +118,8 @@ export interface Story {
     /** Someone in the story tells it, instead of a narrator */
     toldByCharacter?: boolean;
     titleStyle?: TitleStyle;
+    /** The last page of the PDF has the reading link */
+    pdfLink?: boolean;
     /** Someone in it is, or was, a real person. Readers are told that it is fiction. */
     realPeople?: boolean;
     /** Words to post with the cards, once the person has changed them */

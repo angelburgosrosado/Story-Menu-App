@@ -22,6 +22,8 @@ describe('picture options', () => {
     it('leaves colors out for styles that have their own', () => {
         expect(S.artDirection({ artStyle: 'Noir ink', colors: 'Bright' })).not.toContain('Colors');
         expect(S.artDirection({ artStyle: 'Pixel art', colors: 'Cool' })).toContain('Colors: cool blue');
+        expect(S.artDirection({ artStyle: 'Modern editorial', colors: '' })).toContain('Colors: mostly ultramarine');
+        expect(S.artDirection({ artStyle: 'Modern editorial', colors: 'Warm' })).not.toContain('ultramarine');
     });
     it('draws a story saved before the options existed', () => {
         expect(S.artDirection({ artStyle: 'A style that is gone' })).toBe(S.ART_STYLES[S.DEFAULT_STYLE]);

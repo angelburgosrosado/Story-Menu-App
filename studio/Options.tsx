@@ -6,6 +6,7 @@ import { ART_STYLES, COLORS, GENRES, isShortStory, lengthId, lengthsOf, MOODS, O
 import type { Story, StoryLength } from './types';
 
 const ART: Record<string, string> = {
+    'Modern editorial': 'editorial', 'Painted 3D': 'painted3d', 'Cinematic light': 'cinematic', 'Clay and knit': 'clay', 'Bold ink print': 'inkprint',
     'Bold ink and flat color': 'ink', 'Soft watercolor': 'watercolor', 'Color anime': 'anime', 'Black and white manga': 'manga', '3D cartoon film': 'film3d',
     'Classic newspaper strip': 'newspaper', 'Painted graphic novel': 'painted', 'Vintage superhero': 'vintage', 'Realistic comic': 'realistic', 'Noir ink': 'noir',
     'Cut paper': 'papercut', 'Block world': 'blocks', 'Pixel art': 'pixel', 'Retro science fiction': 'retroscifi', 'Simple lines': 'minimal',

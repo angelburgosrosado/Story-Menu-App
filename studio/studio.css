@@ -505,8 +505,8 @@
 .studio .paper-words:hover { background: #F0F3F8; }
 .studio .paper-words:is([data-picked], .is-title:focus-within) { background: #FFEFA3; box-shadow: 0 0 0 2px #E3B400; }
 .studio .paper-words[aria-busy=true] { opacity: .5; }
-.studio .paper-words.is-title { margin: 32px 48px 24px; text-align: center; font: var(--title-weight) calc(clamp(38px, 6vw, 62px) * var(--title-size)) / 1.05 var(--title); }
-.studio .paper-words.is-line { clear: both; margin-block: 14px; text-align: center; font: var(--title-weight) calc(34px * var(--title-size)) / 1.15 var(--title); }
+.studio .paper-words.is-title { margin: 32px 48px 24px; text-align: var(--title-align); letter-spacing: var(--title-space); font: var(--title-weight) calc(clamp(38px, 6vw, 62px) * var(--title-size)) / 1.05 var(--title); }
+.studio .paper-words.is-line { clear: both; margin-block: 14px; text-align: var(--title-align); letter-spacing: var(--title-space); font: var(--title-weight) calc(34px * var(--title-size)) / 1.15 var(--title); }
 .studio .paper-picture { position: relative; display: block; width: 100%; margin: 18px 0; padding: 0; border: 0; background: #EAF4F9; overflow: hidden; cursor: pointer; }
 .studio .paper-picture > :is(img, .sketch, .missing) { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
 .studio .paper-picture > .missing { display: grid; color: #465069; }

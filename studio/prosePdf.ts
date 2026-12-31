@@ -1,7 +1,7 @@
 /** Makes a short story into a PDF the size of a paperback. Words are drawn with the browser's own text, so every language comes out right. */
 import { wrap } from './lettering';
 import { canvasOf, drawInto, INK, lettersReady, NIGHT, paintCover, titleFontOf } from './paint';
-import { BOOK_FONT, fictionNote } from './titleFonts';
+import { BOOK_FONT, fictionNote, TITLE_FONTS } from './titleFonts';
 import type { PublicBlock, PublicStory } from './types';
 
 const [PAGE_W, PAGE_H] = [432, 648]; // 6 by 9 inches, in points
@@ -97,7 +97,7 @@ export const makeProsePdf = async (story: PublicStory, file: (id: string) => Pro
         if (rtl) pen.direction = 'rtl';
         for (const item of items) {
             if (item.kind === 'picture') { await drawInto(pen, await file(item.file), item.x, item.y, item.w, item.h, 0.35); continue; }
-            const centered = item.style === 'line';
+            const centered = item.style === 'line' && !TITLE_FONTS[titleStyle]?.atEdge;
             pen.font = fonts[item.style];
             pen.fillStyle = item.style === 'note' ? '#4C566E' : INK;
             pen.textAlign = centered ? 'center' : rtl ? 'right' : 'left';

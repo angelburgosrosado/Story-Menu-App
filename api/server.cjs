@@ -102274,7 +102274,7 @@ var import_crypto5 = __toESM(require("crypto"), 1);
 
 // studio/story.ts
 var isShortStory = (s) => s.format === "story";
-var TITLE_STYLES = { elegant: "Elegant", round: "Playful", bold: "Bold", old: "Old tale" };
+var TITLE_STYLES = { modern: "Modern", elegant: "Elegant", round: "Playful", bold: "Bold", old: "Old tale" };
 var TITLE_FOR = {
   Adventure: "bold",
   Superhero: "bold",
@@ -102284,7 +102284,8 @@ var TITLE_FOR = {
   Fantasy: "old",
   Spooky: "old"
 };
-var titleStyleOf = (s) => s.titleStyle && s.titleStyle in TITLE_STYLES ? s.titleStyle : TITLE_FOR[s.genre || ""] || (s.mood === "Funny" ? "round" : "elegant");
+var MODERN = ["Modern editorial", "Painted 3D", "Cinematic light", "Clay and knit", "Bold ink print"];
+var titleStyleOf = (s) => s.titleStyle && s.titleStyle in TITLE_STYLES ? s.titleStyle : MODERN.includes(s.artStyle || "") ? "modern" : TITLE_FOR[s.genre || ""] || (s.mood === "Funny" ? "round" : "elegant");
 var PATHS = ["a", "b"];
 var readable = (s) => {
   const panels = (Array.isArray(s.panels) ? s.panels : []).filter((p) => p?.picture);

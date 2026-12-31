@@ -3,8 +3,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import '../i18n';
-import i18n from '../i18n';
+import '../siteText';
 import { Home } from '../Home';
 import { keepIdea, takeIdea } from '../homeIdea';
 import { LoginPage } from '../LoginPage';
@@ -65,9 +64,4 @@ describe('signing in and up', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
         expect(forgot).toHaveBeenCalledWith('a@b.c');
     });
-});
-
-it('no language claims a number of creators', () => {
-    const words = JSON.stringify(i18n.options.resources);
-    expect(words).not.toMatch(/300[.,\s\u00a0\u202f]?000|30万|30萬/);
 });

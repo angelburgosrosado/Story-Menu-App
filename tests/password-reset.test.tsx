@@ -12,7 +12,7 @@ const reply = (status: number, body: unknown) => { answer = { status, body }; };
 async function open(address: string) {
     window.history.replaceState(null, '', address);
     vi.resetModules();
-    await import('../i18n');
+    await import('../siteText');
     const { viewAfterSignIn } = await import('../signIn');
     const { ForgotPasswordPage, ResetPasswordPage } = await import('../PasswordResetPages');
     const onDone = vi.fn(), onAskAgain = vi.fn();

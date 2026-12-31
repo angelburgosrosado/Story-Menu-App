@@ -5,7 +5,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { HelmetProvider } from 'react-helmet-async';
 vi.mock('heic2any', () => ({ default: vi.fn() }));
-import '../i18n';
+import '../siteText';
 import { FREE_TOKENS } from '../checkoutPrices';
 import { COOKIE_PREFIX } from '../auth/session';
 import { MainLayout } from '../MainLayout';

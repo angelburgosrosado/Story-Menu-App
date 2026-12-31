@@ -10,15 +10,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export const MAX_STORY_PAGES = 10;
-export const BACK_COVER_PAGE = 11;
-export const TOTAL_PAGES = 11;
-export const INITIAL_PAGES = 2;
-export const GATE_PAGE = 2;
-export const BATCH_SIZE = 6;
-/** Pages where the reader picks what happens. None: every story runs to one ending. Books made before this keep theirs. */
-export const DECISION_PAGES: number[] = [];
-
 export const GENRES = ["Superhero Action", "Historical Archeology Tales", "Classic Horror", "Dark Sci-Fi", "High Fantasy", "Neon Noir Detective", "Wasteland Apocalypse", "Lighthearted Comedy", "Teen Drama / Slice of Life", "Anime Story", "Custom"];
 
 export const STYLE_KEYWORDS: Record<string, string> = {
@@ -34,15 +25,6 @@ export const STYLE_KEYWORDS: Record<string, string> = {
     "Anime Story": "anime style, cel-shaded, large expressive eyes, dynamic action lines, colorful hair, japanese animation aesthetic, vibrant",
     "Custom": "clean illustration, modern aesthetic, highly detailed, professional art"
 };
-export const TONES = [
-    "ACTION-HEAVY (Short, punchy dialogue. Focus on kinetics.)",
-    "INNER-MONOLOGUE (Heavy captions revealing thoughts.)",
-    "QUIPPY (Characters use humor as a defense mechanism.)",
-    "OPERATIC (Grand, dramatic declarations and high stakes.)",
-    "CASUAL (Natural dialogue, focus on relationships/gossip.)",
-    "WHOLESOME (Warm, gentle, optimistic.)"
-];
-
 export interface ArtStyle {
     id: string;
     name: string;
@@ -103,21 +85,6 @@ export const LANGUAGES = [
     { code: 'zh-TW', name: '🇹🇼 Chinese (Traditional)' }
 ];
 
-export interface ComicFace {
-  id: string;
-  type: 'cover' | 'story' | 'back_cover';
-  imageUrl?: string;
-  narrative?: Beat;
-  choices: string[];
-  resolvedChoice?: string;
-  isLoading: boolean;
-  pageIndex?: number;
-  isDecisionPage?: boolean;
-  isApproved?: boolean;
-  /** Why the last attempt to write or draw this page failed. */
-  error?: string;
-}
-
 export interface Beat {
   caption?: string;
   dialogue?: string;
@@ -125,14 +92,6 @@ export interface Beat {
   choices: string[];
   focus_char: 'hero' | 'friend' | 'villain' | 'other';
 }
-
-export const VOICES = [
-    { id: 'Zephyr', name: 'Zephyr (Heroic & Bold)' },
-    { id: 'Kore', name: 'Kore (Dramatic & Clear)' },
-    { id: 'Fenrir', name: 'Fenrir (Mysterious & Deep)' },
-    { id: 'Puck', name: 'Puck (Playful & Quick)' },
-    { id: 'Charon', name: 'Charon (Dark & Intense)' }
-];
 
 export interface GeneratedCharacterModel {
   base64: string;
@@ -159,84 +118,6 @@ export interface CharacterIdentitySchema {
     continuity_weight: 'LOW' | 'MEDIUM' | 'HIGH';
   };
 }
-
-export interface ChapterGoal {
-  chapterNum: number;
-  title: string;
-  goal: string;
-}
-
-export const WARDROBE_PRESETS = {
-        Hero: {
-            Tactical: {
-                name: "Tactical Vanguard Armor",
-                emoji: "🛡️",
-                desc: "A form-fitting dark charcoal Kevlar weave suit with glowing cybernetic blue trim, carbon-fiber shoulder pauldrons, magnetic leg holsters, and heavy-duty steel-toed combat boots.",
-                styleLock: "Modern American Comic, high contrast digital outlines",
-                sartorialStyle: "High-Tech Military Cyber-Vanguard"
-            },
-            Gala: {
-                name: "Gala Elite Splendor",
-                emoji: "✨",
-                desc: "A pristine tailored satin-lapel midnight blue tuxedo with pristine silver silk embroidery pattern, light-up sapphire cufflinks, and a sleek modern smart-watch chronometer.",
-                styleLock: "Classic Noir Chiaroscuro Comic Art",
-                sartorialStyle: "Sophisticated Metahuman High-Society Executive"
-            },
-            Casual: {
-                name: "Metropolitan Casual",
-                emoji: "👕",
-                desc: "An oversized graphite-gray hoodie emblazoned with a faded neon-green graphic, worn-out vintage blue jeans, scuffed leather high-tops, and dark wire-frame spectacles.",
-                styleLock: "Gothic Graphic Novel Ink Hatching",
-                sartorialStyle: "Gritty Urban Streetwear"
-            }
-        },
-        'Co-Star': {
-            Tactical: {
-                name: "Tactical Shadow Recon",
-                emoji: "🕵️",
-                desc: "A flexible matte-black stealth suit with muted violet ambient strips, thermal goggles perched on the head, lightweight utility belt pouches, and silent rubber-soled infiltration footwear.",
-                styleLock: "High-tension espionage manga style",
-                sartorialStyle: "Covert Spec-Ops Scouting Infiltrator"
-            },
-            Gala: {
-                name: "Gala Velvet Phantom",
-                emoji: "👗",
-                desc: "A flowy backless deep violet velvet sheath gown with emerald-accented lace sleeves, a concealed micro-holster under the thigh slit, and a diamond choker communicator.",
-                styleLock: "Retro 1950s Pulp Illustration, rich color gradients",
-                sartorialStyle: "Elegant Classic Dame espionage dress"
-            },
-            Casual: {
-                name: "Casual Decker Lounge",
-                emoji: "🧥",
-                desc: "A cozy distressed olive bomber jacket, soft black cotton cargo joggers with red accents, fingerless wool gloves, and chunky cyber-runner platform sneakers.",
-                styleLock: "Cozy Pastel Anime Comic Frame",
-                sartorialStyle: "Lo-fi Cyberpunk Hacker Lounge"
-            }
-        },
-        Villain: {
-            Tactical: {
-                name: "Nemesis Warmonger Exoskeleton",
-                emoji: "💀",
-                desc: "Reinforced Obsidian titanium-alloy power armor plates, serrated red-energy shoulder conduits, an opaque crimson-tinted skull facade helmet, and heavy-duty hydraulic energy-venting boots.",
-                styleLock: "Brutalist Sci-Fi Cyber-Illustration, thick heavy linework, extreme dark shadows",
-                sartorialStyle: "Over-engineered Militaristic Warmonger Exoskeleton"
-            },
-            Gala: {
-                name: "Nemesis Oligarch Haute-Couture",
-                emoji: "🍷",
-                desc: "An opulent three-piece burgundy velvet suit with gold-gilded baroque lapel patterns, a dark silk cravat, and a heavy ruby-topped metallic mechanical cane weapon.",
-                styleLock: "Sinister Elitist Noir Comic Art, deep focus chiaroscuro with royal red lighting",
-                sartorialStyle: "Arrogant Plutocratic Syndicate Overlord"
-            },
-            Casual: {
-                name: "Nemesis Viper Lounge Suit",
-                emoji: "👓",
-                desc: "A casual tailored black silk shirt unbuttoned at the collar, slate-grey tailored linen pants, designer emerald-skin loafers, and thick gradient-tinted gold-framed aviators.",
-                styleLock: "Neon Noir Comic Art, high shadow contrast",
-                sartorialStyle: "Luxury Rogue Syndicate Underboss"
-            }
-        }
-    };
 
 export interface StartingFormat {
     id: string;

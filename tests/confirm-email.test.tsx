@@ -3,7 +3,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import '../i18n';
+import '../siteText';
 import { SignupPage } from '../SignupPage';
 
 const SEND = '/api/auth/email-otp/send-verification-otp', CHECK = '/api/auth/email-otp/verify-email';

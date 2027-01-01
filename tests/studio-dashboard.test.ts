@@ -30,7 +30,7 @@ describe('picture options', () => {
     });
     it('sends who it is for in full, with the rule about children first', () => {
         const cast = [S.newMember({ under18: true })];
-        for (const readers of Object.keys(S.READERS)) {
+        for (const readers of Object.keys({ ...S.READERS, ...S.OLD_READERS })) {
             const audience = S.audienceFor({ cast, readers });
             expect(audience).toMatch(/^Some characters are children, so keep every scene safe and wholesome\./);
             expect(storyboardRequest({ premise: words, cast: [{ id: 'a' }], places: [{ id: 'b' }], audience }).request.prompt).toContain(`Readers: ${audience}`);

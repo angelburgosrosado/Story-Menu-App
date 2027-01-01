@@ -94,7 +94,7 @@ export const DEFAULT_FLOWS = [
         short_description: "Optimized for voiceover narration and rich ambient soundscapes.",
         best_for: "Bedtime stories, preschool reading, and audiobooks.",
         output_hint: "Audio-synchronized story text overlay.",
-        related_formats: ["kid-story", "bilingual-story"],
+        related_formats: ["bilingual-story"],
         visibility_state: "Active",
         show_in_onboarding: true,
         featured: false,
@@ -123,7 +123,7 @@ export const DEFAULT_GOALS = [
         short_description: "Strengthen word recognition and reading speed through rhythmic beats.",
         category: "Reading",
         tags: ["fluency", "speed"],
-        related_formats: ["bilingual-story", "kid-story"],
+        related_formats: ["bilingual-story"],
         related_creator_flows: ["bilingual-reader", "read-aloud"],
         importance: "Primary",
         visibility_state: "Active",
@@ -157,7 +157,7 @@ export const DEFAULT_GOALS = [
         short_description: "Simple sentences matched with clear visual cues for early learners.",
         category: "Reading",
         tags: ["confidence", "early-reading"],
-        related_formats: ["kid-story"],
+        related_formats: ["bilingual-story"],
         related_creator_flows: ["read-aloud"],
         importance: "Primary",
         visibility_state: "Active",
@@ -225,7 +225,7 @@ export const DEFAULT_GOALS = [
         short_description: "Create an exciting branching narrative that rewards the reader's choices.",
         category: "Confidence / Sharing",
         tags: ["pride", "sharing"],
-        related_formats: ["comic", "kid-story"],
+        related_formats: ["comic"],
         related_creator_flows: ["comic-series"],
         importance: "Secondary",
         visibility_state: "Active",
@@ -445,7 +445,7 @@ export const DEFAULT_PROMPT_TEMPLATES = [
 export const DEFAULT_LANGUAGES = [
     {
         id: "lang-en", code: "en-US", slug: "english", displayName: "English", nativeName: "English",
-        direction: "ltr", status: "Active", visibleInStudio: true, visibleInKidStory: true,
+        direction: "ltr", status: "Active", visibleInStudio: true,
         visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: true,
         supportsBilingual: true, supportsNarration: true, supportsTranslation: true,
         internalTestingOnly: false, educationalNotes: "Global primary standard language",
@@ -453,7 +453,7 @@ export const DEFAULT_LANGUAGES = [
     },
     {
         id: "lang-es", code: "es-MX", slug: "spanish", displayName: "Spanish", nativeName: "Español",
-        direction: "ltr", status: "Active", visibleInStudio: true, visibleInKidStory: true,
+        direction: "ltr", status: "Active", visibleInStudio: true,
         visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: true,
         supportsBilingual: true, supportsNarration: true, supportsTranslation: true,
         internalTestingOnly: false, educationalNotes: "Primary dual-language and translation track for US classrooms",
@@ -461,7 +461,7 @@ export const DEFAULT_LANGUAGES = [
     },
     {
         id: "lang-ja", code: "ja-JP", slug: "japanese", displayName: "Japanese", nativeName: "日本語",
-        direction: "ltr", status: "Active", visibleInStudio: true, visibleInKidStory: false,
+        direction: "ltr", status: "Active", visibleInStudio: true,
         visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: false,
         supportsBilingual: true, supportsNarration: true, supportsTranslation: true,
         internalTestingOnly: false, educationalNotes: "Advanced character-based reading path",
@@ -489,7 +489,7 @@ export const DEFAULT_VOICES = [
         languageCodes: ["en-US"], primaryLanguageCode: "en-US", accentLabel: "US Friendly",
         toneLabel: "Warm & Clear", ageDescriptor: "Adult", narratorSuitability: true,
         childSafe: true, classroomSafe: true, supportsBilingualWorkflows: false,
-        visibleInStudio: true, visibleInKidStory: true, visibleInComicStudio: true,
+        visibleInStudio: true, visibleInComicStudio: true,
         visibleInTeacherFlow: true, visibleInHomeschool: true, internalTestingOnly: false,
         status: "Active", featured: true, sortOrder: 1
     },
@@ -499,7 +499,7 @@ export const DEFAULT_VOICES = [
         languageCodes: ["es-MX"], primaryLanguageCode: "es-MX", accentLabel: "Mexican Neutral",
         toneLabel: "Energetic & Kind", ageDescriptor: "Adult", narratorSuitability: true,
         childSafe: true, classroomSafe: true, supportsBilingualWorkflows: true,
-        visibleInStudio: true, visibleInKidStory: true, visibleInComicStudio: true,
+        visibleInStudio: true, visibleInComicStudio: true,
         visibleInTeacherFlow: true, visibleInHomeschool: true, internalTestingOnly: false,
         status: "Active", featured: true, sortOrder: 2
     }
@@ -577,25 +577,6 @@ export const DEFAULT_FORMATS = [
         featured: true,
         sort_order: 3,
         icon: "🌸"
-    },
-    {
-        id: "format-kid-story",
-        slug: "kid-story",
-        title: "Kid Story",
-        short_description: "Wholesome bedtime reading with large warm illustrations.",
-        long_description: "A warm, visual-first storytelling format with large full-page illustrations and simple, encouraging sentences. Designed for family reading time.",
-        audience_tags: ["Parents", "Early Readers"],
-        category_tags: ["Bedtime", "Early Reading"],
-        recommended_for: "Bedtime stories, character fables, and read-aloud picture books.",
-        sample_output_hint: "Lush full-width cartoon pages with warm narration prompts.",
-        age_range: "Grade K-2",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: false,
-        featured: false,
-        sort_order: 4,
-        icon: "🦖"
     },
     {
         id: "format-science-explainer",

@@ -156,7 +156,6 @@ router.get('/formats', (_req: Request, res: Response) => {
         { id: 'comic', name: 'Comic Book', description: 'Classic graphic novel layout' },
         { id: 'visual-lesson', name: 'Visual Lesson', description: 'Educational step-by-step panels' },
         { id: 'bilingual-story', name: 'Bilingual Story', description: 'Side-by-side dual language' },
-        { id: 'kid-story', name: 'Kid Story', description: 'Large illustrations for early readers' },
         { id: 'science-explainer', name: 'Science Explainer', description: 'Process-focused science concepts' },
         { id: 'history-lesson', name: 'History Lesson', description: 'Chronological narrative panels' },
     ];

@@ -359,7 +359,6 @@ export interface LanguageRecord {
     direction: 'ltr' | 'rtl';
     status: 'Active' | 'Archived';
     visibleInStudio: boolean;
-    visibleInKidStory: boolean;
     visibleInComicStudio: boolean;
     visibleInTeacherFlow: boolean;
     visibleInHomeschool: boolean;
@@ -484,7 +483,6 @@ export interface VoiceRecord {
     classroomSafe: boolean;
     supportsBilingualWorkflows: boolean;
     visibleInStudio: boolean;
-    visibleInKidStory: boolean;
     visibleInComicStudio: boolean;
     visibleInTeacherFlow: boolean;
     visibleInHomeschool: boolean;

@@ -21,9 +21,6 @@ export const LandingTab: React.FC<LandingTabProps> = ({ landingConfig, fetchData
                             pathComicTitle: (document.getElementById('lp_path_comic_title') as HTMLInputElement).value,
                             pathComicDesc: (document.getElementById('lp_path_comic_desc') as HTMLTextAreaElement).value,
                             pathComicBtn: (document.getElementById('lp_path_comic_btn') as HTMLInputElement).value,
-                            pathKidTitle: (document.getElementById('lp_path_kid_title') as HTMLInputElement).value,
-                            pathKidDesc: (document.getElementById('lp_path_kid_desc') as HTMLTextAreaElement).value,
-                            pathKidBtn: (document.getElementById('lp_path_kid_btn') as HTMLInputElement).value,
                             pathWriterTitle: (document.getElementById('lp_path_writer_title') as HTMLInputElement).value,
                             pathWriterDesc: (document.getElementById('lp_path_writer_desc') as HTMLTextAreaElement).value,
                             pathWriterBtn: (document.getElementById('lp_path_writer_btn') as HTMLInputElement).value,
@@ -73,19 +70,13 @@ export const LandingTab: React.FC<LandingTabProps> = ({ landingConfig, fetchData
                 
                 {/* Paths Section */}
                 <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl space-y-4">
-                    <h4 className="font-bold text-white mb-2 flex items-center gap-2"><span className="text-xl">🛤️</span> The 3 Paths</h4>
+                    <h4 className="font-bold text-white mb-2 flex items-center gap-2"><span className="text-xl">🛤️</span> The Paths</h4>
                     <div className="space-y-4">
                         <div className="p-3 border border-slate-700 rounded bg-slate-950">
                             <h5 className="text-xs font-bold text-indigo-400 mb-2">Comic Studio</h5>
                             <input id="lp_path_comic_title" defaultValue={landingConfig?.pathComicTitle || ''} placeholder="Title" className="w-full bg-slate-900 border border-slate-700 p-2 mb-2 rounded text-xs text-white" />
                             <textarea id="lp_path_comic_desc" defaultValue={landingConfig?.pathComicDesc || ''} rows={2} placeholder="Description" className="w-full bg-slate-900 border border-slate-700 p-2 mb-2 rounded text-xs text-white" />
                             <input id="lp_path_comic_btn" defaultValue={landingConfig?.pathComicBtn || ''} placeholder="Button Label" className="w-full bg-slate-900 border border-slate-700 p-2 rounded text-xs text-white" />
-                        </div>
-                        <div className="p-3 border border-slate-700 rounded bg-slate-950">
-                            <h5 className="text-xs font-bold text-emerald-400 mb-2">Kid Storymaker</h5>
-                            <input id="lp_path_kid_title" defaultValue={landingConfig?.pathKidTitle || ''} placeholder="Title" className="w-full bg-slate-900 border border-slate-700 p-2 mb-2 rounded text-xs text-white" />
-                            <textarea id="lp_path_kid_desc" defaultValue={landingConfig?.pathKidDesc || ''} rows={2} placeholder="Description" className="w-full bg-slate-900 border border-slate-700 p-2 mb-2 rounded text-xs text-white" />
-                            <input id="lp_path_kid_btn" defaultValue={landingConfig?.pathKidBtn || ''} placeholder="Button Label" className="w-full bg-slate-900 border border-slate-700 p-2 rounded text-xs text-white" />
                         </div>
                         <div className="p-3 border border-slate-700 rounded bg-slate-950">
                             <h5 className="text-xs font-bold text-amber-400 mb-2">Writer's Journal</h5>

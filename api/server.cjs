@@ -418,11 +418,8 @@ var init_core = __esm({
     toDataUrl = (picture) => `data:${picture.mimeType};base64,${picture.data}`;
     PHOTO_IN_TEXT = /(?:data:image\/[\w.+-]+;base64,)?[A-Za-z0-9+/]{200,}=*/;
     takePhotoOutOfText = (text4) => {
-      if (typeof text4 !== "string") return { text: text4 };
-      const photo = text4.match(PHOTO_IN_TEXT)?.[0];
-      if (!photo) return { text: text4 };
-      const rest = text4.replace(new RegExp(PHOTO_IN_TEXT, "g"), "").replace(/whose appearance is defined by this photo:\s*/i, "").trim();
-      return { text: rest, photo };
+      if (typeof text4 !== "string" || !PHOTO_IN_TEXT.test(text4)) return text4;
+      return text4.replace(new RegExp(PHOTO_IN_TEXT, "g"), "").replace(/whose appearance is defined by this photo:\s*/i, "").trim();
     };
   }
 });
@@ -41423,7 +41420,6 @@ CREATE TABLE IF NOT EXISTS languages (
     direction TEXT,
     status TEXT,
     visibleInStudio BOOLEAN DEFAULT false,
-    visibleInKidStory BOOLEAN DEFAULT false,
     visibleInComicStudio BOOLEAN DEFAULT false,
     visibleInTeacherFlow BOOLEAN DEFAULT false,
     visibleInHomeschool BOOLEAN DEFAULT false,
@@ -41482,7 +41478,6 @@ CREATE TABLE IF NOT EXISTS voices (
     classroomSafe BOOLEAN,
     supportsBilingualWorkflows BOOLEAN DEFAULT false,
     visibleInStudio BOOLEAN DEFAULT false,
-    visibleInKidStory BOOLEAN DEFAULT false,
     visibleInComicStudio BOOLEAN DEFAULT false,
     visibleInTeacherFlow BOOLEAN DEFAULT false,
     visibleInHomeschool BOOLEAN DEFAULT false,
@@ -41850,6 +41845,10 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS free_tokens_at TIMESTAMPTZ DEFAULT NO
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id) WHERE stripe_customer_id <> '';
+-- Kids mode is gone, so its format leaves the lists an admin sees
+DELETE FROM starting_formats WHERE id = 'format-kid-story';
+UPDATE creator_flows SET related_formats = related_formats - 'kid-story' WHERE related_formats @> '["kid-story"]';
+UPDATE story_goals SET related_formats = related_formats - 'kid-story' WHERE related_formats @> '["kid-story"]';
 `;
   }
 });
@@ -41983,7 +41982,7 @@ var init_admin_constants = __esm({
         short_description: "Optimized for voiceover narration and rich ambient soundscapes.",
         best_for: "Bedtime stories, preschool reading, and audiobooks.",
         output_hint: "Audio-synchronized story text overlay.",
-        related_formats: ["kid-story", "bilingual-story"],
+        related_formats: ["bilingual-story"],
         visibility_state: "Active",
         show_in_onboarding: true,
         featured: false,
@@ -42011,7 +42010,7 @@ var init_admin_constants = __esm({
         short_description: "Strengthen word recognition and reading speed through rhythmic beats.",
         category: "Reading",
         tags: ["fluency", "speed"],
-        related_formats: ["bilingual-story", "kid-story"],
+        related_formats: ["bilingual-story"],
         related_creator_flows: ["bilingual-reader", "read-aloud"],
         importance: "Primary",
         visibility_state: "Active",
@@ -42045,7 +42044,7 @@ var init_admin_constants = __esm({
         short_description: "Simple sentences matched with clear visual cues for early learners.",
         category: "Reading",
         tags: ["confidence", "early-reading"],
-        related_formats: ["kid-story"],
+        related_formats: ["bilingual-story"],
         related_creator_flows: ["read-aloud"],
         importance: "Primary",
         visibility_state: "Active",
@@ -42113,7 +42112,7 @@ var init_admin_constants = __esm({
         short_description: "Create an exciting branching narrative that rewards the reader's choices.",
         category: "Confidence / Sharing",
         tags: ["pride", "sharing"],
-        related_formats: ["comic", "kid-story"],
+        related_formats: ["comic"],
         related_creator_flows: ["comic-series"],
         importance: "Secondary",
         visibility_state: "Active",
@@ -42335,7 +42334,6 @@ var init_admin_constants = __esm({
         direction: "ltr",
         status: "Active",
         visibleInStudio: true,
-        visibleInKidStory: true,
         visibleInComicStudio: true,
         visibleInTeacherFlow: true,
         visibleInHomeschool: true,
@@ -42356,7 +42354,6 @@ var init_admin_constants = __esm({
         direction: "ltr",
         status: "Active",
         visibleInStudio: true,
-        visibleInKidStory: true,
         visibleInComicStudio: true,
         visibleInTeacherFlow: true,
         visibleInHomeschool: true,
@@ -42377,7 +42374,6 @@ var init_admin_constants = __esm({
         direction: "ltr",
         status: "Active",
         visibleInStudio: true,
-        visibleInKidStory: false,
         visibleInComicStudio: true,
         visibleInTeacherFlow: true,
         visibleInHomeschool: false,
@@ -42437,7 +42433,6 @@ var init_admin_constants = __esm({
         classroomSafe: true,
         supportsBilingualWorkflows: false,
         visibleInStudio: true,
-        visibleInKidStory: true,
         visibleInComicStudio: true,
         visibleInTeacherFlow: true,
         visibleInHomeschool: true,
@@ -42462,7 +42457,6 @@ var init_admin_constants = __esm({
         classroomSafe: true,
         supportsBilingualWorkflows: true,
         visibleInStudio: true,
-        visibleInKidStory: true,
         visibleInComicStudio: true,
         visibleInTeacherFlow: true,
         visibleInHomeschool: true,
@@ -42559,25 +42553,6 @@ var init_admin_constants = __esm({
         featured: true,
         sort_order: 3,
         icon: "\u{1F338}"
-      },
-      {
-        id: "format-kid-story",
-        slug: "kid-story",
-        title: "Kid Story",
-        short_description: "Wholesome bedtime reading with large warm illustrations.",
-        long_description: "A warm, visual-first storytelling format with large full-page illustrations and simple, encouraging sentences. Designed for family reading time.",
-        audience_tags: ["Parents", "Early Readers"],
-        category_tags: ["Bedtime", "Early Reading"],
-        recommended_for: "Bedtime stories, character fables, and read-aloud picture books.",
-        sample_output_hint: "Lush full-width cartoon pages with warm narration prompts.",
-        age_range: "Grade K-2",
-        visibility_state: "Active",
-        show_in_onboarding: true,
-        show_in_homeschool: true,
-        show_in_teacher_flows: false,
-        featured: false,
-        sort_order: 4,
-        icon: "\u{1F996}"
       },
       {
         id: "format-science-explainer",
@@ -44563,7 +44538,6 @@ var init_admin_creative = __esm({
         classroomSafe: body.classroomSafe ?? true,
         supportsBilingualWorkflows: body.supportsBilingualWorkflows ?? false,
         visibleInStudio: body.visibleInStudio ?? true,
-        visibleInKidStory: body.visibleInKidStory ?? true,
         visibleInComicStudio: body.visibleInComicStudio ?? true,
         visibleInTeacherFlow: body.visibleInTeacherFlow ?? true,
         visibleInHomeschool: body.visibleInHomeschool ?? true,
@@ -44579,9 +44553,9 @@ var init_admin_creative = __esm({
       const pool = getDbPool();
       try {
         await pool.query(
-          `INSERT INTO voices (id, slug, displayName, providerId, modelId, languageCodes, primaryLanguageCode, accentLabel, toneLabel, ageDescriptor, narratorSuitability, childSafe, classroomSafe, supportsBilingualWorkflows, visibleInStudio, visibleInKidStory, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, internalTestingOnly, status, featured, sortOrder)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
-          [data.id, data.slug, data.displayName, data.providerId, data.modelId, JSON.stringify(data.languageCodes), data.primaryLanguageCode, data.accentLabel, data.toneLabel, data.ageDescriptor, data.narratorSuitability, data.childSafe, data.classroomSafe, data.supportsBilingualWorkflows, data.visibleInStudio, data.visibleInKidStory, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.internalTestingOnly, data.status, data.featured, data.sortOrder]
+          `INSERT INTO voices (id, slug, displayName, providerId, modelId, languageCodes, primaryLanguageCode, accentLabel, toneLabel, ageDescriptor, narratorSuitability, childSafe, classroomSafe, supportsBilingualWorkflows, visibleInStudio, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, internalTestingOnly, status, featured, sortOrder)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
+          [data.id, data.slug, data.displayName, data.providerId, data.modelId, JSON.stringify(data.languageCodes), data.primaryLanguageCode, data.accentLabel, data.toneLabel, data.ageDescriptor, data.narratorSuitability, data.childSafe, data.classroomSafe, data.supportsBilingualWorkflows, data.visibleInStudio, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.internalTestingOnly, data.status, data.featured, data.sortOrder]
         );
         return res.json(data);
       } catch (e) {
@@ -44742,7 +44716,6 @@ var init_admin_creative = __esm({
         direction: body.direction || "ltr",
         status: body.status || "Active",
         visibleInStudio: body.visibleInStudio ?? true,
-        visibleInKidStory: body.visibleInKidStory ?? true,
         visibleInComicStudio: body.visibleInComicStudio ?? true,
         visibleInTeacherFlow: body.visibleInTeacherFlow ?? true,
         visibleInHomeschool: body.visibleInHomeschool ?? true,
@@ -44761,9 +44734,9 @@ var init_admin_creative = __esm({
       const pool = getDbPool();
       try {
         await pool.query(
-          `INSERT INTO languages (id, code, slug, displayName, nativeName, direction, status, visibleInStudio, visibleInKidStory, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, supportsBilingual, supportsNarration, supportsTranslation, internalTestingOnly, educationalNotes, sortOrder, featured)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
-          [data.id, data.code, data.slug, data.displayName, data.nativeName, data.direction, data.status, data.visibleInStudio, data.visibleInKidStory, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.supportsBilingual, data.supportsNarration, data.supportsTranslation, data.internalTestingOnly, data.educationalNotes, data.sortOrder, data.featured]
+          `INSERT INTO languages (id, code, slug, displayName, nativeName, direction, status, visibleInStudio, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, supportsBilingual, supportsNarration, supportsTranslation, internalTestingOnly, educationalNotes, sortOrder, featured)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+          [data.id, data.code, data.slug, data.displayName, data.nativeName, data.direction, data.status, data.visibleInStudio, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.supportsBilingual, data.supportsNarration, data.supportsTranslation, data.internalTestingOnly, data.educationalNotes, data.sortOrder, data.featured]
         );
         return res.json(data);
       } catch (e) {
@@ -102366,7 +102339,6 @@ router.get("/formats", (_req, res) => {
     { id: "comic", name: "Comic Book", description: "Classic graphic novel layout" },
     { id: "visual-lesson", name: "Visual Lesson", description: "Educational step-by-step panels" },
     { id: "bilingual-story", name: "Bilingual Story", description: "Side-by-side dual language" },
-    { id: "kid-story", name: "Kid Story", description: "Large illustrations for early readers" },
     { id: "science-explainer", name: "Science Explainer", description: "Process-focused science concepts" },
     { id: "history-lesson", name: "History Lesson", description: "Chronological narrative panels" }
   ];
@@ -104671,13 +104643,10 @@ Sitemap: https://storymenu.app/sitemap.xml`
     const body = req.body;
     if (body && typeof body === "object") {
       for (const field of ["heroVisuals", "friendVisuals", "villainVisuals"]) {
-        const { text: text4, photo } = takePhotoOutOfText(body[field]);
-        if (!photo) continue;
-        body[field] = text4;
-        if (field === "heroVisuals") req.kidPhoto = photo;
+        if (body[field]) body[field] = takePhotoOutOfText(body[field]);
       }
       for (const member of Object.values(body.cast && !Array.isArray(body.cast) ? body.cast : {})) {
-        if (member?.look) member.look = takePhotoOutOfText(member.look).text;
+        if (member?.look) member.look = takePhotoOutOfText(member.look);
       }
     }
     next2();
@@ -105037,25 +105006,6 @@ Rules:
 5. Max 35 words. Keep it concise, focused, and punchy.`;
     return res.json({ suggestion: await suggest(promptField) });
   }));
-  app2.post(aiPaths("enhance-kid-story"), aiGenerationLimiter, aiHandler("Story enhancement", async (req, res) => {
-    const { rawText, provider } = req.body;
-    if (!rawText) return res.status(400).json({ error: "Missing rawText" });
-    const ctx = aiContext(req, "beat", await getUserTier(req.verifiedEmail));
-    await chargeFor(req, "text", { provider }, ctx, 500);
-    const promptField = `
-You are a creative writing coach for children. The user has dictated a story idea using speech-to-text, which might contain grammatical errors, run-on sentences, or disjointed thoughts.
-
-Raw Dictation: "${rawText}"
-
-Your task:
-1. Fix grammar and clarify the narrative.
-2. Enhance the story to be imaginative and cohesive, but keep it in the voice of a young author.
-3. Incentivize the kid by making the story sound epic and structured, showing them how their raw thoughts can turn into a real story!
-4. Return ONLY the final enhanced story paragraph, no introductory text, no quotes. Make it a few sentences long (max 50 words).
-`;
-    const { text: text4 } = logged(req, await writeText2({ prompt: promptField }, { provider }, ctx));
-    return res.json({ enhancedStory: text4 });
-  }));
   function compileSystemPrompt(character, environmentContext) {
     const { persistence_layer, adaptive_layer, rendering_directives } = character;
     const weight = rendering_directives.continuity_weight === "HIGH" ? "1.4" : "1.1";
@@ -105280,15 +105230,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     const ctx = aiContext(req, type === "cover" || type === "back_cover" ? "cover-art" : "scene-panel", userTier);
     const choice = { provider, containsMinors: req.body.containsMinors === true };
     const references = [];
-    if (req.kidPhoto) {
-      try {
-        chooseProvider("image", { containsMinors: true }, ctx);
-        Object.assign(choice, { provider: void 0, containsMinors: true });
-        references.push({ label: "REFERENCE [HERO, a child, photo to redraw in the art style]", ...toPicture(req.kidPhoto) });
-      } catch {
-        console.warn("[ai] No service is approved for children's photos, so this page is drawn from the description only.");
-      }
-    }
     const ownCode = choice.provider === "llamagen" || choice.provider === "comfyui" || choice.provider === "leonardo" && !!process.env.LEONARDO_API_KEY;
     if (ownCode) {
       if (choice.containsMinors) throw new AiError("not_allowed_for_minors", "This service is not approved for photos of people under 18. Choose another one.");

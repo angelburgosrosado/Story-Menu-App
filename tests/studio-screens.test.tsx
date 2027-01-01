@@ -83,3 +83,21 @@ describe('the story editor', () => {
         bar.remove();
     });
 });
+
+describe('who a story is made for', () => {
+    it('no longer offers children, and keeps the choice in a story that already has it', async () => {
+        const { Session } = await import('../studio/session');
+        const { StoryOptions } = await import('../studio/Options');
+        const choices = (readers: string) => {
+            const session = Session.create('story');
+            session.update(s => ({ ...s, readers }));
+            render(<StoryOptions session={session} view={session.getView()} />);
+            const list = screen.getByLabelText('Made for') as HTMLSelectElement;
+            const seen = [list.value, ...Array.from(list.options).map(o => o.text)];
+            cleanup();
+            return seen;
+        };
+        expect(choices('')).toEqual(['', 'Everyone', 'Teenagers', 'Grown-ups']);
+        expect(choices('Young children')).toEqual(['Young children', 'Everyone', 'Young children', 'Teenagers', 'Grown-ups']);
+    });
+});

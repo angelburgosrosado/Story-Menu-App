@@ -104,10 +104,7 @@ export const toDataUrl = (picture: Picture): string => `data:${picture.mimeType}
 const PHOTO_IN_TEXT = /(?:data:image\/[\w.+-]+;base64,)?[A-Za-z0-9+/]{200,}=*/;
 
 /** Older screens paste a photo's data into a written description. Takes it out, so it is never sent as text. */
-export const takePhotoOutOfText = (text: unknown): { text: any; photo?: string } => {
-    if (typeof text !== 'string') return { text };
-    const photo = text.match(PHOTO_IN_TEXT)?.[0];
-    if (!photo) return { text };
-    const rest = text.replace(new RegExp(PHOTO_IN_TEXT, 'g'), '').replace(/whose appearance is defined by this photo:\s*/i, '').trim();
-    return { text: rest, photo };
+export const takePhotoOutOfText = (text: unknown): any => {
+    if (typeof text !== 'string' || !PHOTO_IN_TEXT.test(text)) return text;
+    return text.replace(new RegExp(PHOTO_IN_TEXT, 'g'), '').replace(/whose appearance is defined by this photo:\s*/i, '').trim();
 };

@@ -729,6 +729,7 @@ export const publicStory = (story: Story): PublicStory => {
     const { panels, choice } = readable(story), credit = publicCredit(story.credit);
     return {
         ...(credit && { credit }),
+        ...(figuresIn(story.cast).some(isCartoonOnly) && { satire: true as const }),
         ...(isShortStory(story) ? { prose: publicProse(story) } : saysFiction(story) && { realPeople: true as const }),
         title: clip(titleOf(story), 200),
         language: clip(story.readIn, 20),

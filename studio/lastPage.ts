@@ -24,7 +24,7 @@ export const codeFor = (text: string): boolean[][] => {
 
 const PLAIN = '"Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif';
 
-export interface LastPage { title: string; language: string; credit?: PublicCredit; /** The typeface of the title */ font: (size: number) => string; /** The cover, when there is one */ picture?: Blob; /** The reading link, when the maker wants it in the file */ link?: string; /** Tells readers that it is fiction, when a real person is in it */ note?: string }
+export interface LastPage { title: string; language: string; credit?: PublicCredit; /** The typeface of the title */ font: (size: number) => string; /** The cover, when there is one */ picture?: Blob; /** The cover needs its satire label */ satire?: true; /** The reading link, when the maker wants it in the file */ link?: string; /** Tells readers that it is fiction, when a real person is in it */ note?: string }
 
 /** Puts the profiles side by side, on as many lines as they need */
 const lineUp = (ctx: CanvasRenderingContext2D, profiles: PublicCredit['profiles'], size: number, width: number) => {
@@ -41,13 +41,13 @@ const lineUp = (ctx: CanvasRenderingContext2D, profiles: PublicCredit['profiles'
     return rows;
 };
 
-export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, language, credit, font, picture, link, note }: LastPage) => {
+export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, language, credit, font, picture, satire, link, note }: LastPage) => {
     const says = readAndShare(language), home = window.location.origin;
     await document.fonts?.load(`600 14px ${PLAIN}`, `${says}Made with Story.Menu${credit?.name ?? ''}`).catch(() => []);
     const [canvas, ctx] = canvasOf(w, h, NIGHT, 2.5);
     const side = w * 0.1, width = w - side * 2, top = h * (credit ? 0.42 : 0.5), rtl = /^(ar|he)/.test(language);
     if (picture) {
-        await drawInto(ctx, picture, 0, 0, w, top, 0.6);
+        await drawInto(ctx, picture, 0, 0, w, top, 0.6, satire && 'top');
         const shade = ctx.createLinearGradient(0, top * 0.45, 0, top);
         shade.addColorStop(0, `${NIGHT}00`); shade.addColorStop(1, NIGHT);
         ctx.fillStyle = shade;

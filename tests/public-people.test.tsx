@@ -10,6 +10,7 @@ import { PublicPeople } from '../studio/PublicPeople';
 import { RealPeople } from '../studio/RealPeople';
 import { drawPanel, suggestCast } from '../studio/make';
 import { StoryOptions } from '../studio/Options';
+import { labelBox } from '../studio/paint';
 import { picturePrice } from '../studio/price';
 import { Session } from '../studio/session';
 import * as S from '../studio/story';
@@ -52,6 +53,15 @@ describe('in a story', () => {
         expect(S.addPerson(story, lincoln, 'again')).toBe(story);
         expect([S.needsDrawing(story, member), S.needsDrawing({ ...story, artStyle: 'Pixel art' }, member)]).toEqual([false, true]);
         expect(S.collectCharacters([S.castSource(story, 1)])).toEqual([]);
+    });
+    it('puts the satire label back where a picture is cropped', () => {
+        const cast = (id: string) => S.publicStory(S.addPerson(S.newStory('story'), personById(id)!, 'file'));
+        expect([cast('emmanuel-macron').satire, cast('abraham-lincoln').satire]).toEqual([true, undefined]);
+        // The label is still in the picture when nothing is cut off its foot
+        expect(labelBox('foot', 400, 600, 0)).toBeNull();
+        expect(labelBox(undefined, 400, 500, 100)).toBeNull();
+        const foot = labelBox('foot', 400, 500, 100)!, top = labelBox('top', 400, 500, 0)!;
+        expect([foot.x, foot.w, foot.y + foot.h, top.y]).toEqual([116, 168, 490, 10]);
     });
     it('draws the whole story as a satire cartoon while someone is in it who is only drawn that way', () => {
         const before = withLincoln('story'), story = S.addPerson(before, personById('joe-biden')!, 'cartoon'), [abe, joe] = story.cast;

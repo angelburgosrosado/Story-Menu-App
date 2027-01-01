@@ -179,4 +179,4 @@ export interface PublicCover { picture: string; description: string; line: strin
 export interface PublicBlock { id: string; kind: BlockKind; text: string; picture?: string; beside?: boolean }
 export interface PublicProse { blocks: PublicBlock[]; titleStyle: TitleStyle; realPeople: boolean; pictureBook?: boolean }
 /** `prose` is only there for short stories */
-export interface PublicStory { prose?: PublicProse; /** Only in comics. Short stories say so beside their words. */ realPeople?: true; credit?: PublicCredit; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }
+export interface PublicStory { /** Its pictures carry the satire label */ satire?: true; prose?: PublicProse; /** Only in comics. Short stories say so beside their words. */ realPeople?: true; credit?: PublicCredit; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }

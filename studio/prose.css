@@ -85,3 +85,5 @@
     .prose-page.is-book .pp-page img { max-height: calc(100vh - 60px); object-position: 50% 35%; }
     .prose-page.is-book .pp-page > div { padding: 40px 7cqw; }
 }
+/* The satire label is at the foot of the picture */
+.prose-page.is-book.has-real .pp-page img { object-position: 50% 100%; }

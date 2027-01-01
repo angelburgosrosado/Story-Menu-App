@@ -95,7 +95,7 @@ export const makeCards = async (story: PublicStory, file: GetFile): Promise<Blob
         ctx.textBaseline = 'middle';
         if (card.kind === 'opening') {
             const top = card.picture ? W * (story.prose!.pictureBook ? 0.85 : 2 / 3) : 0;
-            if (card.picture) await drawInto(ctx, await file(card.picture), 0, 0, W, top, 0.35);
+            if (card.picture) await drawInto(ctx, await file(card.picture), 0, 0, W, top, 0.35, story.satire && 'foot');
             const room = H - top - 52;
             const { size, lines } = fitWords(ctx, card.text, s => `400 ${s}px ${BOOK_FONT}`, width, room, card.picture ? 23 : 32, 1.42);
             ctx.fillStyle = INK;
@@ -106,7 +106,7 @@ export const makeCards = async (story: PublicStory, file: GetFile): Promise<Blob
             ctx.fillStyle = INK;
             write(lines, EDGE + (room - lines.length * size * 1.14) / 2, size * 1.14);
         } else {
-            if (card.picture) await drawInto(ctx, await file(card.picture), 0, 0, W, H * 0.68, 0.35);
+            if (card.picture) await drawInto(ctx, await file(card.picture), 0, 0, W, H * 0.68, 0.35, story.satire && 'top');
             const shade = ctx.createLinearGradient(0, H * 0.4, 0, H * 0.68);
             shade.addColorStop(0, `${NIGHT}00`); shade.addColorStop(1, NIGHT);
             ctx.fillStyle = shade;

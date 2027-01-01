@@ -56,7 +56,7 @@ export const makeBookPdf = async (story: PublicStory, file: GetFile, link?: stri
     const sheets = layOutBook(pagesOf(blocks), (text, size) => { ctx.font = font(size); return ctx.measureText(text).width; });
     for (const [n, sheet] of sheets.entries()) {
         const [canvas, pen] = canvasOf(W, H, '#FFFFFF', PIXELS);
-        if (sheet.picture) await drawInto(pen, await file(sheet.picture.file), 0, 0, W, sheet.picture.h, 0.35);
+        if (sheet.picture) await drawInto(pen, await file(sheet.picture.file), 0, 0, W, sheet.picture.h, 0.35, story.satire && 'foot');
         if (rtl) pen.direction = 'rtl';
         pen.textBaseline = 'middle';
         pen.textAlign = rtl ? 'right' : 'left';
@@ -70,6 +70,6 @@ export const makeBookPdf = async (story: PublicStory, file: GetFile, link?: stri
         doc.addPage();
         await add(canvas);
     }
-    await addLastPage(doc, W, H, { title: story.title, credit: story.credit, language: story.language, font: size => titleFontOf(story.prose!.titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
+    await addLastPage(doc, W, H, { title: story.title, credit: story.credit, satire: story.satire, language: story.language, font: size => titleFontOf(story.prose!.titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
     return doc.output('blob');
 };

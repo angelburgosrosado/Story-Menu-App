@@ -374,6 +374,18 @@
 .studio .characters .tile > .portrait { flex: none; display: block; width: 100%; height: 128px; padding: 0; background: #FFFFFF; overflow: hidden; }
 .studio .characters .portrait img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 10%; }
 
+.studio .find-people { display: flex; flex-wrap: wrap; gap: 10px 14px; width: 100%; }
+.studio .find-people input { flex: 1 1 220px; max-width: 340px; }
+.studio .find-people .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.studio .library li { flex-basis: 164px; }
+.studio .library .tile > .portrait { height: auto; aspect-ratio: 1; }
+.studio .library .portrait img { object-position: 50% 0; }
+.studio .library .tile strong, .studio .library .tile small { display: block; }
+.studio .library .tile small { margin-top: 2px; font-size: 14px; font-weight: 400; color: var(--muted); }
+.studio .library .tile:disabled { cursor: default; }
+.studio .library .tile:disabled img { opacity: .55; }
+.studio .fiction { margin: 0; text-align: center; color: var(--muted); font-size: 15px; }
+
 /* AI services and My comics */
 .studio .job { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 14px 32px; }
 .studio .service { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; cursor: pointer; }

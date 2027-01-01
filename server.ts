@@ -41,6 +41,7 @@ import { createAuthProxy } from './auth/proxy';
 import { createBillingRouter, createStripeWebhook } from './routes/billing';
 import { createLibraryRouter } from './routes/library';
 import { rewriteRequest, storyRequest, tidyRewrite, tidyStory } from './ai/prose';
+import { asDrawnPeople, checkPeopleRules, realPeopleIn, sceneCheck, withPeopleRules } from './ai/realPeople';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
@@ -1173,11 +1174,19 @@ Sitemap: https://storymenu.app/sitemap.xml`
         return res.json({ ...tidyPhotoReading(value, count), provider, model });
     }));
 
+    /** Asks the writer, who first judges the request when a real person from the library is in it */
+    const askWriter = async (req: any, request: Parameters<typeof withPeopleRules>[0], choice: Choice) => {
+        const people = realPeopleIn(req.body);
+        const answer = logged(req, await writeJson<any>(withPeopleRules(request, people), choice, aiContext(req)));
+        checkPeopleRules(answer.value, people);
+        return answer;
+    };
+
     app.post('/api/ai/suggest-cast', requireUser, aiGenerationLimiter, aiHandler('Suggesting the cast', async (req, res) => {
         const request = suggestionRequest(req.body);
         const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
         await chargeFor(req, 'text', choice, ctx, 2000);
-        const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
+        const { value, provider, model } = await askWriter(req, request, choice);
         return res.json({ ...tidySuggestion(value, Array.isArray(req.body.cast) && req.body.cast.length > 0), provider, model });
     }));
 
@@ -1185,7 +1194,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
         const plan = storyboardRequest(req.body);
         const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
         await chargeFor(req, 'text', choice, ctx, 5000);
-        const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
+        const { value, provider, model } = await askWriter(req, plan.request, choice);
         return res.json({ ...tidyStoryboard(value, plan), provider, model });
     }));
 
@@ -1193,7 +1202,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
         const plan = storyRequest(req.body);
         const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
         await chargeFor(req, 'text', choice, ctx, 10000);
-        const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
+        const { value, provider, model } = await askWriter(req, plan.request, choice);
         return res.json({ ...tidyStory(value, plan), provider, model });
     }));
 
@@ -1201,7 +1210,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
         const request = rewriteRequest(req.body);
         const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
         await chargeFor(req, 'text', choice, ctx, 1000);
-        const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
+        const { value, provider, model } = await askWriter(req, request, choice);
         return res.json({ text: tidyRewrite(value), provider, model });
     }));
 
@@ -1781,6 +1790,7 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
     app.post(aiPaths('image'), aiGenerationLimiter, aiHandler('Drawing the picture', async (req, res) => {
         if (isDrawingRequest(req.body)) {
             const { request, containsMinors } = drawingRequest(req.body);
+            const people = realPeopleIn(req.body);
             const [choice, ctx] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
             // The name the browser collects this drawing under, if the answer never reaches it
             const { keepAs } = req.body;
@@ -1790,7 +1800,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             try {
                 await chargeFor(req, 'image', choice, ctx, 1);
                 if (keepAs) await keptDrawings.paid(keepAs, req.charged.tokens);
-                const { picture, provider, model } = logged(req, await drawPicture(request, choice, ctx));
+                if (people.length) checkPeopleRules(logged(req, await writeJson(sceneCheck(req.body, people), {}, ctx)).value, people);
+                const { picture, provider, model } = logged(req, await drawPicture(asDrawnPeople(request, people), choice, ctx));
                 if (keepAs) await keptDrawings.finish(keepAs, picture);
                 return res.json({ imageUrl: toDataUrl(picture), provider, model });
             } catch (e: any) {

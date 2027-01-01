@@ -4,9 +4,11 @@ import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
 import { findHeads, narrate, readIn } from './make';
 import { Confirm, Languages, Problem, ScreenProps } from './parts';
-import { coversOf, describePlan, isTranslated, letteringOf, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
+import { coversOf, describePlan, isTranslated, letteringOf, readable, SHOTS, saysFiction, spokenWords, titleOf, wordsOf } from './story';
 import { CreditFields } from './CreditFields';
 import { PdfDownload } from './PdfDownload';
+import { RealPeople } from './RealPeople';
+import { fictionNote } from './titleFonts';
 import type { CoverKind, Panel } from './types';
 
 export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, signIn }) => {
@@ -49,6 +51,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
                     <ReaderPages panels={shown} choice={choice} after={coverOnPage('back')} render={(p: Panel) => (
                         <div className="comic-panel"><StoredPicture load={session.file} id={p.picture!} alt={`${SHOTS[p.shot]} view. ${describePlan(story, p)}`} /><Lettering words={lettering(p)} /></div>
                     )} />
+                    {saysFiction(story) && <p className="fiction" dir="auto" lang={story.readIn}>{fictionNote(story.readIn)}</p>}
                 </div>
                 <aside className="stack">
                     <h1 className="display small" dir="auto">{titleOf(story) || 'Your comic'}</h1>
@@ -77,6 +80,7 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
                             : story.readAloud && silent > 0 && <div className="notice"><p>{silent === 1 ? '1 panel has' : `${silent} panels have`} no recording for these words yet.</p><button type="button" className="btn" onClick={() => account ? void narrate(session) : signIn()}>Record {silent === 1 ? 'it' : 'them'}</button></div>}
                         <Problem error={errors.narrate} signIn={signIn} />
                     </div>
+                    <RealPeople session={session} view={view} />
                     <CreditFields session={session} view={view} account={account} />
                     <div className="stack tight wide-buttons">
                         <button type="button" className="btn main" disabled={busy.has('share')} onClick={() => account ? void copyLink() : signIn()}>{busy.has('share') ? 'Saving the comic' : copied === 'yes' ? 'Link copied' : 'Copy reading link'}</button>

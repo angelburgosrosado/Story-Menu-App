@@ -5,6 +5,7 @@ import { GivePhoto } from './GivePhoto';
 import { drawSheet, drawSheets, minorsAllowed, planStory, suggestCast, writeStory } from './make';
 import { StoryOptions } from './Options';
 import { Confirm, Problem, ScreenProps } from './parts';
+import { PublicPeople } from './PublicPeople';
 import { childInPhoto, fromChildPhoto, inOldStyle, isShortStory, markChild, maySend, missingForPlan, nameOf, needsDrawing, newMember, newPlace, newSheet, photoWaiting, removeMember, removePlace, replaceIn } from './story';
 import type { CastMember, Photo, Place } from './types';
 
@@ -62,8 +63,9 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                     : <p className="notice">{name} is drawn from your words, because there is a child in the same photo. Add a photo with only adults in it to draw from that.</p>)}
                 {!childrenOk && item.sheet && fromChildPhoto(story, item) ? <p className="notice">This drawing was made from a photo of a child, so {prose ? 'pictures' : 'panels'} can’t use it. Redraw to make one from your words.</p>
                     : photoWaiting(story, item) && !item.kept && <p className="notice">Redraw to use the new photo.</p>}
-                {!child && <GivePhoto session={session} story={story} kind={kind} item={item} disabled={making || item.kept} signedIn={!!account} signIn={signIn} />}
-                {inOldStyle(story, item) && !item.kept && <p className="notice">This is how {item.name || 'this character'} looked in {(item as CastMember).reused!.artStyle.toLowerCase()}. Redraw to match this {nameOf(story)}’s style.</p>}
+                {/* Public people keep the look they have in the library */}
+                {!child && !('figure' in item && item.figure) && <GivePhoto session={session} story={story} kind={kind} item={item} disabled={making || item.kept} signedIn={!!account} signIn={signIn} />}
+                {inOldStyle(story, item) && !item.kept && <p className="notice">This is {(item as CastMember).figure ? `${item.name} in the library` : `how ${item.name || 'this character'} looked`}, in {(item as CastMember).reused!.artStyle.toLowerCase()}. Redraw to match this {nameOf(story)}’s style.</p>}
                 <Problem error={errors[`sheet:${item.id}`]} signIn={signIn} />
                 <div className="buttons end">
                     {item.sheet && <button type="button" className="btn keep" aria-pressed={item.kept} onClick={() => change(kind, item.id, { kept: !item.kept })}>{item.kept ? 'Kept' : 'Keep'}</button>}
@@ -101,10 +103,10 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                             <label className="field">Always drawn with
                                 <textarea rows={3} maxLength={600} value={c.description} placeholder="Red raincoat, yellow boots, blue jeans, short dark hair." onChange={e => change('cast', c.id, { description: e.target.value })} />
                             </label>
-                            <label className="check"><input type="checkbox" checked={c.under18} onChange={e => {
+                            {!c.figure && <label className="check"><input type="checkbox" checked={c.under18} onChange={e => {
                                 const under18 = e.target.checked;
                                 session.edit(s => markChild(s, c.id, under18));
-                            }} /><span>This is a child</span></label>
+                            }} /><span>This is a child</span></label>}
                             {drawnButtons('cast', c)}
                         </div>
                     </section>
@@ -112,6 +114,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                 <button type="button" className="add" onClick={() => session.edit(s => ({ ...s, cast: [...s.cast, newMember()] }))}>Add a person or animal</button>
             </div>
             <Characters session={session} view={view} account={account} />
+            <PublicPeople session={session} view={view} />
             {story.places.map((p, i) => (
                 <section key={p.id} className={`card flush place ${prose && !p.sheet && !p.photos.length ? 'in-words' : ''}`} aria-label={p.name || `Place ${i + 1}`}>
                     <div className="place-art">

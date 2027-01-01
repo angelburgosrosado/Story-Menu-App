@@ -24,7 +24,7 @@ export const codeFor = (text: string): boolean[][] => {
 
 const PLAIN = '"Archivo Variable", "Archivo", "Helvetica Neue", Arial, sans-serif';
 
-export interface LastPage { title: string; language: string; credit?: PublicCredit; /** The typeface of the title */ font: (size: number) => string; /** The cover, when there is one */ picture?: Blob; /** The reading link, when the maker wants it in the file */ link?: string }
+export interface LastPage { title: string; language: string; credit?: PublicCredit; /** The typeface of the title */ font: (size: number) => string; /** The cover, when there is one */ picture?: Blob; /** The reading link, when the maker wants it in the file */ link?: string; /** Tells readers that it is fiction, when a real person is in it */ note?: string }
 
 /** Puts the profiles side by side, on as many lines as they need */
 const lineUp = (ctx: CanvasRenderingContext2D, profiles: PublicCredit['profiles'], size: number, width: number) => {
@@ -41,7 +41,7 @@ const lineUp = (ctx: CanvasRenderingContext2D, profiles: PublicCredit['profiles'
     return rows;
 };
 
-export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, language, credit, font, picture, link }: LastPage) => {
+export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, language, credit, font, picture, link, note }: LastPage) => {
     const says = readAndShare(language), home = window.location.origin;
     await document.fonts?.load(`600 14px ${PLAIN}`, `${says}Made with Story.Menu${credit?.name ?? ''}`).catch(() => []);
     const [canvas, ctx] = canvasOf(w, h, NIGHT, 2.5);
@@ -112,6 +112,13 @@ export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, lan
         const words = fitWords(ctx, says, s => `700 ${s}px ${PLAIN}`, room - 24, w * 0.036 * 1.2, w * 0.036, 1.15, 10);
         words.lines.forEach((line, i) => ctx.fillText(line, x + room / 2, middle + (i - (words.lines.length - 1) / 2) * words.size * 1.15));
         areas.push([x, middle - tall / 2, room, tall, link]);
+    }
+    if (note) {
+        ctx.direction = rtl ? 'rtl' : 'ltr';
+        ctx.textAlign = rtl ? 'right' : 'left';
+        ctx.fillStyle = '#FFFFFF';
+        const fits = fitWords(ctx, note, s => `400 ${s}px ${PLAIN}`, width, w * 0.08, w * 0.028, 1.35, 9);
+        fits.lines.forEach((line, i) => ctx.fillText(line, from, h * 0.895 - (fits.lines.length - i - 0.5) * fits.size * 1.35));
     }
     ctx.direction = 'ltr';
     ctx.textAlign = 'left';

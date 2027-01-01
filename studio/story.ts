@@ -1,4 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
+import { PORTRAIT_STYLE, personById, personNamed, PublicPerson } from '../publicPeople';
 import { publicCredit } from './credit';
 import type { Heads, Spot, Words } from './lettering';
 import type { Area, Block, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicBlock, PublicCover, PublicPanel, PublicProse, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, StoryLength, Time, TitleStyle } from './types';
@@ -246,7 +247,8 @@ export const collectCharacters = (sources: CastSource[]): Character[] => {
     const found = new Map<string, Character>();
     for (const s of [...sources].sort((a, b) => b.updatedAt - a.updatedAt)) for (const member of s.cast || []) {
         const key = originOf(member);
-        if (member.sheet && member.name?.trim() && !found.has(key)) found.set(key, { key, comic: s.id, title: s.title, artStyle: s.artStyle, minors: !!s.minors, member });
+        // Public people are in their own library
+        if (!member.figure && member.sheet && member.name?.trim() && !found.has(key)) found.set(key, { key, comic: s.id, title: s.title, artStyle: s.artStyle, minors: !!s.minors, member });
     }
     return [...found.values()];
 };
@@ -259,6 +261,30 @@ export const addCharacter = (s: Story, { key, title, artStyle, minors, member }:
     const look = { fromPhoto: member.fromPhoto, ...(member.fromPhoto && { madeFrom: { ids: [id], child: member.under18 || (member.madeFrom ? member.madeFrom.child : minors) } }) };
     return { ...s, cast: [...s.cast, newMember({ id, name: member.name, description: member.description, under18: member.under18, sheet: file, ...look, reused: { id: key, title, file, artStyle, ...look } })] };
 };
+// ── Public people ───────────────────────────────────────────────────────────
+
+const figureKey = (person: PublicPerson) => `public-${person.id}`;
+export const hasPerson = (s: Story, person: PublicPerson): boolean => hasCharacter(s, figureKey(person));
+const asPerson = (member: CastMember, person: PublicPerson, file: string): CastMember => ({
+    ...member, name: person.name, description: person.look, under18: false, figure: person.id, sheet: file, fromPhoto: false, madeFrom: undefined,
+    reused: { id: figureKey(person), title: '', file, artStyle: PORTRAIT_STYLE, fromPhoto: false },
+});
+/** Puts someone from the library in the story, with their portrait already copied into it as `file` */
+export const addPerson = (s: Story, person: PublicPerson, file: string): Story =>
+    hasPerson(s, person) ? s : { ...s, cast: [...s.cast, asPerson(newMember(), person, file)] };
+/** Who in the cast is in the library but was only described in words so far */
+export const unportrayed = (s: Story): { id: string; person: PublicPerson }[] => s.cast.flatMap(c => {
+    const person = !c.figure && !c.sheet && !c.photos.length && !c.under18 && personNamed(c.name);
+    return person && !hasPerson(s, person) ? [{ id: c.id, person }] : [];
+});
+export const portray = (s: Story, id: string, person: PublicPerson, file: string): Story =>
+    hasPerson(s, person) ? s : { ...s, cast: s.cast.map(c => c.id === id ? asPerson(c, person, file) : c) };
+/** Library ids of the public people among these, also of those whose name was typed by hand */
+export const figuresIn = (cast: CastMember[]): string[] => [...new Set(list(cast).flatMap((c: CastMember) => (personById(c?.figure) || personNamed(String(c?.name || '')))?.id || []))];
+/** Readers are always told that it is fiction when someone from the library is in it */
+export const mustSayFiction = (s: Story): boolean => figuresIn(s.cast).length > 0;
+export const saysFiction = (s: Story): boolean => s.realPeople === true || mustSayFiction(s);
+
 /** Someone still shown the way they were drawn in an earlier comic, in another style than this one */
 export const inOldStyle = (s: Story, item: CastMember | Place): boolean =>
     'reused' in item && !!item.reused && item.sheet === item.reused.file && item.reused.artStyle !== s.artStyle;
@@ -679,7 +705,7 @@ const publicLettering = (panel: Panel, spoken: Panel['dialogue']): Pick<PublicPa
 
 /** The words of a short story, and the pictures in it that are drawn */
 const publicProse = (story: Story): PublicProse => ({
-    titleStyle: titleStyleOf(story), realPeople: story.realPeople === true, ...(story.pictureBook === true && { pictureBook: true }),
+    titleStyle: titleStyleOf(story), realPeople: saysFiction(story), ...(story.pictureBook === true && { pictureBook: true }),
     blocks: list(story.prose).slice(0, 1000).flatMap((b: Block): PublicBlock[] => {
         if (b?.kind === 'text' || b?.kind === 'line') return b.text?.trim() ? [{ id: clip(b.id, 64), kind: b.kind, text: clip(b.text, 6000) }] : [];
         if (b?.kind === 'gap') return [{ id: clip(b.id, 64), kind: 'gap', text: '' }];
@@ -693,7 +719,7 @@ export const publicStory = (story: Story): PublicStory => {
     const { panels, choice } = readable(story), credit = publicCredit(story.credit);
     return {
         ...(credit && { credit }),
-        ...(isShortStory(story) && { prose: publicProse(story) }),
+        ...(isShortStory(story) ? { prose: publicProse(story) } : saysFiction(story) && { realPeople: true as const }),
         title: clip(titleOf(story), 200),
         language: clip(story.readIn, 20),
         front: publicCover(story, 'front'),

@@ -18,8 +18,12 @@ export interface Choice {
     containsMinors?: boolean;
 }
 
-const isConfigured = (provider: AiProvider, ctx: CallContext) =>
-    provider.keyNames.some(name => (process.env[name] || '').trim()) || (provider.id === 'google' && !!ctx.googleKey);
+/** Google's terms bar apps that under-18s are likely to use, so the live site only uses it once the owner says the site is 18+. */
+const isHeldBack = (provider: AiProvider) =>
+    provider.id === 'google' && process.env.VERCEL_ENV === 'production' && (process.env.AI_GOOGLE_LIVE || '').trim().toLowerCase() !== 'yes';
+
+const isConfigured = (provider: AiProvider, ctx: CallContext) => !isHeldBack(provider) && (
+    provider.keyNames.some(name => (process.env[name] || '').trim()) || (provider.id === 'google' && !!ctx.googleKey));
 
 const can = (provider: AiProvider, capability: Capability) => !!provider[METHOD[capability]];
 

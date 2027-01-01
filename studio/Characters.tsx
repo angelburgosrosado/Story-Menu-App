@@ -41,7 +41,7 @@ export const Characters: React.FC<{ session: Session; view: SessionView; account
     if (!others.length) return <>{empty}</>;
     return (
         <section className={`characters ${everyone ? 'everyone' : ''}`} aria-label="Your characters">
-            {!everyone && <div className="heading"><h2>Your characters</h2><p className="quiet">Pick someone to have them in this comic, drawn the same as before.</p></div>}
+            {!everyone && <div className="heading"><h2>Your characters</h2><p className="quiet">Pick someone to have them in this story, drawn the same as before.</p></div>}
             <ul>
                 {(all ? others : others.slice(0, FIRST)).map(c => (
                     <li key={c.key}>

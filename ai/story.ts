@@ -7,12 +7,12 @@ const MAX_PHOTOS = 8;
 const MAX_REFERENCES = 9; // one below the smallest service limit
 const MAX_PANELS = 24;
 
-const text = (description: string) => ({ type: 'string', description });
-const list = (items: any, description?: string) => ({ type: 'array', items, ...(description && { description }) });
-const object = (properties: Record<string, any>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+export const text = (description: string) => ({ type: 'string', description });
+export const list = (items: any, description?: string) => ({ type: 'array', items, ...(description && { description }) });
+export const object = (properties: Record<string, any>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 
-const words = (value: unknown, max = 600): string => typeof value === 'string' ? value.trim().slice(0, max) : '';
-const bad = (message: string) => new AiError('bad_request', message);
+export const words = (value: unknown, max = 600): string => typeof value === 'string' ? value.trim().slice(0, max) : '';
+export const bad = (message: string) => new AiError('bad_request', message);
 
 /** The app has to ask, because by the time a service notices a child it already has the photo. */
 const requireMinorsAnswer = (body: any): boolean => {
@@ -105,8 +105,8 @@ export interface CastSuggestion {
 
 const SUGGESTION_SCHEMA = object({
     people: list(object({
-        name: text('A short name'),
-        description: text('How to draw them: apparent age, build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences.'),
+        name: text('A short name. A person the story leaves without a name gets a first name that suits them, not a job'),
+        description: text('How to draw them. For a person, begin with the age and whether it is a man, a woman, a boy or a girl, unless the idea says otherwise, so every picture and the words agree. Then build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences.'),
         under18: { type: 'boolean', description: 'Always false for an animal or a creature' },
     }), 'At most four'),
     places: list(object({
@@ -148,8 +148,8 @@ export const SHOTS = ['wide', 'full', 'medium', 'close-up', 'over-the-shoulder',
 export const SIDES = ['left', 'center', 'right'];
 export const TIMES = ['day', 'evening', 'night'];
 
-interface CastMember { id: string; name: string; description: string; personality: string }
-interface Place { id: string; name: string; description: string; landmarks: string[] }
+export interface CastMember { id: string; name: string; description: string; personality: string }
+export interface Place { id: string; name: string; description: string; landmarks: string[] }
 
 export interface Panel {
     number: number;
@@ -170,15 +170,15 @@ export interface Covers {
 
 interface StoryboardPlan { count: number; cast: CastMember[]; places: Place[] }
 
-const readCast = (value: any): CastMember[] => (Array.isArray(value) ? value : []).slice(0, 12)
+export const readCast = (value: any): CastMember[] => (Array.isArray(value) ? value : []).slice(0, 12)
     .map((c: any) => ({ id: words(c?.id, 60), name: words(c?.name, 80), description: words(c?.description), personality: words(c?.personality, 300) }))
     .filter(c => c.id);
 
-const readPlaces = (value: any): Place[] => (Array.isArray(value) ? value : []).slice(0, 12)
+export const readPlaces = (value: any): Place[] => (Array.isArray(value) ? value : []).slice(0, 12)
     .map((p: any) => ({ id: words(p?.id, 60), name: words(p?.name, 80), description: words(p?.description), landmarks: (Array.isArray(p?.landmarks) ? p.landmarks : []).slice(0, 12).map((l: any) => words(l, 120)).filter(Boolean) }))
     .filter(p => p.id);
 
-const uniqueIds = (items: { id: string }[]) => new Set(items.map(i => i.id)).size === items.length;
+export const uniqueIds = (items: { id: string }[]) => new Set(items.map(i => i.id)).size === items.length;
 
 export const storyboardRequest = (body: any): StoryboardPlan & { request: TextRequest & { schema: any } } => {
     const [cast, places, premise] = [readCast(body.cast), readPlaces(body.places), words(body.premise, 4000)];
@@ -299,7 +299,7 @@ export const tidyHeads = (answer: any, cast: CastMember[]): Head[] => {
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
 
-const DRAWING_TYPES = ['panel', 'front-cover', 'back-cover', 'character-sheet', 'place-sheet'];
+const DRAWING_TYPES = ['panel', 'illustration', 'front-cover', 'back-cover', 'character-sheet', 'place-sheet'];
 const ROLES: Record<string, (name: string) => string> = {
     character: name => `character sheet of ${name || 'a character'}, the only guide to their face, hair, build and clothes`,
     place: name => `${name || 'the place'}, the only guide to where fixed things stand`,
@@ -347,8 +347,13 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
         if (place) lines.push(`PLACE: ${place.description}${place.landmarks.length ? ` From left to right: ${place.landmarks.join(', ')}.` : ''}`);
     } else {
         lines.push('Draw one single scene that fills the whole picture, right up to all four edges. No frame, border, outline or white margin around it, and no split into panels: the app adds the frame later.');
-        if (type === 'front-cover') lines.push('It is the front cover of a comic book: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.');
-        if (type === 'back-cover') lines.push('It is the back cover of a comic book: a quiet picture with little detail in the lower half, because words go there.');
+        // Short stories say so, because the word comic brings speech bubbles and page grids with it
+        const book = body.shortStory === true ? 'book of fiction' : 'comic book';
+        if (type === 'illustration') lines.push(body.pictureBook === true
+            ? 'It is one page of a printed picture book: one moment that is clear at a glance, with small things worth finding. Follow the CAMERA line, even when that leaves out part of a figure.'
+            : 'It is an illustration in a printed short story: one moment, with light and mood that suit the scene.');
+        if (type === 'front-cover') lines.push(`It is the front cover of a ${book}: one striking picture that makes people want to open it. Keep the top third simple and calm, with no faces in it, because the title goes there.`);
+        if (type === 'back-cover') lines.push(`It is the back cover of a ${book}: a quiet picture with little detail in the lower half, because words go there.`);
         if (panel) {
             const place = places.find(p => p.id === panel.placeId);
             if (place) lines.push(`PLACE: ${place.name} ${place.description}${place.landmarks.length ? ` Fixed things from left to right when seen from the front: ${place.landmarks.join(', ')}. Keep them where they are.` : ''}`);
@@ -356,7 +361,7 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
             if (SHOTS.includes(panel.shot)) lines.push(`CAMERA: ${panel.shot} shot.`);
             const people = (Array.isArray(panel.characters) ? panel.characters : []).map((c: any) => ({ ...cast.find(member => member.id === c?.id), side: c?.side })).filter((c: any) => c.id);
             lines.push(people.length
-                ? `WHO IS IN IT, and nobody else:\n${people.map((c: any) => `- ${SIDES.includes(c.side) ? `${c.side} side: ` : ''}${c.name || 'character'}. ${c.description}`).join('\n')}`
+                ? `WHO IS IN IT, each of them drawn once, and nobody else:\n${people.map((c: any) => `- ${SIDES.includes(c.side) ? `${c.side} side: ` : ''}${c.name || 'character'}. ${c.description}`).join('\n')}`
                 : 'Nobody is in it.');
             lines.push(`ACTION: ${words(panel.action, 1000)}`);
         }

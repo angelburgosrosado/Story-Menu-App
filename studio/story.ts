@@ -1,6 +1,7 @@
 /** The rules of a story, with no screen, storage or network in them. */
+import { publicCredit } from './credit';
 import type { Heads, Spot, Words } from './lettering';
-import type { Area, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicCover, PublicPanel, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, Time } from './types';
+import type { Area, Block, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicBlock, PublicCover, PublicPanel, PublicProse, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, StoryLength, Time, TitleStyle } from './types';
 
 export const SHOTS: Record<Shot, string> = {
     wide: 'Wide', medium: 'Medium', 'close-up': 'Close', full: 'Full figure',
@@ -11,6 +12,11 @@ export const SIDE_NAMES: Record<Side, string> = { left: 'Left', center: 'Middle'
 export const TIMES: Record<Time, string> = { day: 'Day', evening: 'Evening', night: 'Night' };
 /** What the artist is told for each picture style. Names are saved with stories, so change the words but keep the names. */
 export const ART_STYLES: Record<string, string> = {
+    'Modern editorial': 'contemporary magazine illustration, bold simplified geometric shapes, long elegant figures, no outlines, fine airbrushed grain in the shadows, dramatic scale, generous empty space',
+    'Painted 3D': 'modern stylized 3D animation, hand-painted brush texture on every surface, angular expressive faces, graphic shadow shapes, saturated complementary light, visible brush marks in the background, energetic camera',
+    'Cinematic light': 'cinematic digital painting, key frame from an animated feature for adults, believable proportions, one strong light source, colored rim light, haze, rich contrast, crisp faces, clearly painted and not a photograph',
+    'Clay and knit': 'handmade stop-motion miniature, matte clay figures with fingerprints, real knitted and felt fabrics, tiny built set, soft studio light, shallow depth of field, refined modern colors',
+    'Bold ink print': 'contemporary risograph art print, three overlapping spot inks in fluorescent pink, deep blue and yellow, visible paper grain, bold silhouettes, no outlines, ink runs off all four edges with no paper border',
     'Bold ink and flat color': 'comic book illustration, bold clean ink outlines, flat bright colors',
     'Soft watercolor': 'loose watercolor storybook, wet pale washes bleeding at the edges, visible white paper, thin pencil lines, simple gentle faces',
     'Color anime': 'hand-drawn color anime film, clean line art, soft cel shading, lush painted background',
@@ -28,6 +34,16 @@ export const ART_STYLES: Record<string, string> = {
     'Simple lines': 'minimalist line drawing, very few clean lines, two flat colors, a lot of empty white space',
 };
 export const DEFAULT_STYLE = 'Bold ink and flat color';
+/** What someone can choose to make. A picture book is kept as a short story with pages. */
+export type Format = 'story' | 'picture-book' | 'comic';
+/** The look a story starts with. Pictures between paragraphs suit flat shapes and paint better than comic ink. */
+const styleFor = (format: Format | undefined): string => format === 'story' ? 'Modern editorial' : format === 'picture-book' ? 'Soft watercolor' : DEFAULT_STYLE;
+export const formatOf = (s: Pick<Story, 'format' | 'pictureBook'>): Format => s.format !== 'story' ? 'comic' : s.pictureBook ? 'picture-book' : 'story';
+/** Turns a story into another format. A picture style somebody chose stays, and a starting style makes way for the other one. */
+export const inFormat = ({ pictureBook, ...s }: Story, format: Format): Story => ({
+    ...s, format: format === 'comic' ? 'comic' : 'story', ...(format === 'picture-book' && { pictureBook: true }),
+    artStyle: s.artStyle === styleFor(formatOf({ ...s, pictureBook })) ? styleFor(format) : s.artStyle,
+});
 
 /** Choices that may be left open. The first option of each list on screen is "any". */
 export const COLORS: Record<string, string> = {
@@ -41,24 +57,56 @@ export const READERS: Record<string, string> = {
 };
 
 /** Styles that only work in their own colors, so the color choice does not apply to them */
-export const OWN_COLORS = ['Black and white manga', 'Noir ink', 'Vintage superhero', 'Retro science fiction', 'Simple lines'];
+export const OWN_COLORS = ['Black and white manga', 'Noir ink', 'Vintage superhero', 'Retro science fiction', 'Simple lines', 'Bold ink print'];
+/** The colors a style has until someone picks others */
+const FIRST_COLORS: Record<string, string> = {
+    'Modern editorial': 'mostly ultramarine, coral, warm cream and near-black', 'Cinematic light': 'deep teal and amber',
+};
 
 /** Style and colors in one line for the artist */
 export const artDirection = ({ artStyle, colors }: Pick<Story, 'artStyle' | 'colors'>): string =>
-    [ART_STYLES[artStyle] || ART_STYLES[DEFAULT_STYLE], colors && !OWN_COLORS.includes(artStyle) && COLORS[colors] && `Colors: ${COLORS[colors]}`].filter(Boolean).join('. ');
+{
+    const palette = (!OWN_COLORS.includes(artStyle) && COLORS[colors || '']) || FIRST_COLORS[artStyle];
+    return [ART_STYLES[artStyle] || ART_STYLES[DEFAULT_STYLE], palette && `Colors: ${palette}`].filter(Boolean).join('. ');
+};
 /** Who the story is for. The rule about children comes first, so nothing can push it out. */
 export const audienceFor = ({ cast, readers }: Pick<Story, 'cast' | 'readers'>): string =>
     [cast.some(c => c.under18) && 'Some characters are children, so keep every scene safe and wholesome.', readers && READERS[readers]].filter(Boolean).join(' ');
 
 export const PANEL_COUNTS = [4, 6, 8, 12, 16, 24];
+/** How long a short story can be, and how many pictures go in it besides the cover */
+export const LENGTHS: Record<StoryLength, { name: string; words: number; pictures: number }> = {
+    quick: { name: 'Quick read', words: 700, pictures: 3 }, short: { name: 'Full story', words: 1500, pictures: 5 }, long: { name: 'Long read', words: 3000, pictures: 8 },
+};
+/** The same three sizes for a picture book, which has one picture on every page (PAGES in ai/prose.ts) */
+export const BOOK_LENGTHS: typeof LENGTHS = {
+    quick: { name: '8 pages', words: 250, pictures: 8 }, short: { name: '12 pages', words: 400, pictures: 12 }, long: { name: '16 pages', words: 550, pictures: 16 },
+};
+type Sized = Pick<Story, 'length' | 'pictureBook'>;
+export const lengthsOf = (s: Sized) => s.pictureBook ? BOOK_LENGTHS : LENGTHS;
+/** The one that is chosen. Every page of a picture book is a picture to pay for, so it starts with the smallest. */
+export const lengthId = (s: Sized): StoryLength => s.length && s.length in LENGTHS ? s.length : s.pictureBook ? 'quick' : 'short';
+export const lengthOf = (s: Sized) => lengthsOf(s)[lengthId(s)];
+export const isShortStory = (s: Pick<Story, 'format'>): boolean => s.format === 'story';
+/** What to call it on screen */
+export const nameOf = (s: Pick<Story, 'format'>): 'story' | 'comic' => isShortStory(s) ? 'story' : 'comic';
+export const TITLE_STYLES: Record<TitleStyle, string> = { modern: 'Modern', elegant: 'Elegant', round: 'Playful', bold: 'Bold', old: 'Old tale' };
+const TITLE_FOR: Record<string, TitleStyle> = {
+    Adventure: 'bold', Superhero: 'bold', 'Science fiction': 'bold', 'After the end': 'bold', Comedy: 'round', Fantasy: 'old', Spooky: 'old',
+};
+/** The picture styles that start with modern lettering. Stories in the older styles keep the letters they had. */
+const MODERN = ['Modern editorial', 'Painted 3D', 'Cinematic light', 'Clay and knit', 'Bold ink print'];
+/** The lettering someone picked, or one that suits the pictures or the kind of story */
+export const titleStyleOf = (s: Pick<Story, 'titleStyle' | 'genre' | 'mood'> & { artStyle?: string }): TitleStyle =>
+    s.titleStyle && s.titleStyle in TITLE_STYLES ? s.titleStyle : MODERN.includes(s.artStyle || '') ? 'modern' : TITLE_FOR[s.genre || ''] || (s.mood === 'Funny' ? 'round' : 'elegant');
 export const MAX_PHOTOS = 8;
 const MAX_REFERENCES = 9;
 
 export const newId = (): string => crypto.randomUUID();
 
-export const newStory = (): Story => ({
-    id: newId(), title: '', premise: '', minors: null, language: 'en-US', readIn: 'en-US', readAloud: false,
-    artStyle: DEFAULT_STYLE, colors: '', genre: '', mood: '', readers: '', panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
+export const newStory = (format?: Story['format']): Story => ({
+    id: newId(), ...(format && { format }), title: '', premise: '', minors: null, language: 'en-US', readIn: 'en-US', readAloud: false,
+    artStyle: styleFor(format), colors: '', genre: '', mood: '', readers: '', panelCount: 6, photos: [], cast: [], places: [], panels: [], translations: {},
 });
 
 const drawn = { photos: [], sheet: null, previous: null, fromPhoto: false, kept: false };
@@ -69,7 +117,7 @@ export const newPanel = (over: Partial<Panel> = {}): Panel => ({
     picture: null, previous: null, drawnFrom: null, fromPhoto: false, kept: false, narration: null, ...over,
 });
 
-export const isEmpty = (s: Story) => !s.photos.length && !s.premise.trim() && !s.cast.length && !s.places.length && !s.panels.length;
+export const isEmpty = (s: Story) => !s.photos.length && !s.premise.trim() && !s.cast.length && !s.places.length && !s.panels.length && !s.prose?.length;
 
 export const replaceIn = <T extends { id: string }>(items: T[], id: string, change: Partial<NoInfer<T>>): T[] =>
     items.map(item => item.id === id ? { ...item, ...change } : item);
@@ -214,7 +262,8 @@ export const addCharacter = (s: Story, { key, title, artStyle, minors, member }:
 /** Someone still shown the way they were drawn in an earlier comic, in another style than this one */
 export const inOldStyle = (s: Story, item: CastMember | Place): boolean =>
     'reused' in item && !!item.reused && item.sheet === item.reused.file && item.reused.artStyle !== s.artStyle;
-export const needsDrawing = (s: Story, item: CastMember | Place): boolean => !item.sheet || (!item.kept && inOldStyle(s, item));
+/** In a short story, places are described in words, so nobody pays for a drawing that isn't in it */
+export const needsDrawing = (s: Story, item: CastMember | Place): boolean => (isShortStory(s) && 'landmarks' in item) ? false : !item.sheet || (!item.kept && inOldStyle(s, item));
 
 // ── Photos to cast ──────────────────────────────────────────────────────────
 
@@ -263,12 +312,23 @@ export const applySuggestion = (story: Story, suggestion: any, known = false): S
     places: story.places.length ? story.places : ((suggestion.places || []) as any[]).map(p => newPlace({ name: p.name, description: p.description, landmarks: p.landmarks })),
 });
 
-/** Pictures a story needs: every panel, and one reference drawing for each person and place that has none */
-export const picturesNeeded = (s: Story): number => (s.panels.length || s.panelCount) + (s.cast.length ? s.cast.filter(c => needsDrawing(s, c)).length : 2) + (s.places.length || 1);
+/** Pictures a story needs: every panel, and one reference drawing for each person and place that has none. A short story has a cover too. */
+export const picturesNeeded = (s: Story): number => (isShortStory(s) ? (s.prose?.length ? s.panels.length : lengthOf(s).pictures) + 1 : s.panels.length || s.panelCount) + (s.cast.length ? s.cast.filter(c => needsDrawing(s, c)).length : 2) + (isShortStory(s) ? 0 : s.places.length || 1);
+
+/** Works for languages written without spaces too */
+export const countWords = (text: string): number => {
+    const letters = text.match(/[\u3040-\u30ff\u3400-\u9fff]/g)?.length || 0;
+    return Math.round(letters / 2) + (text.replace(/[\u3040-\u30ff\u3400-\u9fff]/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}’'-]*/gu)?.length || 0);
+};
+export const wordsIn = (s: Story): number => (s.prose || []).reduce((sum, b) => sum + (b.kind === 'text' || b.kind === 'line' ? countWords(b.text) : 0), 0);
 
 /** Where someone left off, and how to say it */
 export const progressOf = (s: Story): { step: Step; text: string } => {
     const drawn = s.panels.filter(p => p.picture).length;
+    if (isShortStory(s) && s.prose?.length) {
+        const words = `${wordsIn(s).toLocaleString('en-US')} words`;
+        return drawn === s.panels.length && s.covers?.front.picture ? { step: 'share', text: `Finished, ${words}` } : { step: 'write', text: drawn ? `${words}, ${drawn} of ${s.panels.length} pictures drawn` : words };
+    }
     if (s.panels.length && drawn === s.panels.length) return { step: 'share', text: `Finished, ${drawn} panels` };
     if (drawn) return { step: 'draw', text: `${drawn} of ${s.panels.length} panels drawn` };
     if (s.panels.length) return { step: 'board', text: 'Storyboard planned' };
@@ -438,7 +498,8 @@ export const referencesFor = (story: Story, panel: Panel): ReferencePlan[] => {
     const cast = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m?.sheet);
     const place = story.places.find(p => p.id === panel.placeId);
     const front = panel.id === 'back' && coversOf(story).front;
-    const before = isCover(panel.id) ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
+    // In a picture book the page before is left out: every page came out as nearly the same picture
+    const before = isCover(panel.id) || story.pictureBook ? undefined : story.panels.slice(0, at).reverse().find(p => p.picture && p.placeId === panel.placeId && (!p.path || p.path === panel.path));
     const scene: ReferencePlan[] = [
         ...(place?.sheet ? [{ role: 'place' as const, id: place.id, name: place.name, file: place.sheet, fromPhoto: place.fromPhoto, madeFrom: place.madeFrom }] : []),
         ...(before ? [{ role: 'previous-panel' as const, file: before.picture!, fromPhoto: before.fromPhoto, madeFrom: before.madeFrom }] : []),
@@ -616,10 +677,23 @@ const publicLettering = (panel: Panel, spoken: Panel['dialogue']): Pick<PublicPa
     return { ...(captionAt && { captionAt: spot(captionAt) }), ...(held && { held: { width: size(held.width, 100, 5000), size: size(held.size, 5, 100), letters: size(held.letters, 0.7, 1) } }), dialogue: dialogue.map(d => d.at ? { ...d, at: spot(d.at) } : d), heads: { ...(heads.ratio && { ratio: Math.max(0.2, Math.min(5, Number(heads.ratio) || 1)) }), boxes: heads.boxes.map(b => ({ x: share(b.x), y: share(b.y), w: share(b.w), h: share(b.h) })) } };
 };
 
+/** The words of a short story, and the pictures in it that are drawn */
+const publicProse = (story: Story): PublicProse => ({
+    titleStyle: titleStyleOf(story), realPeople: story.realPeople === true, ...(story.pictureBook === true && { pictureBook: true }),
+    blocks: list(story.prose).slice(0, 1000).flatMap((b: Block): PublicBlock[] => {
+        if (b?.kind === 'text' || b?.kind === 'line') return b.text?.trim() ? [{ id: clip(b.id, 64), kind: b.kind, text: clip(b.text, 6000) }] : [];
+        if (b?.kind === 'gap') return [{ id: clip(b.id, 64), kind: 'gap', text: '' }];
+        const panel = b?.kind === 'picture' && list(story.panels).find(p => p?.id === b.panel && p.picture);
+        return panel ? [{ id: clip(b.id, 64), kind: 'picture', text: clip(panel.action, 1000), picture: clip(panel.picture, 64), ...(b.beside && { beside: true }) }] : [];
+    }),
+});
+
 /** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */
 export const publicStory = (story: Story): PublicStory => {
-    const { panels, choice } = readable(story);
+    const { panels, choice } = readable(story), credit = publicCredit(story.credit);
     return {
+        ...(credit && { credit }),
+        ...(isShortStory(story) && { prose: publicProse(story) }),
         title: clip(titleOf(story), 200),
         language: clip(story.readIn, 20),
         front: publicCover(story, 'front'),

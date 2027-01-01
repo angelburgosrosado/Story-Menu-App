@@ -43,8 +43,8 @@ export class Session {
         this.view = { story: record.story, save, saveNote: '', canUndo: false, canRedo: false, shareToken: null, busy: new Set(), errors: {} };
     }
 
-    static create(): Session {
-        const story = newStory();
+    static create(format?: Story['format']): Session {
+        const story = newStory(format);
         return Session.keep(new Session({ id: story.id, owner: currentUser, story, revision: 0, dirty: false, updatedAt: Date.now() }, 'device'));
     }
 
@@ -236,10 +236,17 @@ export class Session {
 
     async share(on: boolean): Promise<string | null> {
         await this.sync();
-        if (this.record.dirty || !this.record.revision) throw new ApiError('Save the comic to your account first, then share it.', 0, 'not_saved');
+        if (this.record.dirty || !this.record.revision) throw new ApiError('Save it to your account first, then share it.', 0, 'not_saved');
         const shareToken = await cloud.share(this.id, on);
         this.set({ shareToken });
         return shareToken;
+    }
+
+    /** Turns the link on when it is off, and sends the latest version, because that is what the link shows */
+    async readingLink(): Promise<string> {
+        const token = this.view.shareToken || await this.share(true);
+        await this.sync();
+        return `${window.location.origin}/read/${token}`;
     }
 
     /** Tidies up when a story is opened: files left over from redraws */

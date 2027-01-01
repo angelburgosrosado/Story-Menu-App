@@ -25,20 +25,22 @@ const Figure: React.FC<{ x: number; ground: number; size: number; name: string; 
     );
 };
 
-export const Sketch: React.FC<{ story: Story; panel: Panel; label: string }> = ({ story, panel, label }) => {
+export const Sketch: React.FC<{ story: Story; panel: Panel; label: string; /** Width by height, when it is not a wide one */ shape?: number }> = ({ story, panel, label, shape }) => {
+    // In a narrower picture everybody moves closer together instead of being cut off
+    const wide = shape ? 300 * shape : 400, across = wide / 400;
     const place = story.places.find(p => p.id === panel.placeId);
     const view = VIEWS[panel.shot] || VIEWS.medium;
     const near = panel.shot === 'close-up';
     const horizon = panel.shot === 'high-angle' ? 70 : panel.shot === 'low-angle' ? 262 : 178;
     const marks = (place?.landmarks || []).slice(0, 5);
     return (
-        <svg className="sketch" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label={label}
+        <svg className="sketch" viewBox={`0 0 ${wide} 300`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={label}
             fill="none" stroke="#3E9CC6" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <rect width="400" height="300" fill={panel.time === 'night' ? '#DCE9F1' : '#FFFFFF'} stroke="none" />
-            {panel.time === 'night' ? <path d="M352 28 a20 20 0 1 0 14 34 a16 16 0 1 1 -14 -34" /> : <circle cx="350" cy={panel.time === 'evening' ? horizon : 48} r="19" />}
+            {panel.time === 'night' ? <path d={`M${wide - 48} 28 a20 20 0 1 0 14 34 a16 16 0 1 1 -14 -34`} /> : <circle cx={wide - 50} cy={panel.time === 'evening' ? horizon : 48} r="19" />}
             {!near && <path d={`M0 ${horizon} C90 ${horizon - 4} 260 ${horizon + 5} 400 ${horizon - 1}`} />}
             {!near && marks.map((mark, i) => {
-                const x = marks.length === 1 ? 200 : 46 + (i * 308) / (marks.length - 1), h = 34 + ((i * 17) % 26);
+                const x = (marks.length === 1 ? 200 : 46 + (i * 308) / (marks.length - 1)) * across, h = 34 + ((i * 17) % 26);
                 return (
                     <g key={i} opacity=".8">
                         <path d={`M${x - 20} ${horizon} l3 ${-h} l34 -2 l3 ${h + 2} M${x - 14} ${horizon - 8} l18 -14 M${x - 14} ${horizon - 20} l18 -14`} />
@@ -49,7 +51,7 @@ export const Sketch: React.FC<{ story: Story; panel: Panel; label: string }> = (
             {SIDES.flatMap(side => {
                 const here = panel.characters.filter(c => c.side === side);
                 return here.map((c, i) => (
-                    <Figure key={c.id} x={X[side] + (i - (here.length - 1) / 2) * Math.min(56, view.size * 0.4)} ground={view.ground} size={view.size * (i % 2 ? 0.9 : 1)}
+                    <Figure key={c.id} x={X[side] * across + (i - (here.length - 1) / 2) * Math.min(56, view.size * 0.4)} ground={view.ground} size={view.size * (i % 2 ? 0.9 : 1)}
                         name={story.cast.find(m => m.id === c.id)?.name || ''} back={panel.shot === 'over-the-shoulder' && c === panel.characters[0]} />
                 ));
             })}

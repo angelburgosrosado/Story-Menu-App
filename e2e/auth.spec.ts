@@ -78,9 +78,10 @@ test('someone signed in changes their name, signs out in the Studio, and can sig
     await page.getByLabel('Name', { exact: true }).fill('Robin Marsh');
     await page.getByRole('button', { name: 'Save name' }).click();
     await expect(page.getByText('Your name is saved.')).toBeVisible();
-    await expect(page.getByTitle('Your account')).toHaveText('Robin Marsh');
+    await expect(page.getByRole('button', { name: 'Your account, Robin Marsh' })).toBeVisible();
 
-    await page.getByRole('navigation', { name: 'Your Studio' }).getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('listitem').getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByRole('button', { name: 'Sign in' }).first()).toBeVisible();
     await expect(page.getByTitle('Your account')).toHaveCount(0);
     await page.reload();

@@ -92,8 +92,44 @@ export interface Translation {
     panels: Record<string, { from: string; caption: string; lines: string[] }>;
 }
 
+/** A short story is written in blocks, in reading order. `line` is a sentence set large, `gap` a pause between scenes. */
+export type BlockKind = 'text' | 'line' | 'gap' | 'picture';
+export interface Block {
+    id: string;
+    kind: BlockKind;
+    text: string;
+    /** For a picture: the id of its plan and drawing in `panels` */
+    panel?: string;
+    /** For a picture: the words run beside it where there is room */
+    beside?: boolean;
+}
+export type StoryLength = 'quick' | 'short' | 'long';
+/** The lettering of the title */
+export type TitleStyle = 'modern' | 'elegant' | 'round' | 'bold' | 'old';
+
+export type Profile = 'instagram' | 'tiktok' | 'youtube' | 'x' | 'website';
+/** What the maker typed about themselves. credit.ts turns it into links. */
+export interface Credit { name: string; profiles: Partial<Record<Profile, string>> }
+export interface PublicCredit { name: string; profiles: { site: string; label: string; url: string }[] }
+
 export interface Story {
     id: string;
+    /** Missing for comics. A short story keeps its pictures in `panels` and its words in `prose`. */
+    format?: 'comic' | 'story';
+    prose?: Block[];
+    /** A short story laid out as a picture book: every page is a picture with a few words under it */
+    pictureBook?: boolean;
+    length?: StoryLength;
+    /** Someone in the story tells it, instead of a narrator */
+    toldByCharacter?: boolean;
+    titleStyle?: TitleStyle;
+    /** The last page of the PDF has the reading link. Not set means yes. */
+    pdfLink?: boolean;
+    credit?: Credit;
+    /** Someone in it is, or was, a real person. Readers are told that it is fiction. */
+    realPeople?: boolean;
+    /** Words to post with the cards, once the person has changed them */
+    caption?: string;
     title: string;
     premise: string;
     /** Is anyone in the photos under 18? null until the person answers, and again when photos are added after a no. */
@@ -121,7 +157,7 @@ export interface Story {
     translations: Record<string, Translation>;
 }
 
-export type Step = 'photos' | 'cast' | 'board' | 'draw' | 'share';
+export type Step = 'photos' | 'cast' | 'board' | 'draw' | 'write' | 'share';
 
 /** What a reading link shows */
 export interface PublicPanel {
@@ -138,4 +174,7 @@ export interface PublicPanel {
     heads: Heads;
 }
 export interface PublicCover { picture: string; description: string; line: string }
-export interface PublicStory { title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }
+export interface PublicBlock { id: string; kind: BlockKind; text: string; picture?: string; beside?: boolean }
+export interface PublicProse { blocks: PublicBlock[]; titleStyle: TitleStyle; realPeople: boolean; pictureBook?: boolean }
+/** `prose` is only there for short stories */
+export interface PublicStory { prose?: PublicProse; credit?: PublicCredit; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }

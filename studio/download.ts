@@ -2,11 +2,59 @@ import type { Account } from './account';
 import { makePdf } from './exportPdf';
 import { findHeads } from './make';
 import type { Session } from './session';
-import { coversOf, letteringOf, readable, titleOf, wordsOf } from './story';
+import { publicCredit } from './credit';
+import { coversOf, isShortStory, letteringOf, publicStory, readable, titleOf, wordsOf } from './story';
 import type { CoverKind } from './types';
 
-/** Makes the drawn part of the comic into a PDF and hands it to the browser. Problems show up under "pdf". */
-export const downloadPdf = (session: Session, account: Account | null) => session.run('pdf', async () => {
+const save = (file: Blob, name: string, ending = 'pdf') => {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim()}.${ending}`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+};
+
+/** The pictures of a short story, for the PDF, the e-book and the cards */
+export const pictureOf = (session: Session) => async (id: string): Promise<Blob> => {
+    const picture = await session.file(id);
+    if (!picture) throw new Error('One of the pictures is still on another device. Open the story there and try again.');
+    return picture;
+};
+
+/** Problems show up under "epub" */
+export const downloadEpub = (session: Session) => session.run('epub', async () => {
+    const { makeEpub } = await import('./epub');
+    const story = publicStory(session.story);
+    save(await makeEpub(session.id, story, pictureOf(session)), story.title || 'story', 'epub');
+});
+
+/** On a phone the cards go to its share menu, where they can be saved to the photos or posted at once. Elsewhere they come as one file. */
+export const saveCards = (session: Session, cards: Blob[]) => session.run('cards', async () => {
+    const title = publicStory(session.story).title || 'story';
+    const name = title.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    const files = cards.map((card, i) => new File([card], `${name} ${i + 1}.jpg`, { type: 'image/jpeg' }));
+    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+        try { await navigator.share({ files }); return; } catch (e) {
+            // Closing the menu is not a problem
+            if (e instanceof Error && e.name === 'AbortError') return;
+        }
+    }
+    const { zip } = await import('./zip');
+    save(await zip(files.map(file => ({ name: file.name, data: file }))), `${title} cards`, 'zip');
+});
+
+/** Makes the finished part of the comic or the short story into a PDF and hands it to the browser. Problems show up under "pdf".
+ *  The reading link goes in unless the maker said no. A button with no choice beside it (`asked` is off) never turns the link on by itself. */
+export const downloadPdf = (session: Session, account: Account | null, asked = false) => session.run('pdf', async () => {
+    const link = account && session.story.pdfLink !== false && (asked || session.getView().shareToken) ? await session.readingLink() : undefined;
+    if (isShortStory(session.story)) {
+        const story = publicStory(session.story);
+        const make = story.prose!.pictureBook ? (await import('./bookPdf')).makeBookPdf : (await import('./prosePdf')).makeProsePdf;
+        return save(await make(story, pictureOf(session), link), story.title || 'story');
+    }
     if (account) await findHeads(session);
     const { story } = session;
     const { panels: shown, choice } = readable(story);
@@ -24,12 +72,5 @@ export const downloadPdf = (session: Session, account: Account | null) => sessio
         if (!picture) throw new Error('One of the covers is still on another device. Open the comic there and try again.');
         return { picture, line: wordsOf(story, covers[kind]).caption };
     };
-    const url = URL.createObjectURL(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(titleOf(story) || 'comic').replace(/[\\/:*?"<>|]+/g, ' ').trim()}.pdf`;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    save(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }, { language: story.readIn, link, credit: publicCredit(story.credit) }), titleOf(story) || 'comic');
 });

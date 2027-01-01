@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { ReaderPages } from './Choice';
 import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
-import { downloadPdf } from './download';
 import { findHeads, narrate, readIn } from './make';
 import { Confirm, Languages, Problem, ScreenProps } from './parts';
 import { coversOf, describePlan, isTranslated, letteringOf, readable, SHOTS, spokenWords, titleOf, wordsOf } from './story';
+import { CreditFields } from './CreditFields';
+import { PdfDownload } from './PdfDownload';
 import type { CoverKind, Panel } from './types';
 
 export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, signIn }) => {
@@ -32,13 +33,8 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
 
     const copyLink = () => session.run('share', async () => {
         await findHeads(session);
-        const token = shareToken || await session.share(true);
-        // A changed comic has to reach the account before the link shows it
-        await session.sync();
-        const link = `${window.location.origin}/read/${token}`;
-        await navigator.clipboard.writeText(link).then(() => setCopied('yes'), () => setCopied('no'));
+        await navigator.clipboard.writeText(await session.readingLink()).then(() => setCopied('yes'), () => setCopied('no'));
     });
-    const download = () => downloadPdf(session, account);
     const pickLanguage = (code: string) => {
         if (code === story.language || isTranslated(story, code)) return session.update(s => ({ ...s, readIn: code }));
         if (!account) return signIn();
@@ -81,15 +77,16 @@ export const ShareStep: React.FC<ScreenProps> = ({ session, view, account, go, s
                             : story.readAloud && silent > 0 && <div className="notice"><p>{silent === 1 ? '1 panel has' : `${silent} panels have`} no recording for these words yet.</p><button type="button" className="btn" onClick={() => account ? void narrate(session) : signIn()}>Record {silent === 1 ? 'it' : 'them'}</button></div>}
                         <Problem error={errors.narrate} signIn={signIn} />
                     </div>
+                    <CreditFields session={session} view={view} account={account} />
                     <div className="stack tight wide-buttons">
                         <button type="button" className="btn main" disabled={busy.has('share')} onClick={() => account ? void copyLink() : signIn()}>{busy.has('share') ? 'Saving the comic' : copied === 'yes' ? 'Link copied' : 'Copy reading link'}</button>
-                        <button type="button" className="btn" disabled={busy.has('pdf')} onClick={download}>{busy.has('pdf') ? 'Making the PDF' : 'Download PDF'}</button>
+                        <PdfDownload session={session} view={view} account={account} signIn={signIn} />
                     </div>
                     <Problem error={errors.share} signIn={signIn} />
                     <Problem error={errors.pdf} />
                     {shareToken && copied !== '' && <label className="field">Reading link<input readOnly value={`${window.location.origin}/read/${shareToken}`} onFocus={e => e.target.select()} /></label>}
                     <p className="quiet">{shareToken ? 'The link is on, and shows the latest version you save. ' : ''}Only people with the link can read it. Your original photos are never part of the comic.</p>
-                    {shareToken && <Confirm label="Turn the link off" question="The link stops working for everyone who has it." confirm="Turn it off" onConfirm={() => { setCopied(''); void session.run('share', async () => { await session.share(false); }); }} />}
+                    {shareToken && <Confirm label="Turn the link off" question="The link stops working for everyone who has it." confirm="Turn it off" onConfirm={() => { setCopied(''); session.update(s => ({ ...s, pdfLink: false })); void session.run('share', async () => { await session.share(false); }); }} />}
                 </aside>
             </div>
         </main>

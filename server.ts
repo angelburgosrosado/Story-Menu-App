@@ -40,6 +40,7 @@ import { ALLOWED_ORIGINS, getSessionUser, hasConfirmedEmail } from './auth/sessi
 import { createAuthProxy } from './auth/proxy';
 import { createBillingRouter, createStripeWebhook } from './routes/billing';
 import { createLibraryRouter } from './routes/library';
+import { rewriteRequest, storyRequest, tidyRewrite, tidyStory } from './ai/prose';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
@@ -1186,6 +1187,22 @@ Sitemap: https://storymenu.app/sitemap.xml`
         await chargeFor(req, 'text', choice, ctx, 5000);
         const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
         return res.json({ ...tidyStoryboard(value, plan), provider, model });
+    }));
+
+    app.post('/api/ai/story', requireUser, aiGenerationLimiter, aiHandler('Writing the story', async (req, res) => {
+        const plan = storyRequest(req.body);
+        const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
+        await chargeFor(req, 'text', choice, ctx, 10000);
+        const { value, provider, model } = logged(req, await writeJson(plan.request, choice, ctx));
+        return res.json({ ...tidyStory(value, plan), provider, model });
+    }));
+
+    app.post('/api/ai/rewrite', requireUser, aiGenerationLimiter, aiHandler('Changing the paragraph', async (req, res) => {
+        const request = rewriteRequest(req.body);
+        const [choice, ctx] = [{ provider: req.body.provider }, aiContext(req)];
+        await chargeFor(req, 'text', choice, ctx, 1000);
+        const { value, provider, model } = logged(req, await writeJson(request, choice, ctx));
+        return res.json({ text: tidyRewrite(value), provider, model });
     }));
 
     // Part of drawing a panel, so it costs the person nothing extra

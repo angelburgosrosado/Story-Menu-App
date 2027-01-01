@@ -423,3 +423,23 @@ describe('photos to storyboard', () => {
         }
     });
 });
+
+describe('short stories', () => {
+    beforeEach(() => setup({ OPENAI_API_KEY: 'sk-test', BFL_API_KEY: 'bfl-test' }));
+    const ask = { premise: 'A late train', length: 'quick', cast: [{ id: 'nell', name: 'Nell', description: 'Pencil in her hair' }], places: [{ id: 'station', name: 'Station', description: 'A stove', landmarks: [] }] };
+
+    it('writes a story and changes a paragraph, for people who are signed in', async () => {
+        expect((await send('/api/ai/story', ask, {})).status).toBe(401);
+        expect((await send('/api/ai/rewrite', {}, {})).status).toBe(401);
+        expect((await send('/api/ai/story', { ...ask, premise: '' })).status).toBe(400);
+        expect(calls).toHaveLength(0);
+        const shot = { action: 'Nell waits', placeId: 'station', characters: [{ id: 'nell', side: 'left' }] };
+        answer = () => openaiText(JSON.stringify({ title: 'Late', line: '', realPeople: false, ending: 'She leaves.', cover: shot, pictures: [{ ...shot, shot: 'wide', time: 'night', beside: true }], parts: [{ kind: 'paragraph', text: 'word '.repeat(400) }, { kind: 'picture', text: '' }] }));
+        const res = await send('/api/ai/story', ask);
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ title: 'Late', provider: 'openai', blocks: [{ kind: 'text' }, { kind: 'picture', picture: 0, beside: true }], pictures: [{ placeId: 'station' }] });
+        answer = () => openaiText(JSON.stringify({ text: 'Short.' }));
+        expect(await (await send('/api/ai/rewrite', { text: 'A long one.', change: 'shorter', before: 'It was late.' })).json()).toMatchObject({ text: 'Short.' });
+        expect(calls[1].body.input[0].content[0].text).toContain('It was late.');
+    });
+});

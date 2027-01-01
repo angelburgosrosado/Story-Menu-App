@@ -9,6 +9,7 @@ import { ConfirmEmail } from '../ConfirmEmail';
 import { takeIdea } from '../homeIdea';
 import { Account, refreshAccount, signOut, useAccount } from './account';
 import { AccountPage } from './AccountPage';
+import { AgeGate } from './AgeGate';
 import { AiServices } from './AiServices';
 import { ApiError, getProviders, Providers } from './api';
 import { PLANS_EVENT } from './billing';
@@ -75,7 +76,9 @@ const SAVE_TEXT: Record<SaveState, string> = {
     device: 'Saved on this device', saving: 'Saving', saved: 'Saved to your account', waiting: 'Saved on this device. Trying your account again soon', conflict: 'Not saved to your account', failed: 'Not saved',
 };
 
-export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNavigate }) => {
+export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNavigate }) => <AgeGate onNavigate={onNavigate}><Rooms onNavigate={onNavigate} /></AgeGate>;
+
+const Rooms: React.FC<{ onNavigate: (view: string) => void }> = ({ onNavigate }) => {
     const account = useAccount();
     const [session, setSession] = useState<Session | null>(null);
     const [page, setPage] = useState<Page>(lastPage);

@@ -34,7 +34,7 @@ export const SiteShell: React.FC<{ view: string; signedIn: boolean; go: (view: s
         {children}
         <footer className="foot">
             <div>
-                <p>&copy; {new Date().getFullYear()} Story.Menu</p>
+                <p>&copy; {new Date().getFullYear()} Story.Menu. For people aged 18 and over.</p>
                 <nav aria-label="More pages">
                     <button type="button" className="link" aria-current={view === 'pricing' ? 'page' : undefined} onClick={() => go('pricing')}>Price</button>
                     {LEGAL.map(([id, name]) => <button key={id} type="button" className="link" aria-current={view === id ? 'page' : undefined} onClick={() => go(id)}>{name}</button>)}

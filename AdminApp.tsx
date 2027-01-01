@@ -37,6 +37,7 @@ interface Customer {
   subscriptionId: string | null;
   paymentMethod: string | null;
   createdAt: string;
+  under18?: boolean;
 }
 
 interface AdminDashboardProps {
@@ -647,6 +648,18 @@ export const AdminApp: React.FC = () => {
                             >
                               <td className="px-6 py-4 font-medium text-slate-700">
                                 {c.email}
+                                {c.under18 && (
+                                  <button
+                                    onClick={async () => {
+                                      if (!confirm(`${c.email} gave a date of birth under 18. Ask again?`)) return;
+                                      await adminFetch(`/api/admin/customers/${encodeURIComponent(c.email)}/ask-age`, { method: "POST" });
+                                      fetchData();
+                                    }}
+                                    className="block text-amber-700 hover:text-amber-900 font-semibold text-xs mt-1"
+                                  >
+                                    Locked, under 18. Ask again
+                                  </button>
+                                )}
                               </td>
                               <td className="px-6 py-4">
                                 <span

@@ -5,6 +5,7 @@
  */
 import { Router } from 'express';
 import crypto from 'crypto';
+import { isAdult } from '../ageRule';
 import { getDbPool } from '../db';
 import type { DbPool } from '../db';
 import { isBootstrapAdmin } from '../db/store';
@@ -54,9 +55,18 @@ export function createLibraryRouter({ requireUser, requireAccount, defaultPerson
         // The name is changed at Neon Auth. Classes and the admin screens read our own copy
         if (req.user.name && req.user.name !== me.display_name) await db.query('UPDATE users SET display_name = $2 WHERE id = $1', [me.id, req.user.name]);
         res.json({
-            id: me.id, email: me.email, displayName: req.user.name || me.display_name || '', image: req.user.image, emailVerified: req.user.emailVerified, freeTokensWaiting: req.user.freeTokensWaiting,
+            id: me.id, email: me.email, displayName: req.user.name || me.display_name || '', image: req.user.image, emailVerified: req.user.emailVerified, freeTokensWaiting: req.user.freeTokensWaiting, ageCheck: req.user.age,
             role: roleName(me, req.user.emailVerified), tier: me.tier || 'Free', tokenBalance: me.tokens, subscriptionId: me.subscription_id, paymentMethod: me.payment_method, createdAt: me.created_at, hasPassword: me.has_password,
         });
+    }));
+    /** Takes a date of birth and keeps only the answer. A date under 18 locks the account, so another one cannot be tried. */
+    router.post('/user/age', requireAccount, handle(async (db, req, res) => {
+        const adult = isAdult(req.body?.birthDate);
+        if (adult === null) return res.status(400).json({ error: 'Check the date of birth.' });
+        await db.query(`UPDATE users SET ${adult ? 'adult_at' : 'under_18_at'} = NOW() WHERE id = $1 AND adult_at IS NULL AND under_18_at IS NULL`, [req.user.id]);
+        const { rows } = await db.query('SELECT under_18_at FROM users WHERE id = $1', [req.user.id]);
+        if (rows[0]?.under_18_at) return res.status(403).json({ error: 'Story.Menu is for people aged 18 and over.', code: 'under_18' });
+        res.json({ success: true });
     }));
     router.get('/user/tokens', requireUser, handle(async (db, req, res) => {
         const { rows } = await db.query('SELECT tokens FROM users WHERE LOWER(email) = LOWER($1)', [req.verifiedEmail]);

@@ -10,10 +10,10 @@ const SEND = '/api/auth/email-otp/send-verification-otp', CHECK = '/api/auth/ema
 let waiting: boolean, answers: Record<string, { status: number; body: unknown }>;
 const sent = vi.fn();
 beforeEach(() => {
-    sent.mockReset(); answers = {}; waiting = true;
+    sessionStorage.clear(); sent.mockReset(); answers = {}; waiting = true;
     vi.stubGlobal('fetch', async (url: string, init?: any) => {
         if (init?.body) sent(url, JSON.parse(init.body));
-        const answer = url === '/api/me' ? { status: 200, body: { id: 'u1', email: 'robin@example.com', displayName: 'Robin', freeTokensWaiting: waiting, tokenBalance: 0 } } : answers[url] || { status: 200, body: {} };
+        const answer = url === '/api/me' ? { status: 200, body: { id: 'u1', email: 'robin@example.com', displayName: 'Robin', freeTokensWaiting: waiting, ageCheck: 'ok', tokenBalance: 0 } } : answers[url] || { status: 200, body: {} };
         return new Response(JSON.stringify(answer.body), { status: answer.status });
     });
 });
@@ -24,7 +24,7 @@ const press = (name: string) => fireEvent.click(screen.getByRole('button', { nam
 const signUp = () => {
     const onSuccess = vi.fn();
     render(<SignupPage onSuccess={onSuccess} onSwitchToLogin={vi.fn()} />);
-    fill('Name', 'Robin'); fill('Email address', 'robin@example.com'); fill(/^Password/, 'tidepools-1');
+    fill('Month', '4'); fill('Day', '23'); fill('Year', '1990'); fill('Name', 'Robin'); fill('Email address', 'robin@example.com'); fill(/^Password/, 'tidepools-1');
     press('Create account');
     return onSuccess;
 };

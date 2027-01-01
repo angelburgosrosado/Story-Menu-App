@@ -27,7 +27,7 @@ vi.mock('../middleware/rateLimit', async (original) => {
 
 vi.mock('../auth/session', async (original) => ({
     ...(await original<any>()),
-    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: `${req.headers.cookie === 'admin' ? 'boss' : 'maker'}@example.com`, name: '', image: '', emailVerified: true } : null),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: `${req.headers.cookie === 'admin' ? 'boss' : 'maker'}@example.com`, name: '', image: '', emailVerified: true, age: 'ok' } : null),
 }));
 vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async (email: string) => (email.startsWith('boss') ? 'admin' : 'viewer'), spendTokens: async () => true }));
 

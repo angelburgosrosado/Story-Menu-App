@@ -80,14 +80,19 @@ export const PEOPLE: PublicPerson[] = [
 /** The picture style every portrait is drawn in */
 export const PORTRAIT_STYLE = 'Modern editorial';
 export const portraitOf = (id: string): string => `/studio/people/${id}.webp`;
-/** The picture service will not draw these people, so nobody is offered them. The safety rules still know their names. Checked 2027-01-01 with FLUX. */
-const NOT_DRAWN = [
+/** FLUX will not draw these people (checked 2027-01-01). Google does, and the app only has it draw them as satire cartoons with a label on every picture. */
+const CARTOON_ONLY = [
     'barack-obama', 'bill-clinton', 'claudia-sheinbaum', 'donald-trump', 'emmanuel-macron',
     'george-w-bush', 'giorgia-meloni', 'hillary-clinton', 'javier-milei', 'joe-biden',
     'kamala-harris', 'lula-da-silva', 'narendra-modi', 'nayib-bukele', 'volodymyr-zelenskyy',
 ];
-/** Everyone who can be picked */
-export const LIBRARY: PublicPerson[] = PEOPLE.filter(p => !NOT_DRAWN.includes(p.id));
+export const isCartoonOnly = (id: string | undefined): boolean => !!id && CARTOON_ONLY.includes(id);
+/** The one style they are drawn in, and what the artist is told for it. It can never pass for a photograph. */
+export const SATIRE_STYLE = 'Satire cartoon';
+export const SATIRE_LOOK = 'obvious hand-drawn newspaper cartoon, bold ink outlines, flat watercolor washes, a large head on a small body, warm cream paper, never like a photograph';
+export const portraitStyleOf = (id: string): string => isCartoonOnly(id) ? SATIRE_STYLE : PORTRAIT_STYLE;
+/** Everyone who can be picked. The people who are only drawn as cartoons are there when Google is set up. */
+export const libraryWith = (cartoons: boolean): PublicPerson[] => PEOPLE.filter(p => cartoons || !isCartoonOnly(p.id));
 
 export const personById = (id: unknown): PublicPerson | undefined => PEOPLE.find(p => p.id === id);
 
@@ -104,7 +109,7 @@ export const peopleNamedIn = (text: string): PublicPerson[] => {
     const plain = ` ${plainly(text)} `;
     return NAMES.filter(({ names }) => names.some(name => plain.includes(` ${name} `))).map(({ person }) => person);
 };
-export const findPeople = (search: string, group?: Group): PublicPerson[] => {
+export const findPeople = (search: string, group?: Group, cartoons = false): PublicPerson[] => {
     const wanted = plainly(search);
-    return LIBRARY.filter(p => (!group || p.group === group) && (!wanted || plainly([p.name, p.role, p.years, ...p.also || []].join(' ')).includes(wanted)));
+    return libraryWith(cartoons).filter(p => (!group || p.group === group) && (!wanted || plainly([p.name, p.role, p.years, ...p.also || []].join(' ')).includes(wanted)));
 };

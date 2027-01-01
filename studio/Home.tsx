@@ -1,16 +1,17 @@
 /** The start page: say what happens, choose how it looks, and start. Everything here fills in a draft that becomes the story or the comic. */
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { isCartoonOnly, portraitOf } from '../publicPeople';
 import { Account, refreshAccount } from './account';
 import { getChoices, Job, Providers, setChoice } from './api';
 import { Characters } from './Characters';
 import { ComicCard, useComics } from './comics';
 import { applyIdea, Idea, IDEAS, SAMPLE } from './ideas';
 import { findCast, minorsAllowed, suggestCast } from './make';
-import { styleArt, StoryOptions, StyleStrip } from './Options';
+import { SatireNote, styleArt, StoryOptions, StyleStrip } from './Options';
 import { Problem } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
 import type { Session } from './session';
-import { ART_STYLES, inFormat, maySend, isShortStory, formatOf, lengthId, lengthsOf, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
+import { ART_STYLES, inFormat, maySend, isSatire, isShortStory, formatOf, lengthId, lengthsOf, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded, styleOf } from './story';
 import { picturePrice } from './price';
 import type { Step, StoryLength } from './types';
 
@@ -62,7 +63,7 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
     const usePhotos = photos.length > 0 && !mustDescribe;
     const hasCast = story.cast.length > 0;
     const recent = (items || []).filter(i => i.id !== draft.id).slice(0, 4);
-    const pictures = picturesNeeded(story), price = picturePrice(providers);
+    const pictures = picturesNeeded(story), price = picturePrice(providers, story);
     const missing = !story.premise.trim() && !photos.length ? 'Write a line or add a photo to start.'
         : usePhotos && needsAnswer(story) ? 'Say whether anyone in the photos is under 18.' : '';
 
@@ -72,7 +73,7 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
         if (!account) return signIn();
         if (usePhotos) { if (await findCast(draft, providers)) begin('cast'); return; }
         begin('cast');
-        if (story.premise.trim()) void suggestCast(draft);
+        if (story.premise.trim()) void suggestCast(draft, providers);
     };
     const take = (idea: Idea) => {
         draft.update(s => applyIdea(s, idea));
@@ -80,6 +81,7 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
         top.current?.querySelector('textarea')?.focus({ preventScroll: true });
     };
 
+    const satire = isSatire(story), cartoon = story.cast.find(c => isCartoonOnly(c.figure))?.figure;
     const prose = isShortStory(story);
     const set = (change: Partial<typeof story>) => draft.update(s => ({ ...s, ...change }));
 
@@ -98,13 +100,14 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                     </div>
                 </div>
                 <div className="stage-art">
-                    <img src={styleArt(story.artStyle)} alt={`A sample picture in the style ${story.artStyle}`} width="640" height="480" />
+                    <img src={cartoon ? portraitOf(cartoon) : styleArt(story.artStyle)} alt={cartoon ? 'A sample satire cartoon' : `A sample picture in the style ${story.artStyle}`} width="640" height="480" style={cartoon ? { objectPosition: '50% 20%' } : undefined} />
                     <div>
-                        <p><strong className="display">{story.artStyle}</strong><button type="button" className="link" onClick={() => go('styles')}>All {Object.keys(ART_STYLES).length} styles</button></p>
-                        <StyleStrip value={story.artStyle} onPick={artStyle => set({ artStyle })} />
+                        <p><strong className="display">{styleOf(story)}</strong>{!satire && <button type="button" className="link" onClick={() => go('styles')}>All {Object.keys(ART_STYLES).length} styles</button>}</p>
+                        {!satire && <StyleStrip value={story.artStyle} onPick={artStyle => set({ artStyle })} />}
                     </div>
                 </div>
             </section>
+            {satire && <SatireNote story={story} />}
             {(story.photos.length > 0 || note) && <section className="stack your-photos" aria-label="Your photos">
                 <PhotoTray session={draft} story={story} />
                 {note && <p className="notice" role="status">{note}</p>}

@@ -1,8 +1,9 @@
 /** How the comic looks and reads. The dashboard and the cast page show the same choices. */
 import React from 'react';
 import { Languages } from './parts';
+import { isCartoonOnly, SATIRE_STYLE } from '../publicPeople';
 import type { Session, SessionView } from './session';
-import { ART_STYLES, COLORS, GENRES, isShortStory, lengthId, lengthsOf, MOODS, OLD_READERS, OWN_COLORS, PANEL_COUNTS, READERS } from './story';
+import { ART_STYLES, COLORS, GENRES, isSatire, isShortStory, lengthId, lengthsOf, MOODS, OLD_READERS, OWN_COLORS, PANEL_COUNTS, READERS } from './story';
 import type { Story, StoryLength } from './types';
 
 const ART: Record<string, string> = {
@@ -45,12 +46,18 @@ const Pick: React.FC<{ label: string; any: string; options: string[]; value: str
     </label>
 );
 
+/** Why the style can't be changed */
+export const SatireNote: React.FC<{ story: Story }> = ({ story }) => {
+    const names = story.cast.filter(c => isCartoonOnly(c.figure)).map(c => c.name).join(', ');
+    return <p className="notice">With {names} in it, every picture is a satire cartoon drawn by Google. Pictures of them are marked “AI satire, not a real event”.</p>;
+};
+
 export const StoryOptions: React.FC<{ session: Session; view: SessionView; withStyle?: boolean; /** The dashboard has its own buttons for mood and length */ dashboard?: boolean; children?: React.ReactNode }> = ({ session, view: { story }, withStyle, dashboard, children }) => {
     const set = (change: Partial<Story>) => session.edit(s => ({ ...s, ...change }));
-    const ownColors = OWN_COLORS.includes(story.artStyle);
+    const satire = isSatire(story), ownColors = satire || OWN_COLORS.includes(story.artStyle);
     return (
         <div className="options">
-            {withStyle && <label className="field">Picture style<select value={story.artStyle} onChange={e => set({ artStyle: e.target.value })}>{Object.keys(ART_STYLES).map(n => <option key={n}>{n}</option>)}</select></label>}
+            {withStyle && <label className="field">Picture style<select value={satire ? SATIRE_STYLE : story.artStyle} disabled={satire} onChange={e => set({ artStyle: e.target.value })}>{(satire ? [SATIRE_STYLE] : Object.keys(ART_STYLES)).map(n => <option key={n}>{n}</option>)}</select></label>}
             <Pick label="Colors" any={ownColors ? 'Set by the style' : 'Up to the artist'} options={Object.keys(COLORS)} value={ownColors ? '' : story.colors} disabled={ownColors} onPick={colors => set({ colors })} />
             <Pick label="Kind of story" any="Any kind" options={GENRES} value={story.genre} onPick={genre => set({ genre })} />
             {!dashboard && <Pick label="Mood" any="Fits the story" options={MOODS} value={story.mood} onPick={mood => set({ mood })} />}

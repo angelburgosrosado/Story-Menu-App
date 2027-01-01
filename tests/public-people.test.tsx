@@ -5,14 +5,17 @@ import { existsSync } from 'fs';
 import React, { useSyncExternalStore } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { findPeople, GROUPS, LIBRARY, PEOPLE, peopleNamedIn, personById, personNamed, portraitOf } from '../publicPeople';
+import { SATIRE_LOOK, SATIRE_STYLE, findPeople, GROUPS, isCartoonOnly, PEOPLE, peopleNamedIn, personById, personNamed, portraitOf } from '../publicPeople';
 import { PublicPeople } from '../studio/PublicPeople';
 import { RealPeople } from '../studio/RealPeople';
-import { suggestCast } from '../studio/make';
+import { drawPanel, suggestCast } from '../studio/make';
+import { StoryOptions } from '../studio/Options';
+import { picturePrice } from '../studio/price';
 import { Session } from '../studio/session';
 import * as S from '../studio/story';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const google = { text: [], speech: [], image: [{ id: 'bfl', configured: true, default: true }, { id: 'google', configured: true }] } as any;
 const lincoln = personById('abraham-lincoln')!;
 const withLincoln = (format?: 'story') => S.addPerson({ ...S.newStory(format), title: 'T' }, lincoln, 'portrait');
 
@@ -21,13 +24,18 @@ describe('the list', () => {
         expect(new Set(PEOPLE.map(p => p.id)).size).toBe(PEOPLE.length);
         for (const p of PEOPLE) {
             expect([p.id, /^[a-z0-9-]+$/.test(p.id), !!p.role, p.look.length > 60 && p.look.length <= 600, GROUPS.includes(p.group), (p.group === 'Today') === !p.years]).toEqual([p.id, true, true, true, true, true]);
-            expect([p.id, existsSync(`public${portraitOf(p.id)}`)]).toEqual([p.id, LIBRARY.includes(p)]);
+            expect([p.id, existsSync(`public${portraitOf(p.id)}`)]).toEqual([p.id, true]);
         }
     });
     it('finds people by part of a name, without accents, and by what they did', () => {
         expect(findPeople('peron').map(p => p.id)).toEqual(['eva-peron']);
         expect(findPeople('mexico').map(p => p.id)).toEqual(['benito-juarez']);
         expect(findPeople('', 'Today').every(p => p.group === 'Today')).toBe(true);
+    });
+    it('offers the people who are only drawn as cartoons where Google can draw them, and nowhere else', () => {
+        expect(findPeople('obama')).toEqual([]);
+        expect(findPeople('obama', undefined, true).map(p => p.id)).toEqual(['barack-obama']);
+        expect(findPeople('', undefined, true)).toHaveLength(PEOPLE.length);
     });
     it('knows who is meant, and who is only a namesake', () => {
         expect(peopleNamedIn('A letter to simon bolivar, and JFK’s answer.').map(p => p.id)).toEqual(['simon-bolivar', 'john-f-kennedy']);
@@ -44,6 +52,30 @@ describe('in a story', () => {
         expect(S.addPerson(story, lincoln, 'again')).toBe(story);
         expect([S.needsDrawing(story, member), S.needsDrawing({ ...story, artStyle: 'Pixel art' }, member)]).toEqual([false, true]);
         expect(S.collectCharacters([S.castSource(story, 1)])).toEqual([]);
+    });
+    it('draws the whole story as a satire cartoon while someone is in it who is only drawn that way', () => {
+        const before = withLincoln('story'), story = S.addPerson(before, personById('joe-biden')!, 'cartoon'), [abe, joe] = story.cast;
+        expect([S.styleOf(story), S.artDirection(story)]).toEqual([SATIRE_STYLE, SATIRE_LOOK]);
+        expect([S.needsDrawing(story, abe), S.needsDrawing(story, joe)]).toEqual([true, false]);
+        expect([picturePrice(google, story), picturePrice(google, before)]).toEqual([10, 5]);
+        expect(S.styleOf(S.removeMember(story, joe.id))).toBe('Modern editorial');
+        expect(S.castSource(story, 1).artStyle).toBe(SATIRE_STYLE);
+    });
+    it('shows them, says so, and has Google draw them', async () => {
+        const session = Session.create('story');
+        const Shown = () => { const view = useSyncExternalStore(session.subscribe, session.getView);
+            return <><PublicPeople session={session} view={view} providers={google} everyone /><StoryOptions session={session} view={view} withStyle /></>; };
+        const sent: any[] = [];
+        vi.stubGlobal('fetch', async (url: string, init?: any) => { if (init?.body) sent.push(JSON.parse(init.body)); return url.startsWith('/studio/people/') ? new Response(new Blob(['x']), { headers: { 'content-type': 'image/webp' } }) : new Response('{"error":"no"}', { status: 422 }); });
+        render(<Shown />);
+        fireEvent.click(screen.getByRole('button', { name: 'Add Joe Biden, 46th US president, as a satire cartoon' }));
+        await waitFor(() => expect(session.story.cast[0]?.figure).toBe('joe-biden'));
+        const style = screen.getByLabelText('Picture style') as HTMLSelectElement;
+        expect([style.value, style.disabled]).toEqual([SATIRE_STYLE, true]);
+        // jsdom can't shrink a picture, so this drawing is made without the portrait
+        session.update(s => ({ ...s, cast: s.cast.map(c => ({ ...c, sheet: null })), panels: [S.newPanel({ id: 'p', action: 'He eats ice cream', characters: [{ id: s.cast[0].id, side: 'left' }] })] }));
+        await drawPanel(session, 'p', google);
+        expect(sent.find(b => b.figures)).toMatchObject({ provider: 'google', artStyle: SATIRE_LOOK, figures: ['joe-biden'] });
     });
     it('always tells readers that it is fiction, in short stories and comics', () => {
         expect(S.publicStory(withLincoln('story')).prose!.realPeople).toBe(true);
@@ -64,7 +96,7 @@ describe('in a story', () => {
     });
     it('is picked with a click, and a portrait that does not load says so', async () => {
         const session = Session.create('story');
-        const Shown = () => <PublicPeople session={session} view={useSyncExternalStore(session.subscribe, session.getView)} everyone />;
+        const Shown = () => <PublicPeople session={session} view={useSyncExternalStore(session.subscribe, session.getView)} providers={null} everyone />;
         render(<Shown />);
         fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lincoln' } });
         vi.stubGlobal('fetch', async () => new Response('no', { status: 404 }));

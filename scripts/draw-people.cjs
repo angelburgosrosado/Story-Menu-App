@@ -5,7 +5,7 @@
  *
  * CHROMIUM may name the browser to use. Without ids it draws everyone who has no portrait yet. Each one costs the account a picture's worth of tokens.
  * Look at every portrait before it goes live. REFUSED means the service will not
- * draw that person: add them to NOT_DRAWN, and don't reword the request to get around it.
+ * draw that person: add them to CARTOON_ONLY, and don't reword the request to get around it.
  */
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');

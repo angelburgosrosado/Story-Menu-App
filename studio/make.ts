@@ -7,7 +7,7 @@ import { applyWriting, around, changeBlock, undrawn } from './prose';
 import type { Awaited } from './localStore';
 import type { Session } from './session';
 import {
-    addCharacter, addPerson, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, figuresIn, findPanel, fromChildPhoto, isCover, isShortStory, lengthId, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
+    addCharacter, addPerson, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, figuresIn, findPanel, fromChildPhoto, isCover, isSatire, isShortStory, lengthId, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
     planOf, portray, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, unportrayed, withRoom,
 } from './story';
 import type { Area, CastMember, MadeFrom, Panel, Place, Story } from './types';
@@ -129,7 +129,7 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
     const item = (story[kind] as (CastMember | Place)[]).find(x => x.id === id);
     if (!item) return;
     // Photos with a child in them are left out, and the words used instead, when no service may see them
-    const minorsOk = minorsAllowed(providers, 'image');
+    const minorsOk = !isSatire(story) && minorsAllowed(providers, 'image');
     const photos = await photosOf(session, item, photo => minorsOk || maySend(story, photo));
     need(item.description.trim() || photos.length ? null : 'Describe it first.');
     const cast = kind === 'cast' ? [item as CastMember] : [];
@@ -147,7 +147,7 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
         prompt: kind === 'cast' ? [`CHARACTER: ${item.name}. ${item.description}`,
             look && 'Redraw the same character from the reference, now in the art style above. Where the words here differ from the reference, follow the words.', safetyFor(cast)].filter(Boolean).join('\n') : `Name of the place: ${item.name}.`,
         ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(({ role, image }) => ({ role, image, id, name: item.name }))] }),
-        containsMinors: child, figures: figuresIn(cast),
+        ...(isSatire(story) && { provider: 'google' }), containsMinors: child, figures: figuresIn(cast),
     });
 });
 
@@ -158,14 +158,14 @@ export const drawSheets = (session: Session, providers: api.Providers | null) =>
 });
 
 /** Names and describes who and where from the idea alone, around the people already in it */
-export const suggestCast = (session: Session) => session.run('suggest', async () => {
+export const suggestCast = (session: Session, providers: api.Providers | null = null) => session.run('suggest', async () => {
     const { story } = session;
     need(story.premise.trim() ? null : 'Say what happens in the story first.');
     const known = story.cast.length > 0;
     const suggestion = await api.suggestCast({ cast: story.cast.map(({ name, description }) => ({ name, description })), premise: story.premise, genre: story.genre, tone: story.mood, language: languageName(story.language), figures: figuresIn(story.cast) });
     session.update(s => applySuggestion(s, suggestion, known));
     // Somebody from the library looks the way they do there. Without the portrait they can still be drawn from the words.
-    for (const { id, person } of unportrayed(session.story)) {
+    for (const { id, person } of unportrayed(session.story, api.drawsCartoons(providers))) {
         const file = await copyPortrait(session, person).catch(() => null);
         if (file) session.update(s => portray(s, id, person, file));
     }
@@ -222,7 +222,7 @@ export const drawPanel = (session: Session, id: string, providers: api.Providers
     need(panel.action.trim() ? null : isCover(id) ? 'Say what the picture shows first.' : isShortStory(story) ? 'Say what the picture shows first.' : 'Say what the picture shows in the storyboard first.');
     const plan = planOf(story, panel);
     // Drawings made from a photo of a child are left out as well when the service may not see such photos
-    const minorsOk = minorsAllowed(providers, 'image');
+    const minorsOk = !isSatire(story) && minorsAllowed(providers, 'image');
     const images = await Promise.all(referencesFor(story, panel).filter(ref => minorsOk || !fromChildPhoto(story, ref))
         .map(async ({ file, ...ref }) => ({ ...ref, image: await sendable(session.file, file) })));
     // The sheet is already a copy, so the real faces go along too. They stay on the device they were added on, and are left out elsewhere.
@@ -242,7 +242,7 @@ export const drawPanel = (session: Session, id: string, providers: api.Providers
         places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         prompt: safetyFor(people),
         references: references.map(({ fromPhoto: _, madeFrom: __, ...ref }) => ref),
-        containsMinors: child, figures: figuresIn(people),
+        ...(isSatire(story) && { provider: 'google' }), containsMinors: child, figures: figuresIn(people),
     });
 });
 

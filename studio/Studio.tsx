@@ -23,7 +23,7 @@ import { applyIdea, SAMPLE } from './ideas';
 import { Icon } from './Icon';
 import { collectDrawings } from './make';
 import { MyComics } from './MyComics';
-import { StyleGallery } from './Options';
+import { SatireNote, StyleGallery } from './Options';
 import { Problem, ScreenProps } from './parts';
 import { PublicPeople } from './PublicPeople';
 import { Plans } from './Plans';
@@ -33,7 +33,7 @@ import { SaveState, Session, syncAll } from './session';
 import { ShareStep } from './ShareStep';
 import { StoryShare } from './StoryShare';
 import { WriteStep } from './WriteStep';
-import { ART_STYLES, formatOf, inFormat, isShortStory, nameOf, progressOf } from './story';
+import { ART_STYLES, formatOf, inFormat, isSatire, isShortStory, nameOf, progressOf, styleOf } from './story';
 import type { Step, Story } from './types';
 
 const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
@@ -199,7 +199,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
                     : page === 'account' && account !== undefined ? <AccountPage key={account?.id} account={account} signIn={signIn} signOut={() => { void leave(); }} showPlans={() => go('plans')} deleted={() => setGone(true)} />
                     : page === 'sample' ? <Sample use={() => { draft?.update(s => ({ ...applyIdea(s, SAMPLE), format: 'comic' })); go('start'); }} />
                         : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} open={open} create={() => go('start')} deleted={drop} />
-                            : (page === 'people' || page === 'styles') && draft && account !== undefined ? <Shelf key={draft.id} page={page} draft={draft} account={account} done={() => go('start')} />
+                            : (page === 'people' || page === 'styles') && draft && account !== undefined ? <Shelf key={draft.id} page={page} draft={draft} account={account} providers={providers} done={() => go('start')} />
                                 : page === 'start' && draft && account !== undefined ? <Home key={draft.id} draft={draft} account={account} providers={providers} begin={begin} open={open} signIn={signIn} go={go} />
                                     : inComic && session && account !== undefined ? <Open key={session.id} page={page} session={session} account={account} providers={providers} go={go} signIn={signIn} keepTab={keepTab} others={tabs.filter(t => t.id !== session.id)} openTab={openTab} showAll={() => go('mine')} />
                                         : <main aria-busy="true"><p role="status">Opening your Studio</p></main>}
@@ -220,7 +220,7 @@ const ConfirmStrip: React.FC<{ account: Account }> = ({ account }) => {
 };
 
 /** Everyone drawn so far, or every picture style, to put into the new comic */
-const Shelf: React.FC<{ page: 'people' | 'styles'; draft: Session; account: Account | null; done: () => void }> = ({ page, draft, account, done }) => {
+const Shelf: React.FC<{ page: 'people' | 'styles'; draft: Session; account: Account | null; providers: Providers | null; done: () => void }> = ({ page, draft, account, providers, done }) => {
     const view = useSyncExternalStore(draft.subscribe, draft.getView);
     const { cast, artStyle } = view.story;
     const names = cast.map(c => c.name || 'someone').join(', ');
@@ -229,12 +229,13 @@ const Shelf: React.FC<{ page: 'people' | 'styles'; draft: Session; account: Acco
             <div className="intro"><h1 className="display small">Characters</h1><p>Pick who should be in the new story: someone you have drawn before, or a public person from history or today.</p></div>
             {cast.length > 0 && <div className="picked"><p>In the new story: {names}</p><button type="button" className="btn main" onClick={done}>Go on with the new story</button></div>}
             <Characters session={draft} view={view} account={account} everyone empty={!cast.length && <p>None of your own yet. They show up here as soon as a cast is drawn in one of your stories.</p>} />
-            <PublicPeople session={draft} view={view} everyone />
+            <PublicPeople session={draft} view={view} providers={providers} everyone />
         </main>
     ) : (
         <main>
             <div className="intro"><h1 className="display small">Styles</h1><p>The same scene, drawn by the app in each style.</p></div>
-            <div className="picked"><p>For the new story: {artStyle}</p><button type="button" className="btn main" onClick={done}>Go on with the new story</button></div>
+            <div className="picked"><p>For the new story: {styleOf(view.story)}</p><button type="button" className="btn main" onClick={done}>Go on with the new story</button></div>
+            {isSatire(view.story) && <SatireNote story={view.story} />}
             <StyleGallery value={artStyle} onPick={style => draft.update(s => ({ ...s, artStyle: style }))} />
         </main>
     );

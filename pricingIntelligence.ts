@@ -4,6 +4,7 @@ export const PROFIT_MARGIN_MULTIPLIER = 2.0; // 100% markup to cover infrastruct
 export const AI_MODELS = {
     // Image Models (Cost per image in USD)
     'gemini-2.5-flash-image': { type: 'image', costUsd: 0.03 },
+    'gemini-nano-banana-3': { type: 'image', costUsd: 0.047 }, // measured 2027-01-01 at 1K, thinking included
     'dall-e-3': { type: 'image', costUsd: 0.04 },
     'flux-3.1-image': { type: 'image', costUsd: 0.024 }, // fast mode, 2 megapixels
     'gpt-image-2.6-flare': { type: 'image', costUsd: 0.06 }, // estimate: OpenAI bills by token, not by picture

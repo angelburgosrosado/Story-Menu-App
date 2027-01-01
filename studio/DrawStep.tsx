@@ -8,7 +8,7 @@ import { comicPages, titleOnPage } from './pages';
 import { PanelSettings, Tools } from './PanelSettings';
 import { Problem, ScreenProps } from './parts';
 import { Sketch } from './Sketch';
-import { changePanel, COVERS, coversOf, describePlan, fromChildPhoto, isCover, letteringOf, newPicture, placeByHand, planChanged } from './story';
+import { isSatire, changePanel, COVERS, coversOf, describePlan, fromChildPhoto, isCover, letteringOf, newPicture, placeByHand, planChanged } from './story';
 import type { CoverKind, Panel } from './types';
 
 const ZOOMS = [50, 75, 100, 125, 150, 200];
@@ -48,7 +48,7 @@ export const DrawStep: React.FC<ScreenProps> = ({ session, view, account, provid
     const name = (p: Panel) => isCover(p.id) ? COVERS[p.id] : `Panel ${story.panels.indexOf(p) + 1}`;
 
     // Their drawing goes back to a photo of a child, so it is not sent along
-    const unseen = providers && !minorsAllowed(providers, 'image') ? story.cast.filter(m => m.sheet && panel.characters.some(c => c.id === m.id) && fromChildPhoto(story, m)) : [];
+    const unseen = providers && (isSatire(story) || !minorsAllowed(providers, 'image')) ? story.cast.filter(m => m.sheet && panel.characters.some(c => c.id === m.id) && fromChildPhoto(story, m)) : [];
 
     const art = (p: Panel) => p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" />;
     const tag = (p: Panel) => drawing(p) ? 'Drawing' : planChanged(story, p) ? 'Plan changed' : p.kept ? 'Kept' : '';

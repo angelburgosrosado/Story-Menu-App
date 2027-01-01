@@ -68,7 +68,7 @@ export const ProsePage: React.FC<Props> = ({ story, load, inside, children }) =>
             : <p key={b.id} dir="auto" className={b.kind === 'line' ? 'pp-line' : b === first && b === blocks[0] ? 'pp-first' : undefined}>{b.text}</p>;
 
     return (
-        <div ref={page} className={`prose-page ${pictureBook ? 'is-book' : ''} ${inside ? 'is-inside' : ''}`} data-night={night || undefined} style={{ ...titleFont(titleStyle), '--size': `${size}px` } as React.CSSProperties}>
+        <div ref={page} className={`prose-page ${pictureBook ? 'is-book' : ''} ${inside ? 'is-inside' : ''} ${realPeople ? 'has-real' : ''}`} data-night={night || undefined} style={{ ...titleFont(titleStyle), '--size': `${size}px` } as React.CSSProperties}>
             <header className={`pp-cover ${story.front ? '' : 'is-plain'}`}>
                 {story.front && <StoredPicture load={load} id={story.front.picture} alt={story.front.description} />}
                 <div><h1 dir="auto">{story.title || 'A story'}</h1>{story.front?.line && <p dir="auto">{story.front.line}</p>}</div>

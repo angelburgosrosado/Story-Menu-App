@@ -39,7 +39,7 @@ vi.mock('@google/genai', async (original) => ({
 const SETTINGS = [
     'OPENAI_API_KEY', 'BFL_API_KEY', 'ANTHROPIC_API_KEY', 'ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID', 'GEMINI_API_KEY', 'API_KEY', 'LEONARDO_API_KEY',
     'AI_TEXT_PROVIDER', 'AI_IMAGE_PROVIDER', 'AI_SPEECH_PROVIDER', 'AI_MINORS_PHOTOS_OK', 'OPENAI_TEXT_MODEL', 'OPENAI_IMAGE_MODEL', 'ANTHROPIC_TEXT_MODEL',
-    'OPENAI_SPEECH_MODEL', 'OPENAI_VOICE',
+    'OPENAI_SPEECH_MODEL', 'OPENAI_VOICE', 'VERCEL_ENV', 'AI_GOOGLE_LIVE',
 ];
 const before = Object.fromEntries(SETTINGS.map(name => [name, process.env[name]]));
 const setup = (settings: Record<string, string>) => {
@@ -162,6 +162,18 @@ describe('who does the work', () => {
         expect(image.openai.minorsPhotos.allowed).toBe(true);
         expect(image.google.minorsPhotos.allowed).toBe(false); // even though someone listed it
         expect(list.text.map((p: any) => p.id)).toEqual(['openai', 'anthropic', 'google']);
+    });
+
+    it('leaves Google alone on the live site until the owner says it is 18+, even when someone brings their own key', async () => {
+        const google = async () => JSON.parse(await (await realFetch(`${base}/api/ai/providers`, { headers: { 'x-gemini-key': 'own' } })).text()).text.find((p: any) => p.id === 'google').configured;
+        setup({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'sk-test', VERCEL_ENV: 'production' });
+        expect(await google()).toBe(false);
+        expect((await send('/api/ai/image', { type: 'panel', prompt: 'A cat', provider: 'google' })).status).toBe(503);
+        expect(generateContent).not.toHaveBeenCalled();
+        process.env.VERCEL_ENV = 'preview';
+        expect(await google()).toBe(true);
+        setup({ GEMINI_API_KEY: 'g', VERCEL_ENV: 'production', AI_GOOGLE_LIVE: 'yes' });
+        expect(await google()).toBe(true);
     });
 
     it('reads aloud with ElevenLabs in the sound format the player expects', async () => {

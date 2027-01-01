@@ -1097,7 +1097,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
                                         onClick={() => {
                                             setEditingLanguage({
                                                 code: '', slug: '', displayName: '', nativeName: '', direction: 'ltr',
-                                                status: 'Active', visibleInStudio: true, visibleInKidStory: true,
+                                                status: 'Active', visibleInStudio: true,
                                                 visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: true,
                                                 supportsBilingual: true, supportsNarration: true, supportsTranslation: true,
                                                 internalTestingOnly: false, educationalNotes: '', sortOrder: 99, featured: false
@@ -1232,7 +1232,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ isOpen, onClose 
                                                 displayName: '', slug: '', providerId: 'elevenlabs-voice-sim', modelId: 'eleven_monolingual_v1',
                                                 languageCodes: ['en-US'], primaryLanguageCode: 'en-US', accentLabel: '', toneLabel: '',
                                                 ageDescriptor: 'Adult', narratorSuitability: true, childSafe: true, classroomSafe: true,
-                                                supportsBilingualWorkflows: false, visibleInStudio: true, visibleInKidStory: true,
+                                                supportsBilingualWorkflows: false, visibleInStudio: true,
                                                 visibleInComicStudio: true, visibleInTeacherFlow: true, visibleInHomeschool: true,
                                                 internalTestingOnly: false, status: 'Active', featured: false, sortOrder: 99
                                             });

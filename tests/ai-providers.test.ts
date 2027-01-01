@@ -103,8 +103,8 @@ describe('who does the work', () => {
     it('writes with Claude when it is the chosen default', async () => {
         setup({ OPENAI_API_KEY: 'sk-test', ANTHROPIC_API_KEY: 'ant-test', AI_TEXT_PROVIDER: 'anthropic' });
         answer = () => json({ id: 'm', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'A better tale' }], usage: { input_tokens: 1, output_tokens: 1 } });
-        const res = await send('/api/ai/enhance-kid-story', { rawText: 'a dog flew' });
-        expect(await res.json()).toEqual({ enhancedStory: 'A better tale' });
+        const res = await send('/api/ai/suggest', { fieldName: 'Plot', currentValue: 'a dog flew' });
+        expect(await res.json()).toEqual({ suggestion: 'A better tale' });
         expect(calls).toHaveLength(1);
         expect(calls[0].url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages/);
         expect(calls[0].headers.authorization).toBe('Bearer ant-test');
@@ -348,24 +348,16 @@ describe("photos of children", () => {
     const kidPhoto = JPEG.slice(0, 4) + 'A'.repeat(400);
     const kidPage = { type: 'story', selectedGenre: 'High Fantasy', beat: { scene: 'HERO waves' }, heroVisuals: `A young child whose appearance is defined by this photo: ${kidPhoto}` };
 
-    it('from kids mode are left out when no service is approved, and the page is still drawn', async () => {
-        setup({ GEMINI_API_KEY: 'g' });
+    // The earlier kids mode did this, and a copy of it can still be open in a browser
+    it.each(['', 'openai'])('pasted into a description are always left out, and the page is still drawn (approved: "%s")', async approved => {
+        setup({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'sk-test', AI_TEXT_PROVIDER: 'google', AI_IMAGE_PROVIDER: 'google', AI_MINORS_PHOTOS_OK: approved });
         generateContent.mockResolvedValue({ text: '{"caption":"c","scene":"s","focus_char":"hero"}', candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: PNG } }] } }] });
         const drawn = await send('/api/gemini/image', kidPage);
         expect(drawn.status).toBe(200);
         expect((await send('/api/gemini/beat', { pageNum: 1, selectedGenre: 'High Fantasy', heroVisuals: kidPage.heroVisuals, cast: { hero: { look: kidPage.heroVisuals } } })).status).toBe(200);
-        const sent = JSON.stringify(generateContent.mock.calls);
+        const sent = JSON.stringify([generateContent.mock.calls, calls]);
         expect(sent).toContain('A young child');
         expect(sent).not.toContain('A'.repeat(50));
-    });
-
-    it('from kids mode go to the approved service as a picture, never as text', async () => {
-        setup({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'sk-test', AI_MINORS_PHOTOS_OK: 'openai' });
-        answer = () => json({ data: [{ b64_json: JPEG }] });
-        expect((await send('/api/gemini/image', { ...kidPage, provider: 'gemini' })).status).toBe(200);
-        expect(generateContent).not.toHaveBeenCalled();
-        expect(calls[0].body.images).toEqual([{ image_url: `data:image/jpeg;base64,${kidPhoto}` }]);
-        expect(calls[0].body.prompt).not.toContain('A'.repeat(50));
     });
 });
 

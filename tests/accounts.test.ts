@@ -84,6 +84,15 @@ describe('tokens', () => {
 });
 
 describe('the first start', () => {
+    it('takes the kids mode format out of lists that already have it', async () => {
+        const { SCHEMA } = await import('../db/schema');
+        await sql(`INSERT INTO starting_formats (id, slug, title) VALUES ('format-kid-story', 'kid-story', 'Kid Story')`);
+        await sql(`UPDATE story_goals SET related_formats = '["comic", "kid-story"]' WHERE id = 'goal-fluency'`);
+        await sql(SCHEMA.slice(SCHEMA.indexOf('-- Kids mode is gone')));
+        expect((await sql(`SELECT 1 FROM starting_formats WHERE slug = 'kid-story'`)).rowCount).toBe(0);
+        expect((await sql(`SELECT related_formats FROM story_goals WHERE id = 'goal-fluency'`)).rows).toEqual([{ related_formats: ['comic'] }]);
+        await sql(`UPDATE story_goals SET related_formats = '["bilingual-story"]' WHERE id = 'goal-fluency'`);
+    });
     it('fills the choice lists', async () => {
         const { DEFAULT_GOALS, DEFAULT_FORMATS, DEFAULT_PERSONAS, DEFAULT_VOICES } = await import('../admin-constants');
         for (const [path, list] of [['goals', DEFAULT_GOALS], ['formats', DEFAULT_FORMATS], ['personas', DEFAULT_PERSONAS]] as const) {

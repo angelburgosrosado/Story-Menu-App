@@ -54,7 +54,11 @@ export const COLORS: Record<string, string> = {
 export const GENRES = ['Adventure', 'Superhero', 'Mystery', 'Science fiction', 'Fantasy', 'Spooky', 'Comedy', 'History', 'Everyday life', 'After the end', 'True story'];
 export const MOODS = ['Action-packed', 'Funny', 'Warm and wholesome', 'Thoughtful', 'Dramatic', 'Mysterious', 'Quippy'];
 export const READERS: Record<string, string> = {
-    'Young children': 'Young children, simple short sentences.', 'Older children': 'Children of 8 to 12.', 'Teenagers': 'Teenagers.', 'Grown-ups': 'Grown-ups.',
+    'Teenagers': 'Teenagers.', 'Grown-ups': 'Grown-ups.',
+};
+/** No longer offered. Stories that were made for them keep their choice until it is changed. */
+export const OLD_READERS: Record<string, string> = {
+    'Young children': 'Young children, simple short sentences.', 'Older children': 'Children of 8 to 12.',
 };
 
 /** Styles that only work in their own colors, so the color choice does not apply to them */
@@ -72,7 +76,7 @@ export const artDirection = ({ artStyle, colors }: Pick<Story, 'artStyle' | 'col
 };
 /** Who the story is for. The rule about children comes first, so nothing can push it out. */
 export const audienceFor = ({ cast, readers }: Pick<Story, 'cast' | 'readers'>): string =>
-    [cast.some(c => c.under18) && 'Some characters are children, so keep every scene safe and wholesome.', readers && READERS[readers]].filter(Boolean).join(' ');
+    [cast.some(c => c.under18) && 'Some characters are children, so keep every scene safe and wholesome.', readers && { ...OLD_READERS, ...READERS }[readers]].filter(Boolean).join(' ');
 
 export const PANEL_COUNTS = [4, 6, 8, 12, 16, 24];
 /** How long a short story can be, and how many pictures go in it besides the cover */

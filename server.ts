@@ -1134,18 +1134,16 @@ Sitemap: https://storymenu.app/sitemap.xml`
     /** Both the current address and the older one */
     const aiPaths = (name: string) => [`/api/ai/${name}`, `/api/gemini/${name}`];
 
-    // Kids mode pastes the child's photo into the hero's written description. It must never travel as text.
+    // The kids mode that is gone pasted a child's photo into the written descriptions. Nothing asks who is in such a photo,
+    // so it is always taken out.
     app.use(['/api/ai', '/api/gemini'], (req: any, _res: any, next: any) => {
         const body = req.body;
         if (body && typeof body === 'object') {
             for (const field of ['heroVisuals', 'friendVisuals', 'villainVisuals']) {
-                const { text, photo } = takePhotoOutOfText(body[field]);
-                if (!photo) continue;
-                body[field] = text;
-                if (field === 'heroVisuals') req.kidPhoto = photo;
+                if (body[field]) body[field] = takePhotoOutOfText(body[field]);
             }
             for (const member of Object.values(body.cast && !Array.isArray(body.cast) ? body.cast : {}) as any[]) {
-                if (member?.look) member.look = takePhotoOutOfText(member.look).text;
+                if (member?.look) member.look = takePhotoOutOfText(member.look);
             }
         }
         next();
@@ -1547,27 +1545,6 @@ Rules:
             return res.json({ suggestion: await suggest(promptField) });
     }));
 
-    app.post(aiPaths('enhance-kid-story'), aiGenerationLimiter, aiHandler('Story enhancement', async (req, res) => {
-        const { rawText, provider } = req.body;
-        if (!rawText) return res.status(400).json({ error: "Missing rawText" });
-        const ctx = aiContext(req, 'beat', await getUserTier(req.verifiedEmail));
-        await chargeFor(req, 'text', { provider }, ctx, 500);
-
-            const promptField = `
-You are a creative writing coach for children. The user has dictated a story idea using speech-to-text, which might contain grammatical errors, run-on sentences, or disjointed thoughts.
-
-Raw Dictation: "${rawText}"
-
-Your task:
-1. Fix grammar and clarify the narrative.
-2. Enhance the story to be imaginative and cohesive, but keep it in the voice of a young author.
-3. Incentivize the kid by making the story sound epic and structured, showing them how their raw thoughts can turn into a real story!
-4. Return ONLY the final enhanced story paragraph, no introductory text, no quotes. Make it a few sentences long (max 50 words).
-`;
-
-            const { text } = logged(req, await writeText({ prompt: promptField }, { provider }, ctx));
-            return res.json({ enhancedStory: text });
-    }));
  
     interface CharacterIdentitySchema {
       actor_id: string;
@@ -1830,17 +1807,6 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
         const ctx = aiContext(req, type === 'cover' || type === 'back_cover' ? 'cover-art' : 'scene-panel', userTier);
         const choice: Choice = { provider, containsMinors: req.body.containsMinors === true };
         const references: Reference[] = [];
-
-        // Kids mode sends the child's own photo. It goes to an approved service or it goes nowhere.
-        if (req.kidPhoto) {
-            try {
-                chooseProvider('image', { containsMinors: true }, ctx);
-                Object.assign(choice, { provider: undefined, containsMinors: true });
-                references.push({ label: 'REFERENCE [HERO, a child, photo to redraw in the art style]', ...toPicture(req.kidPhoto) });
-            } catch {
-                console.warn("[ai] No service is approved for children's photos, so this page is drawn from the description only.");
-            }
-        }
 
         // Leonardo, LlamaGen and ComfyUI have their own code below, and none is approved for children's photos
         const ownCode = choice.provider === 'llamagen' || choice.provider === 'comfyui' || (choice.provider === 'leonardo' && !!process.env.LEONARDO_API_KEY);

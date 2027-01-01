@@ -44,7 +44,7 @@ router.post('/voices', async (req, res): Promise<any> => {
         ageDescriptor: body.ageDescriptor || 'Adult', narratorSuitability: body.narratorSuitability ?? true,
         childSafe: body.childSafe ?? true, classroomSafe: body.classroomSafe ?? true,
         supportsBilingualWorkflows: body.supportsBilingualWorkflows ?? false,
-        visibleInStudio: body.visibleInStudio ?? true, visibleInKidStory: body.visibleInKidStory ?? true,
+        visibleInStudio: body.visibleInStudio ?? true,
         visibleInComicStudio: body.visibleInComicStudio ?? true, visibleInTeacherFlow: body.visibleInTeacherFlow ?? true,
         visibleInHomeschool: body.visibleInHomeschool ?? true, internalTestingOnly: body.internalTestingOnly ?? false,
         status: body.status || 'Active', featured: body.featured ?? false, sortOrder: body.sortOrder ?? 99
@@ -56,9 +56,9 @@ router.post('/voices', async (req, res): Promise<any> => {
     const pool = getDbPool();
     try {
         await pool.query(
-            `INSERT INTO voices (id, slug, displayName, providerId, modelId, languageCodes, primaryLanguageCode, accentLabel, toneLabel, ageDescriptor, narratorSuitability, childSafe, classroomSafe, supportsBilingualWorkflows, visibleInStudio, visibleInKidStory, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, internalTestingOnly, status, featured, sortOrder)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
-            [data.id, data.slug, data.displayName, data.providerId, data.modelId, JSON.stringify(data.languageCodes), data.primaryLanguageCode, data.accentLabel, data.toneLabel, data.ageDescriptor, data.narratorSuitability, data.childSafe, data.classroomSafe, data.supportsBilingualWorkflows, data.visibleInStudio, data.visibleInKidStory, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.internalTestingOnly, data.status, data.featured, data.sortOrder]
+            `INSERT INTO voices (id, slug, displayName, providerId, modelId, languageCodes, primaryLanguageCode, accentLabel, toneLabel, ageDescriptor, narratorSuitability, childSafe, classroomSafe, supportsBilingualWorkflows, visibleInStudio, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, internalTestingOnly, status, featured, sortOrder)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
+            [data.id, data.slug, data.displayName, data.providerId, data.modelId, JSON.stringify(data.languageCodes), data.primaryLanguageCode, data.accentLabel, data.toneLabel, data.ageDescriptor, data.narratorSuitability, data.childSafe, data.classroomSafe, data.supportsBilingualWorkflows, data.visibleInStudio, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.internalTestingOnly, data.status, data.featured, data.sortOrder]
         );
         return res.json(data);
     } catch (e: any) {
@@ -208,7 +208,7 @@ router.post('/languages', async (req, res): Promise<any> => {
         id, code: body.code, slug: body.slug || body.displayName.toLowerCase().replace(/[^a-z0-9]/g, '-'),
         displayName: body.displayName, nativeName: body.nativeName, direction: body.direction || 'ltr',
         status: body.status || 'Active', visibleInStudio: body.visibleInStudio ?? true,
-        visibleInKidStory: body.visibleInKidStory ?? true, visibleInComicStudio: body.visibleInComicStudio ?? true,
+        visibleInComicStudio: body.visibleInComicStudio ?? true,
         visibleInTeacherFlow: body.visibleInTeacherFlow ?? true, visibleInHomeschool: body.visibleInHomeschool ?? true,
         supportsBilingual: body.supportsBilingual ?? true, supportsNarration: body.supportsNarration ?? true,
         supportsTranslation: body.supportsTranslation ?? true, internalTestingOnly: body.internalTestingOnly ?? false,
@@ -221,9 +221,9 @@ router.post('/languages', async (req, res): Promise<any> => {
     const pool = getDbPool();
     try {
         await pool.query(
-            `INSERT INTO languages (id, code, slug, displayName, nativeName, direction, status, visibleInStudio, visibleInKidStory, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, supportsBilingual, supportsNarration, supportsTranslation, internalTestingOnly, educationalNotes, sortOrder, featured)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
-            [data.id, data.code, data.slug, data.displayName, data.nativeName, data.direction, data.status, data.visibleInStudio, data.visibleInKidStory, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.supportsBilingual, data.supportsNarration, data.supportsTranslation, data.internalTestingOnly, data.educationalNotes, data.sortOrder, data.featured]
+            `INSERT INTO languages (id, code, slug, displayName, nativeName, direction, status, visibleInStudio, visibleInComicStudio, visibleInTeacherFlow, visibleInHomeschool, supportsBilingual, supportsNarration, supportsTranslation, internalTestingOnly, educationalNotes, sortOrder, featured)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+            [data.id, data.code, data.slug, data.displayName, data.nativeName, data.direction, data.status, data.visibleInStudio, data.visibleInComicStudio, data.visibleInTeacherFlow, data.visibleInHomeschool, data.supportsBilingual, data.supportsNarration, data.supportsTranslation, data.internalTestingOnly, data.educationalNotes, data.sortOrder, data.featured]
         );
         return res.json(data);
     } catch (e: any) {

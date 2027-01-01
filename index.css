@@ -127,30 +127,3 @@ body {
   animation: typewriter 1s steps(40, end) forwards, blink-caret .75s step-end infinite;
 }
 
-/* Print Styles for Kid Storymaker */
-@media print {
-  /* Hide UI elements */
-  body { background-color: white !important; color: black !important; }
-  .no-print { display: none !important; }
-  
-  /* Ensure book layout fills the page nicely */
-  .print-book-container {
-    width: 100% !important;
-    height: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  
-  /* Make images break properly across pages */
-  .print-page {
-    page-break-after: always;
-    break-after: page;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-  }
-}

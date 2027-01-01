@@ -117,8 +117,8 @@ export const addLastPage = async (doc: jsPDF, w: number, h: number, { title, lan
         ctx.direction = rtl ? 'rtl' : 'ltr';
         ctx.textAlign = rtl ? 'right' : 'left';
         ctx.fillStyle = '#FFFFFF';
-        const fits = fitWords(ctx, note, s => `400 ${s}px ${PLAIN}`, width, w * 0.08, w * 0.028, 1.35, 9);
-        fits.lines.forEach((line, i) => ctx.fillText(line, from, h * 0.895 - (fits.lines.length - i - 0.5) * fits.size * 1.35));
+        const fits = fitWords(ctx, note, s => `400 ${s}px ${PLAIN}`, width, h * 0.045, w * 0.0195, 1.35, 8);
+        fits.lines.forEach((line, i) => ctx.fillText(line, from, h * 0.904 - (fits.lines.length - i - 0.5) * fits.size * 1.35));
     }
     ctx.direction = 'ltr';
     ctx.textAlign = 'left';

@@ -170,7 +170,7 @@
 .studio .tool:disabled { color: #A3ABC0; background: none; cursor: not-allowed; }
 .studio .tool.small { width: 36px; height: 36px; color: var(--muted); }
 .studio .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
-.studio :is(.field, .where, .line) :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--round); background: var(--well); font-weight: 400; }
+.studio :is(.field, .where, .line, .find-people) :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--round); background: var(--well); font-weight: 400; }
 .studio :is(.field, .where, .line) select { padding-right: 6px; text-overflow: ellipsis; }
 .studio .field textarea { resize: vertical; }
 .studio ::placeholder { color: var(--hint); opacity: 1; }
@@ -375,7 +375,7 @@
 .studio .characters .portrait img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 10%; }
 
 .studio .find-people { display: flex; flex-wrap: wrap; gap: 10px 14px; width: 100%; }
-.studio .find-people input { flex: 1 1 220px; max-width: 340px; }
+.studio .find-people input { flex: 1 1 220px; width: auto; max-width: 340px; }
 .studio .find-people .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .studio .library li { flex-basis: 164px; }
 .studio .library .tile > .portrait { height: auto; aspect-ratio: 1; }

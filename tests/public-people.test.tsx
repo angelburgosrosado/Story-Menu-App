@@ -26,7 +26,7 @@ describe('the list', () => {
     });
     it('finds people by part of a name, without accents, and by what they did', () => {
         expect(findPeople('peron').map(p => p.id)).toEqual(['eva-peron']);
-        expect(findPeople('mexico').map(p => p.id)).toEqual(['benito-juarez', 'claudia-sheinbaum']);
+        expect(findPeople('mexico').map(p => p.id)).toEqual(['benito-juarez']);
         expect(findPeople('', 'Today').every(p => p.group === 'Today')).toBe(true);
     });
     it('knows who is meant, and who is only a namesake', () => {

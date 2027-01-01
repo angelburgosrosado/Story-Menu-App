@@ -44,6 +44,15 @@
 .prose-page .pp-words p.pp-line { max-width: var(--line-width); margin-block: 1.1em; text-indent: 0; text-align: var(--title-align); letter-spacing: var(--title-space); text-wrap: balance; font: var(--title-weight) calc(clamp(34px, 9cqw, 64px) * var(--title-size)) / 1.1 var(--title); }
 
 .prose-page .pp-end { max-width: calc(38 * var(--size) + 48px); margin: 0 auto; padding: 36px 24px 72px; font: 400 16px/1.5 var(--plain); color: var(--soft); display: grid; gap: 14px; justify-items: start; }
+.prose-page .pp-end button { min-height: 48px; padding: 0 22px; border: 0; border-radius: 8px; background: #FFD21F; color: #161A2B; font: 700 16px/1 var(--plain); cursor: pointer; }
+.prose-page .pp-end button:hover { background: #FFDF5E; }
+.prose-page .pp-end button:focus-visible { outline: 2px solid #1C8FC4; outline-offset: 2px; }
+.prose-page .credit-line p { margin: 0; color: var(--words); }
+.prose-page .credit-line ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.prose-page .credit-line li { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; overflow-wrap: anywhere; }
+.prose-page .share-story { display: grid; gap: 8px; justify-items: start; }
+.prose-page .share-story nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.prose-page .share-story nav a { display: inline-flex; align-items: center; min-height: 44px; }
 .prose-page .pp-end a { color: var(--words); font-weight: 600; text-decoration: underline; }
 
 @container (min-width: 900px) {

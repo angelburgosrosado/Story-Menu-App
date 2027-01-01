@@ -2,6 +2,7 @@ import type { Account } from './account';
 import { makePdf } from './exportPdf';
 import { findHeads } from './make';
 import type { Session } from './session';
+import { publicCredit } from './credit';
 import { coversOf, isShortStory, letteringOf, publicStory, readable, titleOf, wordsOf } from './story';
 import type { CoverKind } from './types';
 
@@ -45,12 +46,14 @@ export const saveCards = (session: Session, cards: Blob[]) => session.run('cards
     save(await zip(files.map(file => ({ name: file.name, data: file }))), `${title} cards`, 'zip');
 });
 
-/** Makes the finished part of the comic or the short story into a PDF and hands it to the browser. Problems show up under "pdf". */
-export const downloadPdf = (session: Session, account: Account | null) => session.run('pdf', async () => {
+/** Makes the finished part of the comic or the short story into a PDF and hands it to the browser. Problems show up under "pdf".
+ *  The reading link goes in unless the maker said no. A button with no choice beside it (`asked` is off) never turns the link on by itself. */
+export const downloadPdf = (session: Session, account: Account | null, asked = false) => session.run('pdf', async () => {
+    const link = account && session.story.pdfLink !== false && (asked || session.getView().shareToken) ? await session.readingLink() : undefined;
     if (isShortStory(session.story)) {
         const story = publicStory(session.story);
         const make = story.prose!.pictureBook ? (await import('./bookPdf')).makeBookPdf : (await import('./prosePdf')).makeProsePdf;
-        return save(await make(story, pictureOf(session)), story.title || 'story');
+        return save(await make(story, pictureOf(session), link), story.title || 'story');
     }
     if (account) await findHeads(session);
     const { story } = session;
@@ -69,5 +72,5 @@ export const downloadPdf = (session: Session, account: Account | null) => sessio
         if (!picture) throw new Error('One of the covers is still on another device. Open the comic there and try again.');
         return { picture, line: wordsOf(story, covers[kind]).caption };
     };
-    save(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }), titleOf(story) || 'comic');
+    save(await makePdf(titleOf(story), panels, await coverFor('front'), await coverFor('back'), choice && { ...choice, language: story.readIn }, { language: story.readIn, link, credit: publicCredit(story.credit) }), titleOf(story) || 'comic');
 });

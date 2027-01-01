@@ -1,4 +1,4 @@
-/** The dashboard: say what happens, choose how it looks, and start. Everything here fills in a draft that becomes the story or the comic. */
+/** The start page: say what happens, choose how it looks, and start. Everything here fills in a draft that becomes the story or the comic. */
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Account, refreshAccount } from './account';
 import { getChoices, Job, Providers, setChoice } from './api';
@@ -6,11 +6,11 @@ import { Characters } from './Characters';
 import { ComicCard, useComics } from './comics';
 import { applyIdea, Idea, IDEAS, SAMPLE } from './ideas';
 import { findCast, minorsAllowed, suggestCast } from './make';
-import { StoryOptions, StylePicker } from './Options';
+import { styleArt, StoryOptions, StyleStrip } from './Options';
 import { Problem } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
 import type { Session } from './session';
-import { inFormat, maySend, isShortStory, formatOf, lengthId, lengthsOf, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
+import { ART_STYLES, inFormat, maySend, isShortStory, formatOf, lengthId, lengthsOf, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded } from './story';
 import { picturePrice } from './price';
 import type { Step, StoryLength } from './types';
 
@@ -27,6 +27,12 @@ const Service: React.FC<{ job: Job; label: string; providers: Providers | null; 
     );
 };
 
+const KINDS = [
+    { id: 'story', name: 'Short story', about: 'Words to read, with pictures between them', art: '/studio/kinds/story.webp' },
+    { id: 'picture-book', name: 'Picture book', about: 'A picture on every page, and a few words', art: '/studio/kinds/book.webp' },
+    { id: 'comic', name: 'Comic', about: 'Drawn panels with speech bubbles', art: '/studio/kinds/comic.webp' },
+] as const;
+
 interface Props {
     draft: Session;
     account: Account | null;
@@ -35,15 +41,18 @@ interface Props {
     begin: (step: Step) => void;
     open: (id: string) => void;
     signIn: () => void;
-    showAll: () => void;
+    go: (page: 'mine' | 'people' | 'styles') => void;
 }
 
-export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, signIn, showAll }) => {
+export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, signIn, go }) => {
     const view = useSyncExternalStore(draft.subscribe, draft.getView);
     const { story, busy, errors } = view;
     const { note, picker } = usePhotoPicker(draft, story);
     const { items } = useComics(account);
     const [, redraw] = useState(0);
+    const [more, setMore] = useState(false);
+    const options = useRef<HTMLElement>(null);
+    useEffect(() => { if (more) options.current?.scrollIntoView({ block: 'nearest' }); }, [more]);
     const top = useRef<HTMLElement>(null);
     useEffect(() => { void refreshAccount(); }, []);
 
@@ -74,42 +83,69 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
     const prose = isShortStory(story);
     const set = (change: Partial<typeof story>) => draft.update(s => ({ ...s, ...change }));
 
+    const sizes = lengthsOf(story), size = sizes[lengthId(story)];
     return (
-        <main ref={top} className="desk">
-            <div className="work">
-                <section className="stack maker" aria-label="New story">
-                    <h1 className="display">New story</h1>
-                    <label className="field">What happens in it?
-                        <textarea rows={3} maxLength={4000} value={story.premise} placeholder={SAMPLE.premise} onChange={e => set({ premise: e.target.value })} />
-                    </label>
+        <main ref={top} className="new-story">
+            <section className="stage" aria-label="New story">
+                <div className="stage-words">
+                    <h1 className="display" id="what-happens">What happens?</h1>
+                    <textarea aria-labelledby="what-happens" rows={4} dir="auto" maxLength={4000} value={story.premise} placeholder={SAMPLE.premise} onChange={e => set({ premise: e.target.value })} />
                     {hasCast && <p className="with"><span>With {story.cast.map(c => c.name || 'someone').join(', ')}{story.places[0]?.name && `, at ${story.places[0].name}`}.</span>
                         <button type="button" className="link" onClick={() => set({ title: '', cast: [], places: [] })}>Choose someone else</button></p>}
-                    <div className="formats" role="group" aria-label="Tell it as">
-                        <button type="button" aria-pressed={formatOf(story) === 'story'} onClick={() => draft.update(s => inFormat(s, 'story'))}><ReadIcon /><span><strong>Short story</strong><span>Words to read, with pictures between them</span></span></button>
-                        <button type="button" aria-pressed={formatOf(story) === 'picture-book'} onClick={() => draft.update(s => inFormat(s, 'picture-book'))}><BookIcon /><span><strong>Picture book</strong><span>A picture on every page, and a few words</span></span></button>
-                        <button type="button" aria-pressed={!prose} onClick={() => draft.update(s => inFormat(s, 'comic'))}><PageIcon panels={6} /><span><strong>Comic</strong><span>Drawn panels with speech bubbles</span></span></button>
+                    <div className="buttons">
+                        {picker(story.photos.length ? 'Add more photos' : 'Add photos', '')}
+                        <button type="button" className="btn" onClick={() => go('people')}>Add a character</button>
                     </div>
-                    <div className={`lengths ${prose ? 'of-three' : ''}`} role="group" aria-label="Length">
-                        {prose ? (Object.entries(lengthsOf(story)) as [StoryLength, ReturnType<typeof lengthsOf>[StoryLength]][]).map(([id, size]) => (
-                            <button key={id} type="button" aria-pressed={lengthId(story) === id} onClick={() => set({ length: id })}>
-                                <span><strong>{size.name}</strong><span>{story.pictureBook ? `About ${size.words} words` : `${size.words.toLocaleString('en-US')} words, ${size.pictures} pictures`}</span><span>{picturesNeeded({ ...story, length: id }) * price} tokens</span></span>
-                            </button>
-                        )) : PANEL_COUNTS.map(n => (
-                            <button key={n} type="button" aria-pressed={story.panelCount === n} onClick={() => set({ panelCount: n })}>
-                                <PageIcon panels={n} /><span><strong>{n} panels</strong><span>{picturesNeeded({ ...story, panelCount: n }) * price} tokens</span></span>
-                            </button>
-                        ))}
-                        {picker(story.photos.length ? 'Add more photos' : 'Add photos', 'photo-drop')}
+                </div>
+                <div className="stage-art">
+                    <img src={styleArt(story.artStyle)} alt={`A sample picture in the style ${story.artStyle}`} width="640" height="480" />
+                    <div>
+                        <p><strong className="display">{story.artStyle}</strong><button type="button" className="link" onClick={() => go('styles')}>All {Object.keys(ART_STYLES).length} styles</button></p>
+                        <StyleStrip value={story.artStyle} onPick={artStyle => set({ artStyle })} />
                     </div>
-                    <PhotoTray session={draft} story={story} />
-                    {note && <p className="notice" role="status">{note}</p>}
-                    {story.photos.length > 0 && <Under18 session={draft} story={story} />}
-                    {mustDescribe && <p className="notice">Someone in every photo is under 18, so your photos stay on this device and the cast is made from your words.</p>}
-                </section>
-
+                </div>
+            </section>
+            {(story.photos.length > 0 || note) && <section className="stack your-photos" aria-label="Your photos">
+                <PhotoTray session={draft} story={story} />
+                {note && <p className="notice" role="status">{note}</p>}
+                {story.photos.length > 0 && <Under18 session={draft} story={story} />}
+                {mustDescribe && <p className="notice">Someone in every photo is under 18, so your photos stay on this device and the cast is made from your words.</p>}
+            </section>}
+            <div className="kinds" role="group" aria-label="Tell it as">
+                {KINDS.map(k => (
+                    <button key={k.id} type="button" aria-pressed={formatOf(story) === k.id} onClick={() => draft.update(s => inFormat(s, k.id))}>
+                        <img src={k.art} alt="" width="360" height="440" /><span><strong className="display">{k.name}</strong><span>{k.about}</span></span>
+                    </button>
+                ))}
+            </div>
+            {more && <section ref={options} id="story-options" className="stack story-options" aria-label="Mood and language">
+                <fieldset className="choice"><legend>Mood</legend>
+                    <div className="chips">{MOODS.map(mood => <button key={mood} type="button" className="chip" aria-pressed={story.mood === mood} onClick={() => set({ mood: story.mood === mood ? '' : mood })}>{mood}</button>)}</div>
+                </fieldset>
+                <StoryOptions session={draft} view={view} dashboard>
+                    <Service job="image" label="Drawn by" providers={providers} changed={() => redraw(n => n + 1)} />
+                    <Service job="text" label="Written by" providers={providers} changed={() => redraw(n => n + 1)} />
+                </StoryOptions>
+            </section>}
+            <div className="start-bar">
+                <div className="how-long">
+                    <div className="sizes" role="group" aria-label={prose ? 'Length' : 'Length, in panels'}>
+                        {prose ? (Object.keys(sizes) as StoryLength[]).map(id => <button key={id} type="button" aria-pressed={lengthId(story) === id} onClick={() => set({ length: id })}>{sizes[id].name}</button>)
+                            : PANEL_COUNTS.map(n => <button key={n} type="button" aria-label={`${n} panels`} aria-pressed={story.panelCount === n} onClick={() => set({ panelCount: n })}>{n}</button>)}
+                    </div>
+                    <p className="quiet">{!prose ? 'panels' : story.pictureBook ? `About ${size.words} words` : `${size.words.toLocaleString('en-US')} words, ${size.pictures} pictures`}</p>
+                    <button type="button" className="btn" aria-expanded={more} aria-controls="story-options" onClick={() => setMore(!more)}>Mood and language</button>
+                </div>
+                <div className="start">
+                    <Problem error={errors.read} signIn={signIn} />
+                    <p><strong>{pictures * price} tokens</strong><span className="quiet" role="status">{missing || (account ? 'You approve the people first' : 'You’ll sign in first, and this draft stays here')}</span></p>
+                    <button type="button" className="btn main big" disabled={!!missing || reading} onClick={() => { void start(); }}>{reading ? 'Looking through your photos' : `Start the ${nameOf(story)}`}</button>
+                </div>
+            </div>
+            <div className="work">
                 {recent.length > 0 && (
                     <section className="stack">
-                        <div className="heading"><h2>Open a story</h2><button type="button" className="link" onClick={showAll}>All my stories</button></div>
+                        <div className="heading"><h2>Open a story</h2><button type="button" className="link" onClick={() => go('mine')}>All my stories</button></div>
                         <ul className="comics">{recent.map(c => <ComicCard key={c.id} comic={c} open={open} />)}</ul>
                     </section>
                 )}
@@ -126,48 +162,6 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                     </div>
                 </section>
             </div>
-            <aside className="settings" aria-label="Look of the new story">
-                <div className="settings-body">
-                    <h2>Picture style</h2>
-                    <StylePicker value={story.artStyle} onPick={artStyle => set({ artStyle })} />
-                    <fieldset className="choice"><legend>Mood</legend>
-                        <div className="chips">{MOODS.map(mood => <button key={mood} type="button" className="chip" aria-pressed={story.mood === mood} onClick={() => set({ mood: story.mood === mood ? '' : mood })}>{mood}</button>)}</div>
-                    </fieldset>
-                    <StoryOptions session={draft} view={view} dashboard>
-                        <Service job="image" label="Drawn by" providers={providers} changed={() => redraw(n => n + 1)} />
-                        <Service job="text" label="Written by" providers={providers} changed={() => redraw(n => n + 1)} />
-                    </StoryOptions>
-                </div>
-                <div className="settings-foot start">
-                    <Problem error={errors.read} signIn={signIn} />
-                    <p className="cost"><span>About {pictures} pictures</span><strong>{pictures * price} tokens</strong></p>
-                    <button type="button" className="btn main big" disabled={!!missing || reading} onClick={() => { void start(); }}>{reading ? 'Looking through your photos' : `Start the ${nameOf(story)}`}</button>
-                    <p className="quiet" role="status">{missing || (account ? 'You approve the people before anything else is drawn.' : 'You’ll sign in first, and this draft stays here.')}</p>
-                </div>
-            </aside>
         </main>
-    );
-};
-
-/** A page of words with a picture in it */
-const BookIcon: React.FC = () => (
-    <svg width="40" height="44" viewBox="0 0 40 44" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="4" y="4" width="32" height="36" rx="2" /><path d="M4 28h32M10 34h20M9 23l7-9 6 7 4-4 5 6" />
-    </svg>
-);
-const ReadIcon: React.FC = () => (
-    <svg aria-hidden="true" width="46" height="62" viewBox="0 0 46 62" fill="none" stroke="currentColor" strokeWidth="1.5">
-        <rect x="1" y="1" width="44" height="60" /><rect x="7" y="19" width="32" height="18" /><path d="M7 8h32M7 13h24M7 43h32M7 48h32M7 53h18" />
-    </svg>
-);
-
-/** A page, or two for the longer comics, split into panels */
-const PageIcon: React.FC<{ panels: number }> = ({ panels }) => {
-    const rows = panels > 12 ? panels / 4 : [1, 2, 2, 1].slice(0, panels === 4 ? 3 : 4).map(n => panels === 4 || panels === 6 ? n : panels / 4);
-    const each = Array.isArray(rows) ? rows : Array<number>(rows).fill(4), h = 60 / each.length;
-    return (
-        <svg aria-hidden="true" width="46" height="62" viewBox="0 0 46 62" fill="none" stroke="currentColor" strokeWidth="1.5">
-            {each.flatMap((n, r) => Array.from({ length: n }, (_, i) => <rect key={`${r}-${i}`} x={1 + i * 45 / n} y={1 + r * h} width={45 / n - 2.5} height={h - 2.5} />))}
-        </svg>
     );
 };

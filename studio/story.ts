@@ -1,4 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
+import { publicCredit } from './credit';
 import type { Heads, Spot, Words } from './lettering';
 import type { Area, Block, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicBlock, PublicCover, PublicPanel, PublicProse, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, StoryLength, Time, TitleStyle } from './types';
 
@@ -689,8 +690,9 @@ const publicProse = (story: Story): PublicProse => ({
 
 /** The only parts of a story a reading link may show. Photos, the premise, the cast and undrawn panels stay private. */
 export const publicStory = (story: Story): PublicStory => {
-    const { panels, choice } = readable(story);
+    const { panels, choice } = readable(story), credit = publicCredit(story.credit);
     return {
+        ...(credit && { credit }),
         ...(isShortStory(story) && { prose: publicProse(story) }),
         title: clip(titleOf(story), 200),
         language: clip(story.readIn, 20),

@@ -1,5 +1,6 @@
 /** Makes a short story into a PDF the size of a paperback. Words are drawn with the browser's own text, so every language comes out right. */
 import { wrap } from './lettering';
+import { addLastPage } from './lastPage';
 import { canvasOf, drawInto, INK, lettersReady, NIGHT, paintCover, titleFontOf } from './paint';
 import { BOOK_FONT, fictionNote, TITLE_FONTS } from './titleFonts';
 import type { PublicBlock, PublicStory } from './types';
@@ -72,7 +73,7 @@ export const layOutProse = (blocks: PublicBlock[], measure: (text: string, style
     return pages;
 };
 
-export const makeProsePdf = async (story: PublicStory, file: (id: string) => Promise<Blob>): Promise<Blob> => {
+export const makeProsePdf = async (story: PublicStory, file: (id: string) => Promise<Blob>, link?: string): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');
     const { blocks, titleStyle, realPeople } = story.prose!;
     const fonts: Record<Style, string> = {
@@ -110,5 +111,6 @@ export const makeProsePdf = async (story: PublicStory, file: (id: string) => Pro
         doc.addPage();
         add(canvas);
     }
+    await addLastPage(doc, PAGE_W, PAGE_H, { title: story.title, credit: story.credit, language: story.language, font: size => titleFontOf(titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
     return doc.output('blob');
 };

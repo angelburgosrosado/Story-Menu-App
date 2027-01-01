@@ -13,6 +13,8 @@ export interface ScreenProps {
     providers: Providers | null;
     go: (step: Step) => void;
     signIn: () => void;
+    /** The place in the bar above for the button that goes on with the story */
+    bar?: HTMLElement | null;
 }
 
 export const Choice: React.FC<{ label: string; options: [string, string][]; value: string; onPick: (value: string) => void; columns?: number }> = ({ label, options, value, onPick, columns = 3 }) => (

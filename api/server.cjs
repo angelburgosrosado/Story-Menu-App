@@ -102272,6 +102272,62 @@ var v1_default = router;
 var import_express5 = require("express");
 var import_crypto5 = __toESM(require("crypto"), 1);
 
+// studio/credit.ts
+var HANDLE = {
+  instagram: /^[A-Za-z0-9._]{1,30}$/,
+  tiktok: /^[A-Za-z0-9._]{2,24}$/,
+  youtube: /^[\p{L}\p{N}._-]{3,30}$/u,
+  x: /^[A-Za-z0-9_]{1,15}$/
+};
+var PROFILES = [
+  { id: "instagram", name: "Instagram", hint: "@yourname", hosts: ["instagram.com"], to: (h) => `https://www.instagram.com/${h}` },
+  { id: "tiktok", name: "TikTok", hint: "@yourname", hosts: ["tiktok.com"], to: (h) => `https://www.tiktok.com/@${h}` },
+  { id: "youtube", name: "YouTube", hint: "@yourchannel", hosts: ["youtube.com"], to: (h) => `https://www.youtube.com/@${encodeURIComponent(h)}` },
+  { id: "x", name: "X", hint: "@yourname", hosts: ["x.com", "twitter.com"], to: (h) => `https://x.com/${h}` },
+  { id: "website", name: "Website", hint: "yoursite.com" }
+];
+var addressIn = (typed) => {
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[^/]+\.[^/]+:\d/.test(typed) ? typed : `https://${typed}`);
+    return /^https?:$/.test(url.protocol) && !url.username && !url.password && /^[^.]+(\.[^.]+)+$/.test(url.hostname) ? url : null;
+  } catch {
+    return null;
+  }
+};
+var profileOf = (id, typed) => {
+  const words2 = typeof typed === "string" ? typed.trim().slice(0, 200) : "", site = PROFILES.find((p) => p.id === id);
+  if (!words2 || !site) return null;
+  if (id === "website") {
+    const url = addressIn(words2);
+    if (!url) return null;
+    url.protocol = "https:";
+    return { label: url.hostname.replace(/^www\./, "") + url.pathname.replace(/\/$/, "").slice(0, 40), url: url.href };
+  }
+  let handle2 = words2;
+  if (words2.includes("/")) {
+    const url = addressIn(words2);
+    if (!url || !site.hosts.includes(url.hostname.replace(/^(www|m|mobile)\./, ""))) return null;
+    const [first = "", second = ""] = url.pathname.split("/").filter(Boolean);
+    if (id === "youtube" && first === "channel") return /^UC[\w-]{22}$/.test(second) ? { label: "YouTube", url: `https://www.youtube.com/channel/${second}` } : null;
+    try {
+      handle2 = decodeURIComponent(first);
+    } catch {
+      return null;
+    }
+    if ((id === "youtube" || id === "tiktok") && !handle2.startsWith("@")) return null;
+  }
+  handle2 = handle2.replace(/^@/, "");
+  return HANDLE[id].test(handle2) ? { label: `@${handle2}`, url: site.to(handle2) } : null;
+};
+var publicCredit = (credit) => {
+  const name = typeof credit?.name === "string" ? credit.name.trim().slice(0, 80) : "";
+  const profiles = PROFILES.flatMap((p) => {
+    const found = profileOf(p.id, credit?.profiles?.[p.id]);
+    return found ? [{ site: p.name, ...found }] : [];
+  });
+  return name || profiles.length ? { name, profiles } : void 0;
+};
+
 // studio/story.ts
 var isShortStory = (s) => s.format === "story";
 var TITLE_STYLES = { modern: "Modern", elegant: "Elegant", round: "Playful", bold: "Bold", old: "Old tale" };
@@ -102355,8 +102411,9 @@ var publicProse = (story) => ({
   })
 });
 var publicStory = (story) => {
-  const { panels, choice } = readable(story);
+  const { panels, choice } = readable(story), credit = publicCredit(story.credit);
   return {
+    ...credit && { credit },
     ...isShortStory(story) && { prose: publicProse(story) },
     title: clip(titleOf(story), 200),
     language: clip(story.readIn, 20),

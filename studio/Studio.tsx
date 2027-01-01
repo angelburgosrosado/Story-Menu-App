@@ -1,4 +1,4 @@
-/** The Studio: a dashboard to start from, then photos or an idea in and a finished comic out, one step at a time. */
+/** The Studio: a page to start from, then photos or an idea in and a finished comic out, one step at a time. */
 import '@fontsource-variable/anybody/standard.css';
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource/comic-neue/700.css';
@@ -17,9 +17,10 @@ import { CastStep } from './CastStep';
 import { Characters } from './Characters';
 import { downloadPdf } from './download';
 import { DrawStep } from './DrawStep';
+import { Drop } from './Drop';
 import { Home } from './Home';
 import { applyIdea, SAMPLE } from './ideas';
-import { Icon, IconName } from './Icon';
+import { Icon } from './Icon';
 import { collectDrawings } from './make';
 import { MyComics } from './MyComics';
 import { StyleGallery } from './Options';
@@ -50,13 +51,13 @@ const stepOf = (story: Story, page: Page) => {
 };
 type Hub = 'start' | 'mine' | 'people' | 'styles' | 'sample' | 'ai' | 'plans' | 'account';
 type Page = Step | Hub;
-const HUBS: { id: Hub; name: string; icon: IconName }[] = [
-    { id: 'start', name: 'New story', icon: 'plus' }, { id: 'mine', name: 'My stories', icon: 'book' }, { id: 'people', name: 'Characters', icon: 'person' },
-    { id: 'styles', name: 'Styles', icon: 'style' }, { id: 'sample', name: 'Sample comic', icon: 'photo' }, { id: 'ai', name: 'AI services', icon: 'ai' },
-    { id: 'plans', name: 'Plans and tokens', icon: 'tokens' }, { id: 'account', name: 'Account', icon: 'account' },
+/** The first ones are in the bar. The rest are under More, and on a small screen all of them are. */
+const HUBS: { id: Hub; name: string; inBar?: boolean }[] = [
+    { id: 'start', name: 'New story', inBar: true }, { id: 'mine', name: 'My stories', inBar: true }, { id: 'people', name: 'Characters', inBar: true }, { id: 'styles', name: 'Styles', inBar: true },
+    { id: 'sample', name: 'Sample comic' }, { id: 'ai', name: 'AI services' }, { id: 'plans', name: 'Plans and tokens' }, { id: 'account', name: 'Account' },
 ];
 
-/** The comics open in the bar at the top, kept in this browser */
+/** The stories worked on last, kept in this browser. The title of the open one lists the others. */
 interface Tab { id: string; title: string }
 const TABS = 'story_menu_tabs', MAX_TABS = 4;
 const savedTabs = (): Tab[] => { try { const tabs = JSON.parse(localStorage.getItem(TABS) || '[]'); return Array.isArray(tabs) ? tabs.filter(t => typeof t?.id === 'string' && typeof t.title === 'string').slice(0, MAX_TABS) : []; } catch { return []; } };
@@ -169,29 +170,25 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
     const begin = (step: Step) => { if (draft) setSession(draft); newDraft(); go(step); };
     const inComic = isStep(page);
     const openTab = (id: string) => { if (session?.id === id) go(recall().step || progressOf(session.story).step); else open(id); };
-    const close = (id: string) => { closeTab(id); if (inComic && session?.id === id) go('start'); };
     const drop = (id: string) => { closeTab(id); if (session?.id === id) void show(undefined); if (draft?.id === id) newDraft(); };
 
     return (
         <div className={`studio ${inComic ? 'making' : 'hub'}`}>
             <header className="bar">
                 <button type="button" className="brand display" onClick={() => onNavigate('home')}>Story.Menu</button>
-                <nav className="tabs" aria-label="Open stories">
-                    <span className={inComic ? '' : 'on'}><button type="button" aria-current={inComic ? undefined : 'page'} onClick={() => go('start')}>Home</button></span>
-                    {tabs.map(t => { const on = inComic && session?.id === t.id; return (
-                        <span key={t.id} className={on ? 'on' : ''}><button type="button" dir="auto" aria-current={on ? 'page' : undefined} onClick={() => openTab(t.id)}>{t.title}</button>
-                            <button type="button" className="tab-close" title="Close" aria-label={`Close ${t.title}`} onClick={() => close(t.id)}><Icon name="close" size={14} /></button></span>
-                    ); })}
+                <nav className="menu" aria-label="Your Studio">
+                    {HUBS.filter(h => h.inBar).map(h => <button key={h.id} type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}>{h.name}</button>)}
                 </nav>
-                {account ? <div className="me">
-                    <button type="button" className="tokens" title="Plans and tokens" onClick={() => go('plans')}><strong>{account.tokens} tokens</strong></button>
-                    <button type="button" className="who" title="Your account" aria-label={`Your account, ${account.name}`} onClick={() => go('account')}><Icon name="account" /><span dir="auto">{account.name}</span></button>
-                </div> : account === null && <button type="button" className="btn" onClick={signIn}>Sign in</button>}
+                <div className="me">
+                    {account ? <button type="button" className="tokens" title="Plans and tokens" onClick={() => go('plans')}>{account.tokens} tokens</button>
+                        : account === null && <button type="button" className="btn" onClick={signIn}>Sign in</button>}
+                    <Drop className="more" disabled={leaving} label={leaving ? 'Signing out' : <><span className="wide-only">More</span><span className="small-only">Menu</span></>}>
+                        {HUBS.filter(h => account || h.id !== 'account').map(h => <li key={h.id} className={h.inBar ? 'small-only' : ''}><button type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}>{h.name}</button></li>)}
+                        {account && <li><button type="button" onClick={() => { void leave(); }}>Sign out</button></li>}
+                    </Drop>
+                    {account && <button type="button" className="who" title="Your account" aria-label={`Your account, ${account.name}`} onClick={() => go('account')}>{[...account.name.trim()][0]?.toUpperCase() || <Icon name="account" />}</button>}
+                </div>
             </header>
-            {!inComic && <nav className="menu" aria-label="Your Studio">
-                {HUBS.filter(h => account || h.id !== 'account').map(h => <button key={h.id} type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}><Icon name={h.icon} />{h.name}</button>)}
-                {account && <button type="button" className="leave" disabled={leaving} onClick={() => { void leave(); }}><Icon name="signOut" />{leaving ? 'Signing out' : 'Sign out'}</button>}
-            </nav>}
             <div className="screen">
                 {gone && !account && <div className="strip"><p className="notice" role="status">Your account is deleted, with everything saved in it.</p></div>}
                 {account?.confirm && <ConfirmStrip account={account} />}
@@ -202,8 +199,8 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
                     : page === 'sample' ? <Sample use={() => { draft?.update(s => ({ ...applyIdea(s, SAMPLE), format: 'comic' })); go('start'); }} />
                         : page === 'mine' && account !== undefined ? <MyComics account={account} signIn={signIn} open={open} create={() => go('start')} deleted={drop} />
                             : (page === 'people' || page === 'styles') && draft && account !== undefined ? <Shelf key={draft.id} page={page} draft={draft} account={account} done={() => go('start')} />
-                                : page === 'start' && draft && account !== undefined ? <Home key={draft.id} draft={draft} account={account} providers={providers} begin={begin} open={open} signIn={signIn} showAll={() => go('mine')} />
-                                    : inComic && session && account !== undefined ? <Open key={session.id} page={page} session={session} account={account} providers={providers} go={go} signIn={signIn} keepTab={keepTab} />
+                                : page === 'start' && draft && account !== undefined ? <Home key={draft.id} draft={draft} account={account} providers={providers} begin={begin} open={open} signIn={signIn} go={go} />
+                                    : inComic && session && account !== undefined ? <Open key={session.id} page={page} session={session} account={account} providers={providers} go={go} signIn={signIn} keepTab={keepTab} others={tabs.filter(t => t.id !== session.id)} openTab={openTab} showAll={() => go('mine')} />
                                         : <main aria-busy="true"><p role="status">Opening your Studio</p></main>}
             </div>
         </div>
@@ -241,7 +238,8 @@ const Shelf: React.FC<{ page: 'people' | 'styles'; draft: Session; account: Acco
     );
 };
 
-const Open: React.FC<Omit<ScreenProps, 'view'> & { page: Page; keepTab: (id: string, title: string) => void }> = ({ page, keepTab, ...props }) => {
+const Open: React.FC<Omit<ScreenProps, 'view'> & { page: Page; keepTab: (id: string, title: string) => void; others: Tab[]; openTab: (id: string) => void; showAll: () => void }> = ({ page, keepTab, others, openTab, showAll, ...props }) => {
+    const [bar, setBar] = useState<HTMLElement | null>(null);
     const view = useSyncExternalStore(props.session.subscribe, props.session.getView);
     const { session, go } = props, { story, busy } = view;
     const { id: step, screen: Screen } = stepOf(story, page);
@@ -263,22 +261,27 @@ const Open: React.FC<Omit<ScreenProps, 'view'> & { page: Page; keepTab: (id: str
     return (
         <>
             <div className="toolbar">
+                <h1 className="story-name"><Drop name={`${title}. Open another story`} label={<span dir="auto">{title}</span>}>
+                    {others.map(t => <li key={t.id}><button type="button" dir="auto" onClick={() => openTab(t.id)}>{t.title}</button></li>)}
+                    <li><button type="button" onClick={showAll}>All my stories</button></li>
+                </Drop></h1>
+                <p className="save-state" role="status">{SAVE_TEXT[view.save]}</p>
+                <nav className="steps" aria-label="Story steps">
+                    {(isShortStory(story) ? STORY_STEPS : STEPS).map(s => <button key={s.id} type="button" aria-current={step === s.id ? 'step' : undefined} onClick={() => go(s.id)}>{s.name}</button>)}
+                </nav>
                 <div className="group">
                     <button type="button" className="tool" title="Undo" aria-label="Undo" disabled={!view.canUndo} onClick={session.undo}><Icon name="undo" /></button>
                     <button type="button" className="tool" title="Redo" aria-label="Redo" disabled={!view.canRedo} onClick={session.redo}><Icon name="redo" /></button>
                 </div>
-                <nav className="steps" aria-label="Story steps">
-                    {(isShortStory(story) ? STORY_STEPS : STEPS).map(s => <button key={s.id} type="button" aria-current={step === s.id ? 'step' : undefined} onClick={() => go(s.id)}>{s.name}</button>)}
-                </nav>
-                <p className="save-state" role="status">{SAVE_TEXT[view.save]}</p>
-                {step !== 'share' && <button type="button" className="btn" disabled={!drawn} onClick={() => go('share')}><Icon name="book" />Read it</button>}
+                {step !== 'share' && <button type="button" className="btn read-it" disabled={!drawn} onClick={() => go('share')}>Read it</button>}
                 <button type="button" className="btn" disabled={!drawn || busy.has('pdf')} onClick={() => { void downloadPdf(session, props.account); }}>{busy.has('pdf') ? 'Making the PDF' : 'Export PDF'}</button>
+                <span className="next" ref={setBar} />
             </div>
             {step !== 'share' && view.errors.pdf && <div className="strip"><Problem error={view.errors.pdf} /></div>}
             {view.save === 'conflict' && <div className="strip"><div className="notice" role="alert"><p>This {nameOf(story)} was changed on another device too. Which version do you want to keep?</p>
                 <span className="buttons"><button type="button" className="btn" onClick={() => { void props.session.resolveConflict('this'); }}>Keep this one</button><button type="button" className="btn" onClick={() => { void props.session.resolveConflict('other'); }}>Use the other one</button></span></div></div>}
             {view.saveNote && <div className="strip"><p className="notice" role="status">{view.saveNote}</p></div>}
-            <Screen {...props} view={view} />
+            <Screen {...props} view={view} bar={bar} />
         </>
     );
 };

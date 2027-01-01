@@ -31,7 +31,7 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
-import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, drawPicture, listProviders, parseJson, speakText, takePhotoOutOfText, toDataUrl, toPicture, writeJson, writeText } from './ai';
+import { AiError, AiProvider, CallContext, Capability, Choice, chooseProvider, drawPicture, isReady, listProviders, parseJson, speakText, takePhotoOutOfText, toDataUrl, toPicture, writeJson, writeText } from './ai';
 import type { Reference, Usage } from './ai';
 import { drawingRequest, headsRequest, isDrawingRequest, photoRequest, storyboardRequest, suggestionRequest, tidyHeads, tidyPhotoReading, tidyStoryboard, tidySuggestion } from './ai/story';
 import { databaseUrl, getDbPool, isDatabaseConnected, initializeDatabaseSchema, resetConnectionState } from './db';
@@ -41,6 +41,8 @@ import { createAuthProxy } from './auth/proxy';
 import { createBillingRouter, createStripeWebhook } from './routes/billing';
 import { createLibraryRouter } from './routes/library';
 import { rewriteRequest, storyRequest, tidyRewrite, tidyStory } from './ai/prose';
+import { labelSatire } from './ai/satireLabel';
+import { isCartoonOnly, peopleNamedIn, SATIRE_LOOK } from './publicPeople';
 import { asDrawnPeople, checkPeopleRules, realPeopleIn, sceneCheck, withPeopleRules } from './ai/realPeople';
 import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
@@ -1779,9 +1781,11 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
 
     app.post(aiPaths('image'), aiGenerationLimiter, aiHandler('Drawing the picture', async (req, res) => {
         if (isDrawingRequest(req.body)) {
-            const { request, containsMinors } = drawingRequest(req.body);
-            const people = realPeopleIn(req.body);
-            const [choice, ctx] = [{ provider: req.body.provider, containsMinors }, aiContext(req)];
+            const [people, ctx] = [realPeopleIn(req.body), aiContext(req)];
+            // Some people are only ever drawn as labeled satire cartoons, by Google, whatever the browser asked for
+            const satire = people.some(p => isCartoonOnly(p.id)) && isReady('google', 'image', ctx);
+            const { request, containsMinors } = drawingRequest(satire ? { ...req.body, artStyle: SATIRE_LOOK } : req.body);
+            const choice = { provider: satire ? 'google' : req.body.provider, containsMinors };
             // The name the browser collects this drawing under, if the answer never reaches it
             const { keepAs } = req.body;
             if (keepAs && req.verifiedEmail && !(await keptDrawings.start(keepAs, req.verifiedEmail))) {
@@ -1791,7 +1795,9 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
                 await chargeFor(req, 'image', choice, ctx, 1);
                 if (keepAs) await keptDrawings.paid(keepAs, req.charged.tokens);
                 if (people.length) checkPeopleRules(logged(req, await writeJson(sceneCheck(req.body, people), {}, ctx)).value, people);
-                const { picture, provider, model } = logged(req, await drawPicture(asDrawnPeople(request, people), choice, ctx));
+                const { picture: drawn, provider, model } = logged(req, await drawPicture(asDrawnPeople(request, people), choice, ctx));
+                // Character sheets only guide the artist. Everything a reader sees carries the label.
+                const picture = satire && !String(req.body.type || '').endsWith('-sheet') ? await labelSatire(drawn, req.body.type === 'back-cover') : drawn;
                 if (keepAs) await keptDrawings.finish(keepAs, picture);
                 return res.json({ imageUrl: toDataUrl(picture), provider, model });
             } catch (e: any) {
@@ -1816,6 +1822,8 @@ OUTPUT STRICT JSON ONLY (No markdown formatting):
             villainRef,
             provider
         } = req.body;
+        // This older way of asking has no satire label, so it can't draw the people who need one
+        if (peopleNamedIn(JSON.stringify([beat, heroVisuals, friendVisuals, villainVisuals])).some(p => isCartoonOnly(p.id))) throw new AiError('blocked', 'This person can only be drawn in the Studio, as a satire cartoon.');
         const userTier = await getUserTier(req.verifiedEmail);
         const ctx = aiContext(req, type === 'cover' || type === 'back_cover' ? 'cover-art' : 'scene-panel', userTier);
         const choice: Choice = { provider, containsMinors: req.body.containsMinors === true };

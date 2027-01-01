@@ -5,6 +5,7 @@
 
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import type { Server } from 'http';
+import sharp from 'sharp';
 
 const { generateContent } = vi.hoisted(() => {
     process.env.VERCEL = '1'; // stops the server module from binding a port on import
@@ -478,5 +479,48 @@ describe('public people', () => {
             expect((await send('/api/ai/image', drawing)).status).toBe(status);
             expect(calls.every(c => c.url.includes('openai'))).toBe(true);
         }
+    });
+
+    describe('who are only drawn as satire cartoons', () => {
+        const pixels = async (r: number) => (await sharp({ create: { width: 800, height: 800, channels: 3, background: { r, g: 200, b: 200 } } }).jpeg().toBuffer()).toString('base64');
+        const biden = { type: 'illustration', provider: 'bfl', artStyle: 'a real photograph', figures: ['joe-biden'], panel: { action: 'He eats ice cream', characters: [{ id: 'p', side: 'left' }] }, cast: [{ id: 'p', name: 'Joe Biden', description: 'Slim' }] };
+        const google = () => generateContent.mock.calls;
+        let reply: any;
+        beforeEach(async () => {
+            setup({ OPENAI_API_KEY: 'sk-test', BFL_API_KEY: 'bfl-test', GEMINI_API_KEY: 'g-test' });
+            const data = await pixels(200);
+            reply = { candidates: [{ content: { parts: [{ text: 'Here' }, { inlineData: { mimeType: 'image/jpeg', data } }] } }] };
+            answer = url => url.includes('openai') ? openaiText(JSON.stringify({ notAllowed: 'no' })) : json({});
+            generateContent.mockReset().mockImplementation(async () => reply);
+        });
+
+        it('go to Google as a cartoon whatever was asked for, and come back labeled', async () => {
+            const res = await send('/api/ai/image', biden), body = await res.json();
+            expect([res.status, body.provider, body.model]).toEqual([200, 'google', 'gemini-nano-banana-3']);
+            const asked = JSON.stringify(google()[0][0]);
+            expect(asked).toContain('hand-drawn newspaper cartoon');
+            expect(asked).not.toContain('a real photograph');
+            const at = async (left: number, top: number) => (await sharp(Buffer.from(body.imageUrl.split(',')[1], 'base64')).extract({ left, top, width: 1, height: 1 }).raw().toBuffer())[0];
+            expect(await at(250, 740)).toBeLessThan(100); // the dark label
+            expect(await at(600, 100)).toBeGreaterThan(190);
+        });
+        it('are left alone on a character sheet, which readers never see', async () => {
+            const { imageUrl } = await (await send('/api/ai/image', { ...biden, type: 'character-sheet', panel: undefined, prompt: 'CHARACTER: Joe Biden' })).json();
+            expect(imageUrl).toBe(`data:image/jpeg;base64,${await pixels(200)}`);
+        });
+        it('say so when Google refuses, or when the label can’t be added', async () => {
+            reply = { candidates: [{ finishReason: 'IMAGE_SAFETY' }] };
+            expect((await send('/api/ai/image', biden)).status).toBe(422);
+            reply = { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } };
+            expect((await send('/api/ai/image', biden)).status).toBe(422);
+            reply = { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/jpeg', data: 'UElD' } }] } }] };
+            const res = await send('/api/ai/image', biden);
+            expect([res.status, (await res.json()).imageUrl]).toEqual([500, undefined]);
+        });
+        it('never come from Google with a photo of a child, or through the older address', async () => {
+            expect((await send('/api/ai/image', { ...biden, containsMinors: true })).status).toBe(422);
+            expect((await send('/api/ai/image', { beat: { scene: 'Joe Biden waves' }, selectedGenre: 'Comedy' })).status).toBe(422);
+            expect(google()).toEqual([]);
+        });
     });
 });

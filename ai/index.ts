@@ -27,6 +27,9 @@ const isConfigured = (provider: AiProvider, ctx: CallContext) => !isHeldBack(pro
 
 const can = (provider: AiProvider, capability: Capability) => !!provider[METHOD[capability]];
 
+/** Is this service set up here, and may it be used? */
+export const isReady = (id: string, capability: Capability, ctx: CallContext = {}): boolean => PROVIDERS.some(p => p.id === id && can(p, capability) && isConfigured(p, ctx));
+
 const JOB: Record<Capability, string> = { text: 'writing', image: 'drawing', speech: 'reading aloud' };
 
 export const chooseProvider = (capability: Capability, { provider: requested, containsMinors }: Choice, ctx: CallContext = {}): AiProvider => {

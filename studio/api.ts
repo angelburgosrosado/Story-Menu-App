@@ -43,7 +43,9 @@ export const getChoices = (): Partial<Record<Job, string>> => {
 };
 export const setChoice = (job: Job, provider: string | undefined) => localStorage.setItem(CHOICES, JSON.stringify({ ...getChoices(), [job]: provider }));
 
-const ai = (job: Job, path: string, body: object) => send('POST', `/api/ai/${path}`, { ...body, provider: getChoices()[job] });
+const ai = (job: Job, path: string, body: object) => send('POST', `/api/ai/${path}`, { provider: getChoices()[job], ...body });
+/** People who are only drawn as satire cartoons need Google, which is not set up everywhere */
+export const drawsCartoons = (providers: Providers | null): boolean => !!providers?.image?.some(p => p.id === 'google' && p.configured);
 export const readPhotos = (body: object) => ai('text', 'read-photos', body);
 export const suggestCast = (body: object) => ai('text', 'suggest-cast', body);
 export const planStoryboard = (body: object) => ai('text', 'storyboard', body);

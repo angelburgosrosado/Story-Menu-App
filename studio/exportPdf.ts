@@ -163,7 +163,7 @@ const drawChoice = (choice: ReaderChoice, go: string, pages: Record<Path, number
 };
 
 interface CoverSheet { picture: Blob; line: string }
-export const makePdf = async (title: string, panels: { path?: Path; shot: string; picture: Blob; words: Words }[], front?: CoverSheet, back?: CoverSheet, choice?: (ReaderChoice & { language: string }) | null, end: { language: string; note?: string; link?: string; credit?: PublicCredit } = { language: 'en' }): Promise<Blob> => {
+export const makePdf = async (title: string, panels: { path?: Path; shot: string; picture: Blob; words: Words }[], front?: CoverSheet, back?: CoverSheet, choice?: (ReaderChoice & { language: string }) | null, end: { language: string; satire?: true; note?: string; link?: string; credit?: PublicCredit } = { language: 'en' }): Promise<Blob> => {
     const { jsPDF } = await import('jspdf');
     await document.fonts?.load(`700 12px "Comic Neue"`).catch(() => []);
     await document.fonts?.load(`800 12px "Anybody Variable"`, title).catch(() => []);

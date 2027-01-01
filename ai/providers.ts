@@ -315,6 +315,10 @@ const askGoogle = async (ctx: CallContext, model: string, contents: any, config:
 
 /** Voices Google shuts down on January 30, 2027. Saved routing rules may still name them. */
 const RETIRING_GOOGLE_VOICES = ['gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'];
+/** Google shuts this one down on March 15, 2027. Saved routing rules still name it. */
+const RETIRING_GOOGLE_ARTISTS = ['gemini-2.5-flash-image'];
+/** Why Google sends an answer without a picture when it will not draw something */
+const GOOGLE_REFUSALS = /SAFETY|PROHIBITED|BLOCKLIST|RECITATION|SPII/;
 
 const google: AiProvider = {
     id: 'google',
@@ -324,8 +328,8 @@ const google: AiProvider = {
     model: (capability, { googleModel = '' }) => {
         if (capability === 'speech') return googleModel.includes('tts') && !RETIRING_GOOGLE_VOICES.includes(googleModel) ? googleModel : 'gemini-3.8-flash-lite-tts';
         // Google retired its Imagen models in August 2026. Gemini image models also accept reference pictures.
-        if (capability === 'image') return /^gemini-.*image/.test(googleModel) ? googleModel : 'gemini-2.5-flash-image';
-        return env('AI_MODEL_DEFAULT_TEXT') || (/^gemini-(?!.*(image|tts))/.test(googleModel) ? googleModel : 'gemini-2.5-flash');
+        if (capability === 'image') return /^gemini-.*(image|nano-banana)/.test(googleModel) && !RETIRING_GOOGLE_ARTISTS.includes(googleModel) ? googleModel : 'gemini-nano-banana-3';
+        return env('AI_MODEL_DEFAULT_TEXT') || (/^gemini-(?!.*(image|nano-banana|tts))/.test(googleModel) ? googleModel : 'gemini-2.5-flash');
     },
     async write({ prompt, pictures = [], schema }, ctx) {
         const contents = pictures.length ? [...pictures.map(inlineData => ({ inlineData: { mimeType: inlineData.mimeType, data: inlineData.data } })), { text: prompt }] : prompt;
@@ -337,8 +341,10 @@ const google: AiProvider = {
         const contents = references.length
             ? [...references.flatMap(({ label, mimeType, data }) => [{ text: `${label}:` }, { inlineData: { mimeType, data } }]), { text: prompt }]
             : prompt;
-        const { response, usage } = await askGoogle(ctx, google.model('image', ctx), contents, { imageConfig: { aspectRatio } });
-        const picture = response?.candidates?.[0]?.content?.parts?.find((part: any) => part.inlineData)?.inlineData;
+        const { response, usage } = await askGoogle(ctx, google.model('image', ctx), contents, { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio, imageSize: '1K' } });
+        const picture = response?.candidates?.[0]?.content?.parts?.find((part: any) => part.inlineData && !part.thought)?.inlineData;
+        const reason = response?.promptFeedback?.blockReason || response?.candidates?.[0]?.finishReason || '';
+        if (!picture?.data && (response?.promptFeedback?.blockReason || GOOGLE_REFUSALS.test(reason))) throw new AiError('blocked', 'Google would not draw this, so nothing was made.');
         if (!picture?.data) throw new AiError('failed', 'Google did not return a picture. Please try again.');
         return { picture: { mimeType: picture.mimeType || 'image/png', data: picture.data }, usage };
     },

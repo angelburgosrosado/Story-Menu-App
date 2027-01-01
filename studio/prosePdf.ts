@@ -97,7 +97,7 @@ export const makeProsePdf = async (story: PublicStory, file: (id: string) => Pro
         pen.textBaseline = 'middle';
         if (rtl) pen.direction = 'rtl';
         for (const item of items) {
-            if (item.kind === 'picture') { await drawInto(pen, await file(item.file), item.x, item.y, item.w, item.h, 0.35); continue; }
+            if (item.kind === 'picture') { await drawInto(pen, await file(item.file), item.x, item.y, item.w, item.h, 0.35, story.satire && 'foot'); continue; }
             const centered = item.style === 'line' && !TITLE_FONTS[titleStyle]?.atEdge;
             pen.font = fonts[item.style];
             pen.fillStyle = item.style === 'note' ? '#4C566E' : INK;
@@ -111,6 +111,6 @@ export const makeProsePdf = async (story: PublicStory, file: (id: string) => Pro
         doc.addPage();
         add(canvas);
     }
-    await addLastPage(doc, PAGE_W, PAGE_H, { title: story.title, credit: story.credit, language: story.language, font: size => titleFontOf(titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
+    await addLastPage(doc, PAGE_W, PAGE_H, { title: story.title, credit: story.credit, satire: story.satire, language: story.language, font: size => titleFontOf(titleStyle, size), link, ...(story.front && { picture: await file(story.front.picture) }) });
     return doc.output('blob');
 };

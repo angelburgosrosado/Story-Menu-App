@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import { LIBRARY, PORTRAIT_STYLE, personById, personNamed, PublicPerson } from '../publicPeople';
+import { isCartoonOnly, libraryWith, personById, personNamed, portraitStyleOf, PublicPerson, SATIRE_LOOK, SATIRE_STYLE } from '../publicPeople';
 import { publicCredit } from './credit';
 import type { Heads, Spot, Words } from './lettering';
 import type { Area, Block, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicBlock, PublicCover, PublicPanel, PublicProse, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, StoryLength, Time, TitleStyle } from './types';
@@ -68,9 +68,15 @@ const FIRST_COLORS: Record<string, string> = {
     'Modern editorial': 'mostly ultramarine, coral, warm cream and near-black', 'Cinematic light': 'deep teal and amber',
 };
 
+/** Someone in the cast is only ever drawn as a satire cartoon, so the whole story is drawn that way. The style that was picked comes back when they leave. */
+export const isSatire = (s: { cast?: CastMember[] }): boolean => !!s.cast?.some(c => isCartoonOnly(c.figure));
+export const styleOf = (s: { artStyle: string; cast?: CastMember[] }): string => isSatire(s) ? SATIRE_STYLE : s.artStyle;
+
 /** Style and colors in one line for the artist */
-export const artDirection = ({ artStyle, colors }: Pick<Story, 'artStyle' | 'colors'>): string =>
+export const artDirection = (story: Pick<Story, 'artStyle' | 'colors'> & { cast?: CastMember[] }): string =>
 {
+    if (isSatire(story)) return SATIRE_LOOK;
+    const { artStyle, colors } = story;
     const palette = (!OWN_COLORS.includes(artStyle) && COLORS[colors || '']) || FIRST_COLORS[artStyle];
     return [ART_STYLES[artStyle] || ART_STYLES[DEFAULT_STYLE], palette && `Colors: ${palette}`].filter(Boolean).join('. ');
 };
@@ -242,7 +248,7 @@ export const choiceWords = (s: Story): ReaderChoice | null => {
 export interface CastSource { id: string; title: string; artStyle: string; minors: boolean | null; updatedAt: number; cast: CastMember[] }
 /** One of this device's comics as a source. Which photos were of children is worked out here, while they are at hand. */
 export const castSource = (story: Story, updatedAt: number): CastSource =>
-    ({ id: story.id, title: story.title, artStyle: story.artStyle, minors: story.minors, updatedAt, cast: (story.cast || []).map(c => withoutPhotos(story, c)) });
+    ({ id: story.id, title: story.title, artStyle: styleOf(story), minors: story.minors, updatedAt, cast: (story.cast || []).map(c => withoutPhotos(story, c)) });
 export interface Character { key: string; comic: string; title: string; artStyle: string; minors: boolean; member: CastMember }
 
 const originOf = (c: CastMember) => c.reused?.id || c.id;
@@ -271,15 +277,15 @@ const figureKey = (person: PublicPerson) => `public-${person.id}`;
 export const hasPerson = (s: Story, person: PublicPerson): boolean => hasCharacter(s, figureKey(person));
 const asPerson = (member: CastMember, person: PublicPerson, file: string): CastMember => ({
     ...member, name: person.name, description: person.look, under18: false, figure: person.id, sheet: file, fromPhoto: false, madeFrom: undefined,
-    reused: { id: figureKey(person), title: '', file, artStyle: PORTRAIT_STYLE, fromPhoto: false },
+    reused: { id: figureKey(person), title: '', file, artStyle: portraitStyleOf(person.id), fromPhoto: false },
 });
 /** Puts someone from the library in the story, with their portrait already copied into it as `file` */
 export const addPerson = (s: Story, person: PublicPerson, file: string): Story =>
     hasPerson(s, person) ? s : { ...s, cast: [...s.cast, asPerson(newMember(), person, file)] };
 /** Who in the cast is in the library but was only described in words so far */
-export const unportrayed = (s: Story): { id: string; person: PublicPerson }[] => s.cast.flatMap(c => {
+export const unportrayed = (s: Story, cartoons = false): { id: string; person: PublicPerson }[] => s.cast.flatMap(c => {
     const person = !c.figure && !c.sheet && !c.photos.length && !c.under18 && personNamed(c.name);
-    return person && LIBRARY.includes(person) && !hasPerson(s, person) ? [{ id: c.id, person }] : [];
+    return person && libraryWith(cartoons).includes(person) && !hasPerson(s, person) ? [{ id: c.id, person }] : [];
 });
 export const portray = (s: Story, id: string, person: PublicPerson, file: string): Story =>
     hasPerson(s, person) ? s : { ...s, cast: s.cast.map(c => c.id === id ? asPerson(c, person, file) : c) };
@@ -291,7 +297,7 @@ export const saysFiction = (s: Story): boolean => s.realPeople === true || mustS
 
 /** Someone still shown the way they were drawn in an earlier comic, in another style than this one */
 export const inOldStyle = (s: Story, item: CastMember | Place): boolean =>
-    'reused' in item && !!item.reused && item.sheet === item.reused.file && item.reused.artStyle !== s.artStyle;
+    'reused' in item && !!item.reused && item.sheet === item.reused.file && item.reused.artStyle !== styleOf(s);
 /** In a short story, places are described in words, so nobody pays for a drawing that isn't in it */
 export const needsDrawing = (s: Story, item: CastMember | Place): boolean => (isShortStory(s) && 'landmarks' in item) ? false : !item.sheet || (!item.kept && inOldStyle(s, item));
 
@@ -723,6 +729,7 @@ export const publicStory = (story: Story): PublicStory => {
     const { panels, choice } = readable(story), credit = publicCredit(story.credit);
     return {
         ...(credit && { credit }),
+        ...(figuresIn(story.cast).some(isCartoonOnly) && { satire: true as const }),
         ...(isShortStory(story) ? { prose: publicProse(story) } : saysFiction(story) && { realPeople: true as const }),
         title: clip(titleOf(story), 200),
         language: clip(story.readIn, 20),

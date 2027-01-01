@@ -38,6 +38,8 @@
 .prose-page .pp-gap { height: 2.2em; }
 .prose-page .pp-words figure { margin-block: 1.7em; }
 .prose-page .pp-wide img { max-height: 86vh; object-fit: cover; object-position: 50% 35%; }
+/* A satire label sits along the bottom edge, so nothing may be cut off there */
+.prose-page.has-real .pp-wide img { max-height: none; }
 .prose-page .pp-words .pp-beside { padding-inline: 24px; }
 .prose-page .pp-beside img { max-width: 420px; margin-inline: auto; }
 .prose-page figure .missing { display: grid; place-items: center; min-height: 220px; padding: 16px; background: color-mix(in srgb, var(--words) 7%, transparent); color: var(--soft); font-family: var(--plain); }
@@ -83,3 +85,5 @@
     .prose-page.is-book .pp-page img { max-height: calc(100vh - 60px); object-position: 50% 35%; }
     .prose-page.is-book .pp-page > div { padding: 40px 7cqw; }
 }
+/* The satire label is at the foot of the picture */
+.prose-page.is-book.has-real .pp-page img { object-position: 50% 100%; }

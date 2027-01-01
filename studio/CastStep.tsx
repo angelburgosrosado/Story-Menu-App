@@ -3,10 +3,10 @@ import { Characters } from './Characters';
 import { StoredPicture } from './ComicPage';
 import { GivePhoto } from './GivePhoto';
 import { drawSheet, drawSheets, minorsAllowed, planStory, suggestCast, writeStory } from './make';
-import { StoryOptions } from './Options';
+import { SatireNote, StoryOptions } from './Options';
 import { Confirm, Problem, ScreenProps } from './parts';
 import { PublicPeople } from './PublicPeople';
-import { childInPhoto, fromChildPhoto, inOldStyle, isShortStory, markChild, maySend, missingForPlan, nameOf, needsDrawing, newMember, newPlace, newSheet, photoWaiting, removeMember, removePlace, replaceIn } from './story';
+import { childInPhoto, fromChildPhoto, inOldStyle, isSatire, isShortStory, markChild, maySend, missingForPlan, nameOf, needsDrawing, newMember, newPlace, newSheet, photoWaiting, removeMember, removePlace, replaceIn } from './story';
 import type { CastMember, Photo, Place } from './types';
 
 /** Landmarks are typed as one line, so commas can be typed freely */
@@ -33,7 +33,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
     const missing = missingForPlan(story);
     const signedIn = (work: () => void) => () => account ? work() : signIn();
 
-    const childrenOk = !providers || minorsAllowed(providers, 'image');
+    const childrenOk = !providers || (!isSatire(story) && minorsAllowed(providers, 'image'));
     const held = (item: CastMember | Place) => childrenOk ? [] : item.photos.filter(id => !maySend(story, id));
 
     const change = (kind: 'cast' | 'places', id: string, over: Partial<CastMember & Place>) =>
@@ -91,7 +91,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                 <section className="card stack">
                     <p>{busy.has('suggest') ? 'Reading your idea and working out who is in it and where it happens.' : story.cast.length ? 'There is no place yet. The writer can suggest where it happens, and anyone else the story needs.' : 'Nobody is here yet. The writer can suggest the cast and places from your idea, and you change whatever you like.'}</p>
                     <Problem error={errors.suggest} signIn={signIn} />
-                    <div className="buttons"><button type="button" className="btn main" disabled={busy.has('suggest')} onClick={signedIn(() => { void suggestCast(session); })}>{busy.has('suggest') ? 'Suggesting the cast' : story.cast.length ? 'Suggest the rest' : 'Suggest the cast and places'}</button></div>
+                    <div className="buttons"><button type="button" className="btn main" disabled={busy.has('suggest')} onClick={signedIn(() => { void suggestCast(session, providers); })}>{busy.has('suggest') ? 'Suggesting the cast' : story.cast.length ? 'Suggest the rest' : 'Suggest the cast and places'}</button></div>
                 </section>
             )}
             <div className="cards">
@@ -114,7 +114,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
                 <button type="button" className="add" onClick={() => session.edit(s => ({ ...s, cast: [...s.cast, newMember()] }))}>Add a person or animal</button>
             </div>
             <Characters session={session} view={view} account={account} />
-            <PublicPeople session={session} view={view} />
+            <PublicPeople session={session} view={view} providers={providers} />
             {story.places.map((p, i) => (
                 <section key={p.id} className={`card flush place ${prose && !p.sheet && !p.photos.length ? 'in-words' : ''}`} aria-label={p.name || `Place ${i + 1}`}>
                     <div className="place-art">
@@ -135,6 +135,7 @@ export const CastStep: React.FC<ScreenProps> = ({ session, view, account, provid
             <section className="card stack">
                 <h2>The story</h2>
                 <label className="field">What happens?<textarea rows={3} maxLength={4000} value={story.premise} onChange={e => session.edit(s => ({ ...s, premise: e.target.value }))} /></label>
+                {isSatire(story) && <SatireNote story={story} />}
                 <StoryOptions session={session} view={view} withStyle />
                 <Problem error={errors.plan} signIn={signIn} />
                 <div className="buttons">

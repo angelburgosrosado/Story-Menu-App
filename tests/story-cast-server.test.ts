@@ -106,7 +106,7 @@ describe('a picture without a Leonardo or LlamaGen key', () => {
         const res = await draw('leonardo');
         expect(await res.json()).toEqual({ imageUrl: 'data:image/png;base64,UElD' });
         const request = generateContent.mock.calls.at(-1)![0];
-        expect(request.model).toBe('gemini-2.5-flash-image');
+        expect(request.model).toBe('gemini-nano-banana-3');
         expect(JSON.stringify(request.contents)).toContain('SEVSTw==');
         expect(JSON.stringify(request.contents)).toContain('A quiet street');
     });

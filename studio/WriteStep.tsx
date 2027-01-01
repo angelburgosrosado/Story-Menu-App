@@ -10,7 +10,7 @@ import { Confirm, Problem, ScreenProps } from './parts';
 import { picturePrice } from './price';
 import { addAfter, addPage, changeBlock, isWords, joinBefore, moveBlock, movePage, newBlock, pageCount, pageNumber, removeBlock, removePage, typeWords, undrawn } from './prose';
 import { Sketch } from './Sketch';
-import { changePanel, coversOf, describePlan, fromChildPhoto, newPicture, planChanged, titleStyleOf, wordsIn } from './story';
+import { isSatire, changePanel, coversOf, describePlan, fromChildPhoto, newPicture, planChanged, titleStyleOf, wordsIn } from './story';
 import { titleFont } from './titleFonts';
 import type { Block, BlockKind, Panel } from './types';
 
@@ -47,7 +47,7 @@ export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, provi
     const panel = picked === 'front' ? front : block?.panel ? story.panels.find(p => p.id === block.panel) : undefined;
     const drawing = (p: Panel) => busy.has(`panel:${p.id}`);
     const anyDrawing = [...story.panels, front].some(drawing), rest = busy.has('rest');
-    const left = undrawn(story).length, price = picturePrice(providers);
+    const left = undrawn(story).length, price = picturePrice(providers, story);
     const failed = [front, ...story.panels].find(p => errors[`panel:${p.id}`] && p.id !== panel?.id);
     const pickPanel = (id: string) => setPicked(id === 'front' ? id : prose.find(b => b.panel === id)?.id || '');
     const change = (over: Partial<Panel>) => session.update(s => changePanel(s, panel!.id, p => ({ ...p, ...over })));
@@ -109,7 +109,7 @@ export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, provi
     );
 
     // Their drawing goes back to a photo of a child, so it is not sent along
-    const unseen = panel && providers && !minorsAllowed(providers, 'image') ? story.cast.filter(m => m.sheet && panel.characters.some(c => c.id === m.id) && fromChildPhoto(story, m)) : [];
+    const unseen = panel && providers && (isSatire(story) || !minorsAllowed(providers, 'image')) ? story.cast.filter(m => m.sheet && panel.characters.some(c => c.id === m.id) && fromChildPhoto(story, m)) : [];
     const working = block && busy.has(`words:${block.id}`);
     const shorten = (text: string) => text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text;
 

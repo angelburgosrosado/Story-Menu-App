@@ -1,0 +1,156 @@
+/* The homepage. The story picked in the opening colors the page: --sky matches the top of its picture exactly, --a and --b fill whole sections. */
+.studio.site > main.home {
+    --sky: #2255AC; --a: #1F51A6; --on-a: #FFFFFF; --b: #F2705F; --on-b: #101A3C; --name: #FFC72C;
+    max-width: none; padding: 0; gap: 0;
+}
+.studio.site > main.home[data-world=ferry] { --sky: #112053; --a: #142557; --b: #F2705F; --name: #FF705E; }
+.studio.site > main.home[data-world=moon] { --sky: #E24A3E; --a: #C23529; --b: #B9CDF2; --name: #FFFFFF; }
+.studio.site.at-home .masthead-bar { position: absolute; z-index: 5; left: 0; right: 0; color: #FFFFFF; }
+.studio.site.at-home .masthead-bar button:focus-visible { outline-color: #FFFFFF; }
+.studio.site .home > section { padding: clamp(64px, 8vw, 128px) var(--gap); transition: background-color .5s ease; }
+.studio.site .home h2 { margin: 0; font: 800 clamp(36px, 5.2vw, 80px)/.98 var(--head); font-stretch: 112%; letter-spacing: -.03em; text-wrap: balance; }
+.studio.site .home .lead { display: flex; flex-direction: column; gap: 18px; max-width: 900px; margin-bottom: clamp(28px, 4vw, 56px); }
+.studio.site .home .lead p, .studio.site .cast-you-know > div > p { font-size: clamp(18px, 1.5vw, 21px); max-width: 58ch; }
+
+/* Opening. The three layers share one height and one middle, so the cut-out lies exactly over the picture it came from. */
+.studio.site .home > .stage { position: relative; padding: 0; background: var(--sky); }
+.studio.site .poster { --top: clamp(64px, 6.6vw, 124px); --tall: max(56.3vw, 470px); --tallest: 27vw; position: relative; height: clamp(430px, 42vw, 66svh); overflow: hidden; }
+.studio.site .poster .behind, .studio.site .poster > .in-front { position: absolute; top: var(--top); left: 50%; height: var(--tall); width: auto; max-width: none; transform: translateX(-50%); }
+.studio.site .poster .behind img { display: block; height: 100%; width: auto; max-width: none; }
+.studio.site .poster .behind { -webkit-mask-image: linear-gradient(transparent, #000 13%); mask-image: linear-gradient(transparent, #000 13%); }
+.studio.site .poster .name { position: absolute; top: clamp(66px, 5.6vw, 96px); left: var(--gap); right: var(--gap); color: var(--name); white-space: nowrap; }
+.studio.site .poster .name p { font: 700 clamp(17px, 2vw, 34px)/1.1 var(--head); font-stretch: 112%; color: #FFFFFF; }
+.studio.site .poster .name span { display: inline-block; font-family: var(--head); font-weight: 900; font-stretch: 100%; line-height: .8; letter-spacing: -.035em; text-transform: uppercase; padding-top: .09em; margin-left: -.07em; }
+.studio.site .console { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 24px clamp(28px, 4vw, 72px); align-items: start; padding: clamp(22px, 2.2vw, 36px) var(--gap) clamp(28px, 3vw, 48px); background: #FFFFFF; }
+.studio.site .console h1 { font: 800 clamp(32px, 3.5vw, 58px)/1 var(--head); font-stretch: 112%; letter-spacing: -.03em; text-wrap: balance; }
+.studio.site .console h1 span { display: block; }
+.studio.site .console .say p { margin-top: 14px; max-width: 44ch; }
+.studio.site .console form { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2.6fr); gap: 16px 20px; }
+.studio.site .console label { display: flex; flex-direction: column; gap: 6px; font-weight: 700; font-size: 16px; }
+.studio.site .console :is(input, textarea) { width: 100%; border: 2px solid var(--edge); border-radius: 4px; background: #FFFFFF; padding: 10px 14px; }
+.studio.site .console input { min-height: 56px; font: 800 24px/1.2 var(--head); }
+.studio.site .console textarea { font: 400 18px/1.45 var(--plain); min-height: 100px; resize: vertical; }
+.studio.site .worlds { display: flex; gap: 8px; margin-top: 20px; }
+.studio.site .worlds button { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 8px 0 0; border: 2px solid var(--rule); border-radius: 4px; overflow: hidden; background: none; text-align: left; font-weight: 700; font-size: 15px; line-height: 1.15; cursor: pointer; }
+.studio.site .worlds img { flex: none; width: 48px; height: 52px; object-fit: cover; object-position: 50% 24%; }
+.studio.site .worlds button:hover { border-color: var(--ink); }
+.studio.site .worlds button[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.studio.site .console .go { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px 20px; }
+.studio.site .console .go .btn { flex: none; }
+.studio.site .console .go p { font-size: 16px; color: var(--muted); }
+
+/* A photo becomes a drawing */
+.studio.site .cast-you-know { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px clamp(32px, 6vw, 112px); align-items: center; }
+.studio.site .cast-you-know > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.studio.site .compare { position: relative; margin: 0; aspect-ratio: 1; overflow: hidden; touch-action: pan-y; }
+.studio.site .compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.studio.site .compare .photo { clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+.studio.site .compare .handle { position: absolute; top: 0; bottom: 0; left: var(--at); width: 6px; margin-left: -3px; background: var(--yellow); color: #101A3C; }
+.studio.site .compare .handle svg { position: absolute; top: 50%; left: 50%; width: 52px; height: 56px; max-width: none; padding: 18px 12px; transform: translate(-50%, -50%); background: var(--yellow); border-radius: 4px; }
+.studio.site .compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.studio.site .compare:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 4px; }
+.studio.site .cast-you-know .note { margin-top: 12px; font-size: 16px; color: var(--muted); }
+
+/* White letters on the red sky need a slightly darker red behind them */
+.studio.site .home[data-world=moon] > .stage::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 76px; background: linear-gradient(#0000002E 80%, #0000); pointer-events: none; }
+.studio.site .home[data-world=moon] > .last { background: #CB3D31; }
+
+/* One idea in three forms */
+.studio.site .home > .formats-section { background: var(--a); color: var(--on-a); --blue: #FFFFFF; }
+.studio.site .formats-section blockquote { margin: 0; padding: 0; font: 400 clamp(20px, 2.1vw, 29px)/1.4 'Literata Variable', Georgia, serif; }
+.studio.site .kinds { display: flex; gap: clamp(18px, 3.4vw, 56px); border-bottom: 2px solid currentColor; margin-bottom: clamp(24px, 3vw, 44px); }
+.studio.site .kinds button { padding: 0 0 12px; border: 0; background: none; font: 800 clamp(19px, 2.6vw, 38px)/1.1 var(--head); font-stretch: 112%; letter-spacing: -.02em; cursor: pointer; border-bottom: 6px solid transparent; }
+.studio.site .kinds button:hover { border-color: currentColor; }
+.studio.site .kinds button[aria-pressed=true] { border-color: var(--yellow); color: var(--yellow); }
+.studio.site .sample { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 28px clamp(28px, 4vw, 72px); align-items: start; }
+.studio.site .about { position: sticky; top: 28px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.studio.site .sample-story, .studio.site .sample-book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); background: #FFFFFF; color: #101A3C; --blue: #1F51A6; }
+.studio.site .sample-story .front-page { position: sticky; top: 0; align-self: start; }
+.studio.site .sample-story .front-page img { display: block; width: 100%; height: auto; }
+.studio.site .sample-story .front-page h3 { position: absolute; inset: 0 0 auto; margin: 0; padding: 24px 24px 90px; background: linear-gradient(#0C1730E6, #0C173099 60%, #0C173000); color: #FFFFFF; font: 800 clamp(34px, 4vw, 62px)/1 var(--head); font-stretch: 112%; letter-spacing: -.02em; }
+.studio.site .words { display: flex; flex-direction: column; gap: 16px; padding: clamp(24px, 3vw, 48px); font: 400 19px/1.65 'Literata Variable', Georgia, serif; }
+.studio.site .words > img { display: block; width: 100%; height: auto; margin: 8px 0; }
+.studio.site .words hr { width: 60px; margin: 6px auto; border: 0; border-top: 2px solid var(--rule); }
+.studio.site .words .big-line { font: 800 clamp(28px, 3vw, 44px)/1.1 var(--head); font-stretch: 112%; letter-spacing: -.02em; margin: 14px 0; }
+.studio.site .words.is-cut p:nth-last-of-type(1) { -webkit-mask-image: linear-gradient(#000, #0003); mask-image: linear-gradient(#000, #0003); }
+.studio.site .words .btn { align-self: flex-start; margin-top: 8px; }
+.studio.site .sample-book > img { display: block; width: 100%; height: auto; }
+.studio.site .leaf { display: flex; flex-direction: column; justify-content: center; gap: 28px; padding: clamp(24px, 3vw, 52px); }
+.studio.site .leaf p { flex: 1; display: grid; align-items: center; font: 400 clamp(21px, 2.1vw, 32px)/1.45 'Literata Variable', Georgia, serif; }
+.studio.site .turn { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.studio.site .turn span { margin-left: auto; font-size: 16px; color: var(--muted); }
+.studio.site .sample-comic { display: block; max-width: 900px; }
+.studio.site .sample-comic img { display: block; width: 100%; height: auto; }
+
+/* The same woman in other stories */
+.studio.site .reuse { display: grid; grid-template-columns: 2.7fr 1fr 1fr 1fr; gap: clamp(8px, 1.2vw, 20px); }
+.studio.site .reuse figure { margin: 0; min-width: 0; }
+.studio.site .reuse figure { display: flex; flex-direction: column; }
+.studio.site .reuse img { display: block; width: 100%; flex: 1; min-height: 0; height: 0; object-fit: cover; object-position: 50% 30%; }
+.studio.site .reuse .drawn-once img { flex: none; height: auto; }
+.studio.site .reuse figcaption { padding-top: 12px; font-weight: 700; }
+
+/* Posts */
+.studio.site .home > .posts { background: var(--b); color: var(--on-b); }
+.studio.site .posts ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.2vw, 20px); }
+.studio.site .posts img { display: block; width: 100%; height: auto; }
+
+/* Looks */
+.studio.site .looks .lead { max-width: none; }
+.studio.site .looks .gallery { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(8px, 1vw, 16px); margin-bottom: 32px; }
+.studio.site .looks .tile { border: 0; border-radius: 0; background: none; overflow: visible; }
+.studio.site .looks .tile span { padding: 8px 0; font-size: 16px; }
+.studio.site .looks .tile img { transition: transform .2s ease; }
+.studio.site .looks .tile:hover img { transform: scale(1.03); }
+.studio.site .looks .tile[aria-pressed=true] { box-shadow: none; }
+.studio.site .looks .tile[aria-pressed=true] img { outline: 5px solid var(--yellow); outline-offset: -1px; }
+
+/* The last word */
+.studio.site .home > .last { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 32px; padding-bottom: 0; overflow: hidden; background: var(--sky); color: #FFFFFF; --blue: #FFFFFF; }
+.studio.site .last > div { align-self: center; padding-bottom: clamp(48px, 6vw, 96px); display: flex; flex-direction: column; gap: 22px; }
+.studio.site .last p { max-width: 52ch; font-size: clamp(18px, 1.5vw, 21px); }
+.studio.site .last .buttons { gap: 12px; }
+.studio.site .last .btn:not(.main) { border-color: #FFFFFF; color: #FFFFFF; }
+.studio.site .last .btn:not(.main):hover { background: #FFFFFF; color: #101A3C; }
+.studio.site .last > img { display: block; justify-self: end; width: calc(100% + var(--gap)); max-width: none; margin: calc(-1 * clamp(64px, 8vw, 128px)) calc(-1 * var(--gap)) 0 0; height: calc(100% + clamp(64px, 8vw, 128px)); min-height: 560px; object-fit: cover; object-position: 50% 0; }
+
+/* The name rises from behind her when a story opens */
+@media (prefers-reduced-motion: no-preference) {
+    .studio.site .poster .name { animation: name-rise .9s cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes name-rise { from { transform: translateY(46%); opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .studio.site .home > section, .studio.site .btn, .studio.site .looks .tile img { transition: none; } }
+
+@media (max-width: 1040px) {
+    .studio.site .console, .studio.site .sample, .studio.site .cast-you-know { grid-template-columns: minmax(0, 1fr); }
+    .studio.site .about { position: static; }
+}
+@media (max-width: 760px) {
+    .studio.site .poster { --top: 92px; --tall: 470px; --tallest: 36vw; height: 384px; }
+    .studio.site .console form { grid-template-columns: minmax(0, 1fr); }
+    .studio.site .console h1 span { display: block; }
+.studio.site .console .say p { margin-top: 10px; }
+    .studio.site .worlds button { flex-direction: column; align-items: stretch; gap: 0; padding: 0; }
+    .studio.site .worlds img { width: 100%; height: 78px; object-position: 50% 14%; }
+    .studio.site .worlds span { padding: 8px; font-size: 15px; }
+    .studio.site .console .go { flex-direction: column; align-items: stretch; }
+    .studio.site .sample { gap: 24px; }
+    .studio.site .sample-story, .studio.site .sample-book { grid-template-columns: minmax(0, 1fr); margin: 0 calc(-1 * var(--gap)); }
+    .studio.site .sample-story .front-page { position: relative; }
+    .studio.site .sample-comic { margin: 0 calc(-1 * var(--gap)); }
+    .studio.site .leaf p { min-height: 6em; }
+    .studio.site .reuse { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .studio.site .reuse .drawn-once { grid-column: 1 / -1; }
+    .studio.site .reuse .drawn-once img { height: auto; }
+    .studio.site .reuse img { flex: none; height: 170px; }
+    .studio.site .reuse figcaption { font-size: 15px; line-height: 1.25; padding: 8px 0 10px; }
+    /* The cards go past the edge, as they do in a post */
+    .studio.site .posts ul { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--gap)); padding: 0 var(--gap); scroll-padding: 0 var(--gap); }
+    .studio.site .posts li { flex: 0 0 74%; scroll-snap-align: start; }
+    .studio.site .looks .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .studio.site .looks .tile span { font-size: 14px; }
+    .studio.site .home > .last { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .studio.site .last > div { padding-bottom: 0; }
+    .studio.site .last > img { width: calc(100% + 2 * var(--gap)); margin: 24px calc(-1 * var(--gap)) 0; height: 440px; min-height: 0; }
+    .studio.site .console textarea { min-height: 126px; }
+}

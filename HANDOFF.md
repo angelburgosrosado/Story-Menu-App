@@ -88,17 +88,14 @@ Story-Menu-App/
 │   ├── api.test.ts              # API route tests
 │   ├── auth.test.ts             # Auth flow tests
 │   ├── stripe-webhook.test.ts   # Stripe webhook tests
-│   ├── components.test.tsx      # Component tests
 │   ├── migrations.test.ts       # Migration tests
 │   └── setup.ts                 # Vitest setup (fetch stub)
 ├── vitest.config.ts           # Vitest config (node env + setup file)
 ├── db.ts                      # Database connection + self-healing
 ├── server.ts                  # Express entry point (~6,660 lines; shrinking)
-├── App.tsx                    # React main app
 ├── AdminApp.tsx               # Admin panel
 ├── AdminDashboard.tsx         # Admin dashboard
 ├── Home.tsx                   # Landing page
-├── Setup.tsx                  # Onboarding wizard
 ├── components/                # Decomposed components
 │   └── admin/                   # Admin tab components
 │       ├── MembershipsTab.tsx
@@ -112,9 +109,6 @@ Story-Menu-App/
 │       ├── AdminSidebarNav.tsx
 │       ├── AdminCostAnalyticsView.tsx
 │       └── AdminLogsView.tsx
-│   └── setup/                   # Onboarding step components
-│       ├── SetupStep1Format.tsx
-│       └── SetupStep8Review.tsx
 ├── .github/workflows/
 │   ├── deploy.yml               # CI/CD pipeline
 │   └── pr-check.yml             # PR validation

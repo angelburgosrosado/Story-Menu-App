@@ -186,7 +186,7 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
                         {HUBS.filter(h => account || h.id !== 'account').map(h => <li key={h.id} className={h.inBar ? 'small-only' : ''}><button type="button" aria-current={page === h.id ? 'page' : undefined} onClick={() => go(h.id)}>{h.name}</button></li>)}
                         {account && <li><button type="button" onClick={() => { void leave(); }}>Sign out</button></li>}
                     </Drop>
-                    {account && <button type="button" className="who" title={account.name} aria-label={`Your account, ${account.name}`} onClick={() => go('account')}>{[...account.name.trim()][0]?.toUpperCase() || <Icon name="account" />}</button>}
+                    {account && <button type="button" className="who" title="Your account" aria-label={`Your account, ${account.name}`} onClick={() => go('account')}>{[...account.name.trim()][0]?.toUpperCase() || <Icon name="account" />}</button>}
                 </div>
             </header>
             <div className="screen">

@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import { PORTRAIT_STYLE, personById, personNamed, PublicPerson } from '../publicPeople';
+import { LIBRARY, PORTRAIT_STYLE, personById, personNamed, PublicPerson } from '../publicPeople';
 import { publicCredit } from './credit';
 import type { Heads, Spot, Words } from './lettering';
 import type { Area, Block, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicBlock, PublicCover, PublicPanel, PublicProse, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, StoryLength, Time, TitleStyle } from './types';
@@ -275,7 +275,7 @@ export const addPerson = (s: Story, person: PublicPerson, file: string): Story =
 /** Who in the cast is in the library but was only described in words so far */
 export const unportrayed = (s: Story): { id: string; person: PublicPerson }[] => s.cast.flatMap(c => {
     const person = !c.figure && !c.sheet && !c.photos.length && !c.under18 && personNamed(c.name);
-    return person && !hasPerson(s, person) ? [{ id: c.id, person }] : [];
+    return person && LIBRARY.includes(person) && !hasPerson(s, person) ? [{ id: c.id, person }] : [];
 });
 export const portray = (s: Story, id: string, person: PublicPerson, file: string): Story =>
     hasPerson(s, person) ? s : { ...s, cast: s.cast.map(c => c.id === id ? asPerson(c, person, file) : c) };

@@ -74,12 +74,21 @@ export const PEOPLE: PublicPerson[] = [
     today('nayib-bukele', 'Nayib Bukele', '', 'President of El Salvador since 2019', 'A man of 43 with slicked-back black hair, a neatly trimmed dark beard, olive skin and brown eyes. Dark navy high-collared jacket with gold embroidery on the collar.', ['Bukele']),
     today('narendra-modi', 'Narendra Modi', '', 'Prime minister of India since 2014', 'A sturdy Indian man of 73 with white hair combed back, a trimmed white beard, and rimless glasses. Cream kurta with an orange sleeveless Nehru jacket.', ['Modi']),
     today('charles-iii', 'King Charles III', '', 'King of the United Kingdom since 2022', 'A man of 75 with neatly parted silver hair, large ears, a long ruddy face and blue eyes. Gray double-breasted suit, blue shirt, patterned tie and a pocket handkerchief.', ['Charles III', 'Prince Charles']),
-    today('leo-xiv', 'Pope Leo XIV', '', 'Pope since 2025', 'A man of 69 with short gray hair, a broad gentle face and gray-blue eyes. White cassock, red shoulder cape, white skullcap and a gold cross on a cord.', ['Leo XIV', 'Robert Prevost']),
+    today('leo-xiv', 'Pope Leo XIV', '', 'Pope since 2025', 'A man of 69 with short, neat dark gray hair parted at the side, a long oval face, dark eyebrows, deep smile lines, brown eyes and a mild, reserved smile. White cassock, red shoulder cape, white skullcap and a gold cross on a cord.', ['Leo XIV', 'Robert Prevost']),
 ];
 
 /** The picture style every portrait is drawn in */
 export const PORTRAIT_STYLE = 'Modern editorial';
 export const portraitOf = (id: string): string => `/studio/people/${id}.webp`;
+/** The picture service will not draw these people, so nobody is offered them. The safety rules still know their names. Checked 2027-01-01 with FLUX. */
+const NOT_DRAWN = [
+    'barack-obama', 'bill-clinton', 'claudia-sheinbaum', 'donald-trump', 'emmanuel-macron',
+    'george-w-bush', 'giorgia-meloni', 'hillary-clinton', 'javier-milei', 'joe-biden',
+    'kamala-harris', 'lula-da-silva', 'narendra-modi', 'nayib-bukele', 'volodymyr-zelenskyy',
+];
+/** Everyone who can be picked */
+export const LIBRARY: PublicPerson[] = PEOPLE.filter(p => !NOT_DRAWN.includes(p.id));
+
 export const personById = (id: unknown): PublicPerson | undefined => PEOPLE.find(p => p.id === id);
 
 /** Letters only, so accents, capitals and curly marks make no difference */
@@ -97,5 +106,5 @@ export const peopleNamedIn = (text: string): PublicPerson[] => {
 };
 export const findPeople = (search: string, group?: Group): PublicPerson[] => {
     const wanted = plainly(search);
-    return PEOPLE.filter(p => (!group || p.group === group) && (!wanted || plainly([p.name, p.role, p.years, ...p.also || []].join(' ')).includes(wanted)));
+    return LIBRARY.filter(p => (!group || p.group === group) && (!wanted || plainly([p.name, p.role, p.years, ...p.also || []].join(' ')).includes(wanted)));
 };

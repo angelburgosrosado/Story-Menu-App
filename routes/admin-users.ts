@@ -88,7 +88,7 @@ const customerRoute = (what: string, work: (pool: any, req: Request, res: Respon
         return res.status(500).json({ error: `${what} failed. Nothing was changed.` });
     }
 };
-const CUSTOMER = `id, email, display_name AS "displayName", tier, tokens, role, subscription_id AS "subscriptionId", payment_method AS "paymentMethod", created_at AS "createdAt"`;
+const CUSTOMER = `id, email, display_name AS "displayName", tier, tokens, role, subscription_id AS "subscriptionId", payment_method AS "paymentMethod", created_at AS "createdAt", under_18_at IS NOT NULL AS "under18"`;
 
 router.get('/customers', customerRoute('Loading customers', async (pool, _req, res) => {
     res.json((await pool.query(`SELECT ${CUSTOMER} FROM users ORDER BY created_at DESC`)).rows);
@@ -118,6 +118,12 @@ router.put('/customers/:email', customerRoute('Updating the customer', async (po
 router.delete('/customers/:email', customerRoute('Deleting the customer', async (pool, req, res) => {
     if (!await deleteAccount(pool, String(req.params.email), getSettingValue)) return res.status(404).json({ error: 'User not found' });
     return res.json({ success: true, message: `Deleted ${req.params.email} and everything saved under it.` });
+}));
+/** For someone who typed the wrong date of birth: the account is asked again. */
+router.post('/customers/:email/ask-age', customerRoute('Asking for the age again', async (pool, req, res) => {
+    const { rowCount } = await pool.query('UPDATE users SET under_18_at = NULL, adult_at = NULL WHERE LOWER(email) = LOWER($1)', [req.params.email]);
+    if (!rowCount) return res.status(404).json({ error: 'User not found' });
+    return res.json({ success: true });
 }));
 /** `action: 'set'` replaces the balance. Anything else adds to it, and a negative amount takes away. */
 const changeTokens = customerRoute('Updating the tokens', async (pool, req, res) => {

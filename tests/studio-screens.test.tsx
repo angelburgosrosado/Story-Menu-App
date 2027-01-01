@@ -5,7 +5,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const me = { id: 'u1', email: 'robin@example.com', displayName: 'Robin', emailVerified: true, role: 'Creator', tier: 'Free', tokenBalance: 40, hasPassword: true };
+const me = { id: 'u1', email: 'robin@example.com', displayName: 'Robin', emailVerified: true, role: 'Creator', tier: 'Free', tokenBalance: 40, hasPassword: true, ageCheck: 'ok' };
 beforeEach(() => {
     localStorage.clear(); sessionStorage.clear();
     window.scrollTo = vi.fn() as any;

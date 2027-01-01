@@ -42,6 +42,13 @@ describe('the legal pages', () => {
         }
         expect(terms).toContain('laws of the State of Florida');
     });
+    it('say that it is for people aged 18 and over, everywhere', async () => {
+        const read = [];
+        for (const page of ['/privacy', '/terms', '/cookies']) { read.push((await open(page)).container.textContent); cleanup(); }
+        expect(read[0]).toContain('Story.Menu is for people aged 18 and over');
+        expect(read[1]).toContain('You must be at least 18 to use Story.Menu');
+        for (const text of read) expect(text).not.toMatch(/\b13 (and|to|or)|under 13|parent or guardian’s permission/);
+    });
     it('agree with each other that cookies are only for signing in', async () => {
         const { container } = await open('/cookies');
         expect(container.textContent).toContain('We use cookies only to sign you in and keep you signed in');

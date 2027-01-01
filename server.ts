@@ -719,10 +719,19 @@ async function configureApp(app: express.Express): Promise<express.Express> {
         ? res.status(503).json({ error: 'Accounts are not answering right now. Try again in a minute.' })
         : res.status(401).json({ error: 'Authentication required' });
 
-    const requireUser = (req: any, res: any, next: any) => (req.verifiedEmail ? next() : refuse(req, res));
+    // Story.Menu is 18+. Until an account has passed the age check, it can only answer it, take a copy of its things,
+    // see to its payments, or go. Google's rules for its AI also depend on this.
+    const OPEN_WITHOUT_AGE = ['/api/me', '/api/user/age', '/api/user/export', '/api/user/delete', '/api/user/delete-request', '/api/checkout/plan', '/api/checkout/portal', '/api/checkout/done'];
+    const adultsOnly = (req: any, res: any, next: any) => {
+        if (!req.user || req.user.age === 'ok' || OPEN_WITHOUT_AGE.includes(req.originalUrl.split('?')[0].replace(/\/+$/, ''))) return next();
+        return res.status(403).json(req.user.age === 'under18'
+            ? { error: 'Story.Menu is for people aged 18 and over.', code: 'under_18' }
+            : { error: 'Reload the page and tell us when you were born. Then you can go on.', code: 'age_check' });
+    };
+    const requireUser = (req: any, res: any, next: any) => (req.verifiedEmail ? adultsOnly(req, res, next) : refuse(req, res));
 
     /** Like requireUser, for anything stored under an account: an admin-password session has none. */
-    const requireAccount = (req: any, res: any, next: any) => (req.user ? next() : refuse(req, res));
+    const requireAccount = (req: any, res: any, next: any) => (req.user ? adultsOnly(req, res, next) : refuse(req, res));
 
     // An address nobody has confirmed could belong to someone else, so it never opens the admin screens
     const isAdminCaller = async (req: any): Promise<boolean> => !!req.isPasswordAdmin || (!!req.user?.emailVerified && await isAdminUser(req.verifiedEmail));
@@ -1132,6 +1141,10 @@ Sitemap: https://storymenu.app/sitemap.xml`
             return res.status(500).json({ error: `${name} failed. Please try again.`, code: 'failed', refunded });
         }
     };
+
+    // Nothing reaches an AI service without an account that passed the age check. What each service can do is no secret.
+    app.use(['/api/ai', '/api/gemini', '/api/leonardo', '/api/image', '/api/narration', '/api/translation'], (req: any, res: any, next: any) =>
+        req.method === 'GET' ? next() : requireUser(req, res, next));
 
     /** Both the current address and the older one */
     const aiPaths = (name: string) => [`/api/ai/${name}`, `/api/gemini/${name}`];

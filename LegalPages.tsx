@@ -22,7 +22,7 @@ const LegalPageLayout = ({ title, lastUpdated, children }: LegalPageProps) => {
 };
 
 // These pages describe what the app really does. When a service, a price rule or what is stored changes, change them too.
-const UPDATED = 'December 26, 2026';
+const UPDATED = 'January 1, 2027', COPYRIGHT_UPDATED = 'December 26, 2026';
 const Mail = () => <a href="mailto:admin@story.menu">admin@story.menu</a>;
 
 export const PrivacyPolicy = () => {
@@ -41,6 +41,7 @@ export const PrivacyPolicy = () => {
 
             <h2>1. What we collect</h2>
             <p><strong>Your account.</strong> Your name, email address and password. The password is stored only in a scrambled form. If you sign in with Google, Google gives us your name, email address and profile picture.</p>
+            <p><strong>Your age.</strong> We ask for your date of birth to check that you are 18 or over. We do not keep the date. For an account we keep only the result of the check and when it was made.</p>
             <p><strong>Your comics.</strong> When you are signed in, we store your story ideas, the names and descriptions of characters and places, storyboards, words, translations, drawings and narration. If you sign a story, we also store the name and profile links you typed for it.</p>
             <p><strong>Your photos.</strong> The Studio keeps original photos in your browser, on the device you added them on. It does not save them to your account. Drawings made from a photo are saved to your account, along with written descriptions of the people in it, such as their hair, build and clothes.</p>
             <p><strong>Payments.</strong> Stripe collects your card details on its own pages. We never see your full card number. We keep your plan, your token balance, Stripe’s customer and payment numbers, and the dates and amounts of tokens you bought.</p>
@@ -50,7 +51,7 @@ export const PrivacyPolicy = () => {
             <p><strong>Messages.</strong> What you write when you email us.</p>
 
             <h2>2. How we use it</h2>
-            <p>We use this information to make, save and share your comics, run your account, take payments, count tokens, send emails about your account such as confirmation codes and password resets, answer you, prevent abuse, fix problems and meet legal duties. We do not use your photos or comics to train AI models of our own, or to advertise.</p>
+            <p>We use this information to make, save and share your comics, check that you are old enough, run your account, take payments, count tokens, send emails about your account such as confirmation codes and password resets, answer you, prevent abuse, fix problems and meet legal duties. We do not use your photos or comics to train AI models of our own, or to advertise.</p>
 
             <h2>3. AI companies that receive your content</h2>
             <p>Making a comic means sending parts of it to an AI company. It receives your words, and for some jobs the photos and drawings you chose for that job. We do not add your name or email address, but names you write in a story are sent as part of it. You can see and change which service does each job in the Studio.</p>
@@ -77,11 +78,11 @@ export const PrivacyPolicy = () => {
             <p>Comics are private until you turn on a reading link. Anyone who has the link can then read the comic, without signing in, and can pass the link on. The link never shows your original photos, but it does show drawings of people. It also shows the name and profile links you typed under “Who made it”, and so do the PDF and the e-book. When the link is posted in a chat app or on a social site, that service can show the comic’s title, its first words and its cover or first drawing, and may keep its own copy. You can turn the link off at any time. We cannot take back copies people have already made.</p>
 
             <h2>7. Children</h2>
-            <p>Accounts are for people aged 13 and over. We do not knowingly collect personal information from children under 13. A parent or guardian can use their own account to make a comic with a child. If you think a child under 13 has an account, write to <Mail /> and we will delete it.</p>
-            <p>Before reading photos, the Studio asks whether anyone in them is under 18. If you say yes, a photo is only sent to an AI company after you confirm that everyone in it is 18 or over. The other photos are not sent, and the people in them are drawn from your written description instead. A parent or guardian can ask us to show or delete what we hold about their child.</p>
+            <p>Story.Menu is for people aged 18 and over, and we do not knowingly let anyone younger use it or collect personal information from them. If someone gives a date of birth under 18 when they sign up, no account is made. If they already have an account, or came in with Google, the account is locked: its owner can only take a copy of what is in it or delete it, which also ends a paid plan. If you think someone under 18 has an account, write to <Mail /> and we will delete it.</p>
+            <p>Adults can make stories with children in them. Before reading photos, the Studio asks whether anyone in them is under 18. If you say yes, a photo is only sent to an AI company after you confirm that everyone in it is 18 or over. The other photos are not sent, and the people in them are drawn from your written description instead. A parent or guardian can ask us to show or delete what we hold about their child.</p>
 
             <h2>8. What is kept in your browser</h2>
-            <p>We use one kind of cookie, to keep you signed in. Your browser’s own storage also holds your comics and photos on this device, your open tabs, your choice of AI services, and your name, email address and token balance while you are signed in. A copy of our pages is kept so the site can open without a connection.</p>
+            <p>We use one kind of cookie, to keep you signed in. Your browser’s own storage also holds your comics and photos on this device, your open tabs, whether you passed the age check, your choice of AI services, and your name, email address and token balance while you are signed in. A copy of our pages is kept so the site can open without a connection.</p>
             <p>Signing out does not remove comics and photos from the browser. Deleting your account removes them from the browser you delete it in. On a shared device, delete them in the Studio or clear this site’s data in the browser settings. Clearing it also removes any photo or comic that is not saved to your account.</p>
 
             <h2>9. How long we keep it</h2>
@@ -116,7 +117,7 @@ export const TermsOfService = () => {
             <p>These terms are an agreement between you and AB Global Consulting LLC, doing business as Story.Menu (“we”). They cover www.story.menu and everything in it. By creating an account or using the service, you agree to them. If you do not agree, please do not use it. Our <a href="/privacy">Privacy Policy</a> explains what happens to your information.</p>
 
             <h2>1. Who can use Story.Menu</h2>
-            <p>You must be at least 13 to have an account. If you are under 18, you need a parent or guardian’s permission, and they agree to these terms for you. Only adults can buy plans or tokens. Children under 13 can make comics together with a parent or guardian, on the adult’s account.</p>
+            <p>You must be at least 18 to use Story.Menu, with or without an account. We ask for your date of birth, and you promise to give the real one. Do not let anyone under 18 use your account. If we learn that someone under 18 has an account, we lock or delete it. Anyone you send a reading link to can read that story without an account, so decide whether it suits their age before you share it.</p>
 
             <h2>2. Your account</h2>
             <p>Give a real email address, keep your password to yourself, and tell us at <Mail /> if someone else gets in. You are responsible for what happens on your account.</p>
@@ -232,6 +233,7 @@ export const CookiePolicy = () => {
                 <li><strong>Your place in the Studio</strong> (local and session storage): the comics open in tabs, the comic and page you were on, and your current draft. It is removed when you sign out. What is in session storage also ends when you close the browser tab.</li>
                 <li><strong>Your choice of AI services</strong> (local storage). It remains until you clear the site’s data.</li>
                 <li><strong>An idea you typed on the homepage, and the page to return to after signing in</strong> (session storage). Each is removed once it has been used, or when you close the browser tab.</li>
+                <li><strong>Your answer to the age question</strong> (session storage): only whether you are 18 or over. It ends when you close the browser tab. If you create an account with Google, your date of birth is also kept there while you are at Google, and removed when you come back.</li>
                 <li><strong>A copy of our own pages and files</strong> (cache storage), so that the site can open without a connection. It contains no account information and is replaced as the site is updated.</li>
             </ul>
             <p>If you used an earlier version of Story.Menu, your browser may still hold settings and drafts from it. Clearing the site’s data removes them.</p>
@@ -263,7 +265,7 @@ export const CookiePolicy = () => {
 // Follows 17 U.S.C. § 512(c) and (g). The agent's details in section 2 must match the Copyright Office's directory.
 export const DMCA = () => {
     return (
-        <LegalPageLayout title="Copyright and DMCA Policy" lastUpdated={UPDATED}>
+        <LegalPageLayout title="Copyright and DMCA Policy" lastUpdated={COPYRIGHT_UPDATED}>
             <p>AB Global Consulting LLC, doing business as Story.Menu (“we”), respects copyright and expects everyone who uses www.story.menu to do the same. This policy explains how to report copyright infringement under the United States Digital Millennium Copyright Act (“DMCA”), 17 U.S.C. § 512, and how to answer a report made about your work. It is part of our <a href="/terms">Terms of Service</a>.</p>
             <p>This page is general information and not legal advice. If you are not sure whether something infringes copyright, consider speaking to a lawyer before you send a notice.</p>
 

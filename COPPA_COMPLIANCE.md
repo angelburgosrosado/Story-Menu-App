@@ -1,5 +1,7 @@
 # COPPA Compliance Audit — Task 6.1
 
+> Out of date. Since January 2027 Story.Menu is only for people aged 18 and over: see `ageRule.ts`, `AgeCheck.tsx`, `studio/AgeGate.tsx` and `adultsOnly` in `server.ts`. Photos of under-18s that adults add are still held back (`ai/`, `studio/story.ts`).
+
 ## Current Status
 
 | Requirement | Status | Evidence |

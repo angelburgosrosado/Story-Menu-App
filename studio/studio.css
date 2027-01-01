@@ -173,6 +173,9 @@
 .studio :is(.field, .where, .line, .find-people) :is(input, select, textarea) { width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--round); background: var(--well); font-weight: 400; }
 .studio :is(.field, .where, .line) select { padding-right: 6px; text-overflow: ellipsis; }
 .studio .field textarea { resize: vertical; }
+.studio .born { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px 12px; min-width: 0; }
+.studio .born legend { font-weight: 700; margin-bottom: 8px; }
+.studio .born .hint { grid-column: 1 / -1; }
 .studio ::placeholder { color: var(--hint); opacity: 1; }
 .studio .check { display: flex; gap: 12px; align-items: flex-start; min-height: 32px; cursor: pointer; }
 .studio .check input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--yellow); }

@@ -62,7 +62,7 @@ const PasswordForm: React.FC<{ account: Account }> = ({ account }) => {
     );
 };
 
-const DeleteForm: React.FC<{ account: Account; deleted: () => void }> = ({ account, deleted }) => {
+export const DeleteForm: React.FC<{ account: Account; deleted: () => void }> = ({ account, deleted }) => {
     const [asking, setAsking] = useState(false);
     const [typed, setTyped] = useState('');
     const { busy, said, run } = useJob();

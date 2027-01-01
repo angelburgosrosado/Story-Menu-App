@@ -443,3 +443,36 @@ describe('short stories', () => {
         expect(calls[1].body.input[0].content[0].text).toContain('It was late.');
     });
 });
+
+describe('public people', () => {
+    beforeEach(() => setup({ OPENAI_API_KEY: 'sk-test', BFL_API_KEY: 'bfl-test' }));
+    const ask = { premise: 'A late train', panelCount: 1, cast: [{ id: 'p', name: 'The passenger', description: 'A man with an umbrella' }], places: [{ id: 's', name: 'Station', description: '', landmarks: [] }] };
+    const asked = () => calls[0].body.input[0].content[0].text as string;
+
+    it('has the writer judge a story with a real person in it, and stops when it says no', async () => {
+        answer = () => openaiText(JSON.stringify({ notAllowed: 'campaign' }));
+        for (const [path, body] of [['story', ask], ['storyboard', ask], ['suggest-cast', ask], ['rewrite', { text: 'He waved.', change: 'shorter' }]] as const) {
+            calls.length = 0;
+            const res = await send(`/api/ai/${path}`, { ...body, figures: ['barack-obama'] });
+            expect([path, res.status, (await res.json()).code]).toEqual([path, 422, 'blocked']);
+            expect(asked()).toContain('Barack Obama (44th US president)');
+            expect(calls[0].body.text.format.schema.required[0]).toBe('notAllowed');
+        }
+    });
+    it('notices names nobody declared, and leaves other stories alone', async () => {
+        answer = () => openaiText(JSON.stringify({ notAllowed: 'harm' }));
+        expect((await send('/api/ai/story', { ...ask, premise: 'EMMANUEL MACRON takes the train' })).status).toBe(422);
+        calls.length = 0;
+        await send('/api/ai/story', ask);
+        expect(asked()).not.toContain('REAL PEOPLE');
+    });
+    it('draws nobody from the library until the scene was checked', async () => {
+        const drawing = { type: 'illustration', panel: { action: 'He waits', characters: [{ id: 'p', side: 'left' }] }, cast: [{ id: 'p', name: 'Abraham Lincoln', description: 'Tall' }] };
+        for (const [said, status] of [['degrading', 422], ['', 500]] as const) {
+            calls.length = 0;
+            answer = () => openaiText(JSON.stringify({ notAllowed: said }));
+            expect((await send('/api/ai/image', drawing)).status).toBe(status);
+            expect(calls.every(c => c.url.includes('openai'))).toBe(true);
+        }
+    });
+});

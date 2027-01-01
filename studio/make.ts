@@ -1,4 +1,5 @@
 /** The steps that call an AI service. Each one saves its result into the session it started from. */
+import { portraitOf, PublicPerson } from '../publicPeople';
 import * as api from './api';
 import { comicFile } from './comics';
 import { cutOut, fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
@@ -6,8 +7,8 @@ import { applyWriting, around, changeBlock, undrawn } from './prose';
 import type { Awaited } from './localStore';
 import type { Session } from './session';
 import {
-    addCharacter, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, findPanel, fromChildPhoto, isCover, isShortStory, lengthId, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
-    planOf, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, withRoom,
+    addCharacter, addPerson, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, figuresIn, findPanel, fromChildPhoto, isCover, isShortStory, lengthId, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
+    planOf, portray, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, unportrayed, withRoom,
 } from './story';
 import type { Area, CastMember, MadeFrom, Panel, Place, Story } from './types';
 
@@ -109,6 +110,18 @@ export const reuseCharacter = (session: Session, character: Character) => sessio
     session.update(s => addCharacter(s, character, file));
 });
 
+const copyPortrait = async (session: Session, person: PublicPerson): Promise<string> => {
+    const answer = await fetch(portraitOf(person.id)).catch(() => null);
+    const picture = answer?.ok ? await answer.blob() : null;
+    if (!picture?.type.startsWith('image/')) throw new api.ApiError(`The portrait of ${person.name} didn’t load. Check your connection and try again.`, 0, 'offline');
+    return session.addFile(picture);
+};
+/** Puts someone from the library of public people in the story */
+export const castPerson = (session: Session, person: PublicPerson) => session.run('reuse', async () => {
+    const file = await copyPortrait(session, person);
+    session.update(s => addPerson(s, person, file));
+});
+
 type Kind = 'cast' | 'places';
 export const drawSheet = (session: Session, kind: Kind, id: string, providers: api.Providers | null) => session.run(`sheet:${id}`, async () => {
     if (await collectFirst(session, kind, id)) return;
@@ -134,7 +147,7 @@ export const drawSheet = (session: Session, kind: Kind, id: string, providers: a
         prompt: kind === 'cast' ? [`CHARACTER: ${item.name}. ${item.description}`,
             look && 'Redraw the same character from the reference, now in the art style above. Where the words here differ from the reference, follow the words.', safetyFor(cast)].filter(Boolean).join('\n') : `Name of the place: ${item.name}.`,
         ...((photos.length || look) && { references: [...(look ? [{ role: 'character', id, name: item.name, image: look }] : []), ...photos.map(({ role, image }) => ({ role, image, id, name: item.name }))] }),
-        containsMinors: child,
+        containsMinors: child, figures: figuresIn(cast),
     });
 });
 
@@ -149,15 +162,20 @@ export const suggestCast = (session: Session) => session.run('suggest', async ()
     const { story } = session;
     need(story.premise.trim() ? null : 'Say what happens in the story first.');
     const known = story.cast.length > 0;
-    const suggestion = await api.suggestCast({ cast: story.cast.map(({ name, description }) => ({ name, description })), premise: story.premise, genre: story.genre, tone: story.mood, language: languageName(story.language) });
+    const suggestion = await api.suggestCast({ cast: story.cast.map(({ name, description }) => ({ name, description })), premise: story.premise, genre: story.genre, tone: story.mood, language: languageName(story.language), figures: figuresIn(story.cast) });
     session.update(s => applySuggestion(s, suggestion, known));
+    // Somebody from the library looks the way they do there. Without the portrait they can still be drawn from the words.
+    for (const { id, person } of unportrayed(session.story)) {
+        const file = await copyPortrait(session, person).catch(() => null);
+        if (file) session.update(s => portray(s, id, person, file));
+    }
 });
 
 export const planStory = (session: Session) => session.run('plan', async () => {
     const { story } = session;
     need(missingForPlan(story));
     const board = await api.planStoryboard({
-        premise: story.premise, panelCount: story.panelCount, language: languageName(story.language),
+        premise: story.premise, panelCount: story.panelCount, figures: figuresIn(story.cast), language: languageName(story.language),
         cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         genre: story.genre, tone: story.mood, audience: audienceFor(story),
@@ -170,7 +188,7 @@ export const writeStory = (session: Session) => session.run('plan', async () => 
     const { story } = session;
     need(missingForPlan(story));
     const written = await api.writeStory({
-        premise: story.premise, length: lengthId(story), pictureBook: !!story.pictureBook, toldByCharacter: !!story.toldByCharacter, language: languageName(story.language),
+        premise: story.premise, figures: figuresIn(story.cast), length: lengthId(story), pictureBook: !!story.pictureBook, toldByCharacter: !!story.toldByCharacter, language: languageName(story.language),
         cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
         places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         genre: story.genre, tone: story.mood, audience: audienceFor(story),
@@ -185,7 +203,7 @@ export const rewriteBlock = (session: Session, id: string, change: Change) => se
     const text = story.prose?.find(b => b.id === id)?.text.trim();
     need(text ? null : 'There are no words to change yet.');
     const changed = await api.rewrite({
-        text, change, ...around(story, id), premise: story.premise, cast: story.cast.map(({ name }) => ({ name })),
+        text, change, ...around(story, id), premise: story.premise, figures: figuresIn(story.cast), cast: story.cast.map(({ name }) => ({ name })),
         genre: story.genre, tone: story.mood, audience: audienceFor(story),
     });
     session.edit(s => changeBlock(s, id, { text: changed }));
@@ -224,7 +242,7 @@ export const drawPanel = (session: Session, id: string, providers: api.Providers
         places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
         prompt: safetyFor(people),
         references: references.map(({ fromPhoto: _, madeFrom: __, ...ref }) => ref),
-        containsMinors: child,
+        containsMinors: child, figures: figuresIn(people),
     });
 });
 

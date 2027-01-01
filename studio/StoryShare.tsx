@@ -8,6 +8,7 @@ import { Confirm, Problem, ScreenProps } from './parts';
 import { PdfDownload } from './PdfDownload';
 import { ProsePage } from './ProsePage';
 import { undrawn } from './prose';
+import { RealPeople } from './RealPeople';
 import { SocialCards } from './SocialCards';
 import { changePanel, coversOf, publicStory, TITLE_STYLES, titleStyleOf } from './story';
 import type { TitleStyle } from './types';
@@ -39,8 +40,7 @@ export const StoryShare: React.FC<ScreenProps> = ({ session, view, account, go, 
                     <label className="field">Line under the title<input value={coversOf(story).front.caption} maxLength={160} onChange={e => session.edit(s => changePanel(s, 'front', p => ({ ...p, caption: e.target.value })))} /></label>
                     <label className="field">Title lettering<select value={titleStyleOf(story)} onChange={e => session.edit(s => ({ ...s, titleStyle: e.target.value as TitleStyle }))}>
                         {Object.entries(TITLE_STYLES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-                    <label className="check"><input type="checkbox" checked={!!story.realPeople} onChange={e => { const realPeople = e.target.checked; session.edit(s => ({ ...s, realPeople })); }} />
-                        <span><strong>Someone in it is a real person.</strong> A note at the end tells readers that the story is made up.</span></label>
+                    <RealPeople session={session} view={view} />
                     <CreditFields session={session} view={view} account={account} />
                     <div className="stack tight wide-buttons">
                         <button type="button" className="btn main" disabled={busy.has('share')} onClick={() => account ? void copyLink() : signIn()}>{busy.has('share') ? 'Saving the story' : copied === 'yes' ? 'Link copied' : 'Copy reading link'}</button>

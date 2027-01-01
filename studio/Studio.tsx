@@ -25,6 +25,7 @@ import { collectDrawings } from './make';
 import { MyComics } from './MyComics';
 import { StyleGallery } from './Options';
 import { Problem, ScreenProps } from './parts';
+import { PublicPeople } from './PublicPeople';
 import { Plans } from './Plans';
 import { PhotosStep } from './PhotosStep';
 import { Sample } from './Sample';
@@ -225,9 +226,10 @@ const Shelf: React.FC<{ page: 'people' | 'styles'; draft: Session; account: Acco
     const names = cast.map(c => c.name || 'someone').join(', ');
     return page === 'people' ? (
         <main>
-            <div className="intro"><h1 className="display small">Characters</h1><p>Everyone who has been drawn in your stories. Pick who should be in the new one, and they look the same as before.</p></div>
+            <div className="intro"><h1 className="display small">Characters</h1><p>Pick who should be in the new story: someone you have drawn before, or a public person from history or today.</p></div>
             {cast.length > 0 && <div className="picked"><p>In the new story: {names}</p><button type="button" className="btn main" onClick={done}>Go on with the new story</button></div>}
-            <Characters session={draft} view={view} account={account} everyone empty={!cast.length && <p>Nobody here yet. Characters show up as soon as a cast is drawn in one of your stories.</p>} />
+            <Characters session={draft} view={view} account={account} everyone empty={!cast.length && <p>None of your own yet. They show up here as soon as a cast is drawn in one of your stories.</p>} />
+            <PublicPeople session={draft} view={view} everyone />
         </main>
     ) : (
         <main>

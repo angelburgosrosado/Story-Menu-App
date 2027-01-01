@@ -73,7 +73,7 @@
 .studio.site .auth-form h1 { font-size: clamp(32px, 3.4vw, 46px); }
 .studio.site .auth-form form { display: flex; flex-direction: column; gap: 18px; }
 .studio.site .auth-form .btn { width: 100%; }
-.studio.site .field input { min-height: 52px; border: 2px solid var(--edge); }
+.studio.site .field :is(input, select) { min-height: 52px; border: 2px solid var(--edge); }
 .studio.site .auth-form .hint { font-size: 16px; color: var(--muted); }
 .studio.site .auth-form .link { align-self: flex-start; padding-left: 0; }
 .studio.site .password { display: flex; flex-direction: column; }

@@ -760,6 +760,9 @@ ALTER TABLE users ALTER COLUMN tokens SET DEFAULT 100;
 -- When the free tokens were settled. Accounts from before this column had theirs, so they get the date it was added.
 -- A new sign-up is stored with NULL until its email address is confirmed (auth/session.ts).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS free_tokens_at TIMESTAMPTZ DEFAULT NOW();
+-- The age check: when someone showed that they are 18 or over, or gave a date of birth under 18. The date itself is never kept.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS adult_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS under_18_at TIMESTAMPTZ;
 -- What a payment gave, so a refund can take it back
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;

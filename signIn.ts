@@ -10,6 +10,8 @@ export interface SignedInAccount {
     emailVerified: boolean;
     /** True for a new account until its email address is confirmed */
     freeTokensWaiting?: boolean;
+    /** Whether they have shown that they are 18 or over */
+    ageCheck?: 'ok' | 'needed' | 'under18';
     role: 'Creator' | 'Teacher' | 'Parent' | 'Student' | 'Admin';
     tier: string;
     tokenBalance: number;
@@ -39,6 +41,8 @@ const MESSAGES: Record<string, string> = {
 
 const VERIFIER = 'neon_auth_session_verifier';
 const RETURN_TO = 'sign_in_return';
+/** Holds the date of birth from the sign-up page while someone is at Google */
+const BORN = 'sign_up_born';
 const RESET_PATH = '/reset-password';
 type Listener = (account: SignedInAccount | null) => void;
 
@@ -111,6 +115,9 @@ async function load() {
         try { await call(`/get-session?${VERIFIER}=${encodeURIComponent(comingBack.verifier)}`); }
         catch (error: any) { failure = error.message; }
     }
+    let born = '';
+    try { born = sessionStorage.getItem(BORN) || ''; sessionStorage.removeItem(BORN); } catch { /* the Studio asks instead */ }
+    if (born && comingBack.verifier) await sendAge(born).catch(() => undefined); // the Studio asks again
     for (const wait of [0, 1500]) {
         if (wait) await new Promise(resolve => setTimeout(resolve, wait));
         try { return announce(await fetchAccount()); }
@@ -147,8 +154,25 @@ export async function signInWithEmail(email: string, password: string): Promise<
     return finish();
 }
 
-export async function signUpWithEmail(name: string, email: string, password: string): Promise<SignedInAccount> {
-    await call('/sign-up/email', { name: name.trim(), email: email.trim(), password });
+/** Tells the server when whoever is signed in was born. It keeps only whether they are an adult. */
+async function sendAge(birthDate: string): Promise<void> {
+    let res: Response;
+    try {
+        res = await fetch('/api/user/age', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ birthDate }) });
+    } catch { throw new SignInError('OFFLINE', 'Could not reach Story.Menu. Check your connection and try again.'); }
+    const answer = await res.json().catch(() => null);
+    // Someone under 18 is told so by the page their account now opens on
+    if (!res.ok && answer?.code !== 'under_18') throw new SignInError(answer?.code || String(res.status), answer?.error || 'That did not work. Try again in a minute.');
+}
+export async function confirmAge(birthDate: string): Promise<void> {
+    await sendAge(birthDate);
+    await finish();
+}
+
+/** The server makes no account for someone under 18 */
+export async function signUpWithEmail(name: string, email: string, password: string, birthDate: string): Promise<SignedInAccount> {
+    await call('/sign-up/email', { name: name.trim(), email: email.trim(), password, birthDate });
+    await sendAge(birthDate).catch(() => undefined); // the Studio asks again
     return finish();
 }
 
@@ -165,11 +189,11 @@ export async function confirmEmail(code: string): Promise<SignedInAccount> {
 }
 
 /** Leaves for Google. The page opens again on `returnTo` once they are back. */
-export async function signInWithGoogle(returnTo: string): Promise<void> {
+export async function signInWithGoogle(returnTo: string, birthDate = ''): Promise<void> {
     const here = window.location.origin + window.location.pathname;
     const { url } = await call('/sign-in/social', { provider: 'google', callbackURL: here, errorCallbackURL: here }) || {};
     if (!/^https:\/\//.test(url || '')) throw new SignInError('NO_ADDRESS', 'Google sign-in is not available right now. Use your email instead.');
-    try { sessionStorage.setItem(RETURN_TO, returnTo); } catch { /* they come back to the homepage instead */ }
+    try { sessionStorage.setItem(RETURN_TO, returnTo); if (birthDate) sessionStorage.setItem(BORN, birthDate); } catch { /* they come back to the homepage instead */ }
     window.location.assign(url);
 }
 

@@ -24,6 +24,8 @@ export interface SignedInUser {
     emailVerified: boolean;
     /** True for a new account until its address is confirmed */
     freeTokensWaiting: boolean;
+    /** 'needed' until they have said when they were born. Only 'ok' opens anything (server.ts). */
+    age: 'ok' | 'needed' | 'under18';
 }
 
 /** The sign-in cookies, exactly as the browser sent them. */
@@ -83,7 +85,7 @@ export async function getSessionUser(req: any): Promise<SignedInUser | null> {
     if (!pool) return null;
 
     const { rows } = await pool.query(
-        `SELECT a.id AS auth_id, a.email, a.name, a.image, a."emailVerified" AS email_verified, u.id AS account_id, u.free_tokens_at
+        `SELECT a.id AS auth_id, a.email, a.name, a.image, a."emailVerified" AS email_verified, u.id AS account_id, u.free_tokens_at, u.adult_at, u.under_18_at
          FROM neon_auth.session s
          JOIN neon_auth."user" a ON a.id = s."userId"
          LEFT JOIN users u ON LOWER(u.email) = LOWER(a.email)
@@ -93,22 +95,23 @@ export async function getSessionUser(req: any): Promise<SignedInUser | null> {
     const found = rows[0];
     if (!found) return null;
 
-    let id = found.account_id, waiting = !found.free_tokens_at;
+    let id = found.account_id, waiting = !found.free_tokens_at, checked = found;
     if (!id) {
         await pool.query(
             'INSERT INTO users (id, email, display_name, tokens, free_tokens_at) VALUES ($1, $2, $3, 0, NULL) ON CONFLICT DO NOTHING',
             [found.auth_id, found.email, found.name || null]
         );
-        const made = (await pool.query('SELECT id, free_tokens_at FROM users WHERE LOWER(email) = LOWER($1)', [found.email])).rows[0];
+        const made = (await pool.query('SELECT id, free_tokens_at, adult_at, under_18_at FROM users WHERE LOWER(email) = LOWER($1)', [found.email])).rows[0];
         if (!made) return null;
         id = made.id;
         waiting = !made.free_tokens_at;
+        checked = made;
     }
     if (waiting && found.email_verified === true) {
         await giveFreeTokens(pool, id, found.email);
         waiting = false;
     }
-    return { id, email: found.email, name: found.name || '', image: found.image || '', emailVerified: found.email_verified === true, freeTokensWaiting: waiting };
+    return { id, email: found.email, name: found.name || '', image: found.image || '', emailVerified: found.email_verified === true, freeTokensWaiting: waiting, age: checked.under_18_at ? 'under18' : checked.adult_at ? 'ok' : 'needed' };
 }
 
 /** Whether someone has shown that this address is theirs. */

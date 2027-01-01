@@ -4,6 +4,7 @@
  * Neon Auth offers stays closed.
  */
 import { Router } from 'express';
+import { isAdult } from '../ageRule';
 import { databaseUrl } from '../db';
 import { countToday, getLimit } from '../db/store';
 import { authCookies, getSessionUser, isTrustedOrigin } from './session';
@@ -47,6 +48,7 @@ function bodyFor(path: string, body: any): object | null {
         return name && name.length <= NAME_LENGTH ? { name } : null;
     }
     if (path === '/change-password') return { currentPassword: body.currentPassword, newPassword: body.newPassword, revokeOtherSessions: true };
+    if (path === '/sign-up/email') return { name: body.name, email: body.email, password: body.password };
     return body;
 }
 
@@ -83,6 +85,13 @@ export function createAuthProxy(fetchImpl: typeof fetch = (input, init) => fetch
         if (ALLOWED[req.path] !== req.method) return res.status(405).json({ message: 'Method not allowed' });
         const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
         if (!isTrustedOrigin(req.headers.origin, host)) return res.status(403).json({ message: 'This site cannot sign people in' });
+
+        // Nothing someone under 18 typed goes any further, so no account is made for them
+        if (req.path === '/sign-up/email') {
+            const adult = isAdult(req.body?.birthDate);
+            if (adult === null) return res.status(400).json({ code: 'BIRTH_DATE', message: 'Check the date of birth. If the page does not ask for one, reload it.' });
+            if (!adult) return res.status(403).json({ code: 'UNDER_18', message: 'Story.Menu is for people aged 18 and over.' });
+        }
 
         let body = bodyFor(req.path, req.body || {});
         if (req.path.startsWith('/email-otp/')) {

@@ -25,7 +25,7 @@ vi.mock('../db', () => ({
 
 vi.mock('../auth/session', async (original) => ({
     ...(await original<any>()),
-    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true } : null),
+    getSessionUser: async (req: any) => (req.headers.cookie ? { id: 'maker', email: 'maker@example.com', name: '', image: '', emailVerified: true, age: 'ok' } : null),
 }));
 vi.mock('../db/store', async (original) => ({ ...(await original<any>()), getRole: async () => 'admin', spendTokens: async () => true }));
 

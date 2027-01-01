@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '../i18n';
 import i18n from '../i18n';
 import { Home } from '../Home';
+import { BOOK } from '../home/samples';
 import { keepIdea, takeIdea } from '../homeIdea';
 import { LoginPage } from '../LoginPage';
 import { SignupPage } from '../SignupPage';
@@ -18,23 +19,40 @@ describe('an idea from the homepage', () => {
     it('waits through signing up, then goes to the Studio once', () => {
         const go = vi.fn();
         render(<Home signedIn={false} onNavigate={go} />);
-        fireEvent.change(screen.getByLabelText('So, what happens?'), { target: { value: ' A fox finds a dragon ' } });
-        fireEvent.click(screen.getByRole('button', { name: '8 panels' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Draw it!' }));
+        fireEvent.change(screen.getByLabelText('What happens?'), { target: { value: ' A fox finds a dragon ' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Start this story' }));
         expect(go).toHaveBeenCalledWith('signup');
         expect(sessionStorage.getItem('story_menu_page')).toBe('start');
-        expect(takeIdea()).toEqual({ premise: 'A fox finds a dragon', artStyle: undefined, panelCount: 8 });
+        expect(takeIdea()).toEqual({ premise: 'A fox finds a dragon', artStyle: 'Modern editorial', format: 'story' });
         expect(takeIdea()).toBeNull();
+    });
+    it('is about the person they name, in the story they picked, until they write their own', () => {
+        render(<Home signedIn onNavigate={vi.fn()} />);
+        const line = () => (screen.getByLabelText('What happens?') as HTMLTextAreaElement).value;
+        fireEvent.change(screen.getByLabelText('Who is it about?'), { target: { value: 'Marcus' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Café on the moon' }));
+        expect(line()).toMatch(/^Marcus runs the only café on the moon/);
+        fireEvent.change(screen.getByLabelText('What happens?'), { target: { value: 'My own line' } });
+        fireEvent.change(screen.getByLabelText('Who is it about?'), { target: { value: 'Ana' } });
+        expect(line()).toBe('My own line');
     });
     it('goes straight to the Studio for someone signed in, with the style they picked', () => {
         const go = vi.fn();
         render(<Home signedIn onNavigate={go} />);
         fireEvent.click(screen.getByRole('button', { name: 'Soft watercolor' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Start in this style' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Start in this look' }));
         expect(go).toHaveBeenCalledWith('studio');
         const idea = takeIdea();
-        expect(idea).toEqual({ premise: undefined, artStyle: 'Soft watercolor', panelCount: 6 });
+        expect(idea).toEqual({ premise: undefined, artStyle: 'Soft watercolor', format: 'story' });
         expect(ART_STYLES).toHaveProperty(idea!.artStyle!);
+    });
+    it('starts the form that is on show', () => {
+        render(<Home signedIn onNavigate={vi.fn()} />);
+        for (const [name, start, format] of [['Picture book', 'Make a picture book', 'picture-book'], ['Comic', 'Make a comic', 'comic']]) {
+            fireEvent.click(screen.getByRole('button', { name }));
+            fireEvent.click(screen.getByRole('button', { name: start }));
+            expect(takeIdea()?.format).toBe(format);
+        }
     });
     it('is ignored when it is empty or unreadable', () => {
         keepIdea({ premise: '   ' });
@@ -44,12 +62,15 @@ describe('an idea from the homepage', () => {
     });
 });
 
-describe('the comics to read', () => {
-    it('shows the one that was picked, described for people who cannot see it', () => {
+describe('the samples', () => {
+    it('opens the whole short story, and turns the pages of the picture book', () => {
         render(<Home signedIn={false} onNavigate={vi.fn()} />);
-        fireEvent.click(screen.getByRole('button', { name: /clock tower ?The Clockwork Team$/ }));
-        expect(screen.getByAltText(/the town clock chimed again/)).toBeTruthy();
-        expect(screen.queryByAltText(/watched over by two new friends/)).toBeNull();
+        expect(screen.queryByText('The lemon left a bright circle in his palm.')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Read the whole story/ }));
+        expect(screen.getByText('The lemon left a bright circle in his palm.')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Picture book' }));
+        for (const page of BOOK) { expect(screen.getByText(page.words)).toBeTruthy(); fireEvent.click(screen.getByRole('button', { name: /Turn the page|Start again/ })); }
+        expect(screen.getByText(BOOK[0].words)).toBeTruthy();
     });
 });
 

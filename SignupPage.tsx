@@ -40,7 +40,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({ onSuccess, onSwitchToLog
   );
 
   return (
-    <AuthPage title={t('signup.auto3', 'Create your account')} intro={t('signup.auto4', 'Confirm your email and you get 100 free tokens, enough for a six-panel comic.')}>
+    <AuthPage title={t('signup.auto3', 'Create your account')} intro={t('signup.auto4', 'Confirm your email and you get 100 free tokens, enough for your first story, with its pictures.')}>
       <form onSubmit={e => { e.preventDefault(); void attempt(async () => { const account = await signUpWithEmail(name, email, password); if (account.freeTokensWaiting) setMade(account.email); else onSuccess(); }); }}>
         <label className="field">{t('signup.auto5', 'Name')}
           <input type="text" autoComplete="name" required value={name} onChange={e => setName(e.target.value)} />

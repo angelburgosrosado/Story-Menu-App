@@ -31,7 +31,7 @@ import { SaveState, Session, syncAll } from './session';
 import { ShareStep } from './ShareStep';
 import { StoryShare } from './StoryShare';
 import { WriteStep } from './WriteStep';
-import { ART_STYLES, inFormat, isShortStory, nameOf, PANEL_COUNTS, progressOf } from './story';
+import { ART_STYLES, formatOf, inFormat, isShortStory, nameOf, progressOf } from './story';
 import type { Step, Story } from './types';
 
 const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
@@ -111,9 +111,8 @@ export const Studio: React.FC<{ onNavigate: (view: string) => void }> = ({ onNav
         const saved = id && id !== recall().id ? await Session.load(id).catch(() => null) : null;
         const idea = takeIdea();
         // A line from the homepage is a new story. The draft it replaces stays in My stories.
-        // The homepage shows comics, so what is started there is one.
-        const draft = newDraft(saved && !saved.story.panels.length && !saved.story.prose?.length && !idea?.premise ? saved : idea ? Session.create('comic') : undefined);
-        if (idea) draft.update(old => { const s = inFormat(old, 'comic'); return { ...s, premise: idea.premise || s.premise, artStyle: idea.artStyle && idea.artStyle in ART_STYLES ? idea.artStyle : s.artStyle, panelCount: PANEL_COUNTS.find(n => n === idea.panelCount) || s.panelCount }; });
+        const draft = newDraft(saved && !saved.story.panels.length && !saved.story.prose?.length && !idea?.premise ? saved : undefined);
+        if (idea) draft.update(old => { const s = inFormat(old, idea.format || formatOf(old)); return { ...s, premise: idea.premise || s.premise, artStyle: idea.artStyle && idea.artStyle in ART_STYLES ? idea.artStyle : s.artStyle }; });
     }, [newDraft]);
 
     // Opens the last comic once it is known who is here, and lets go of it when someone else signs in

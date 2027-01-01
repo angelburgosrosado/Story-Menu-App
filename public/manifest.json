@@ -1,7 +1,7 @@
 {
   "name": "Story.Menu",
   "short_name": "Story.Menu",
-  "description": "Write one line or add a few photos and get a finished comic.",
+  "description": "Write one line or add a few photos and get a short story, a picture book or a comic.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#E9EFF3",

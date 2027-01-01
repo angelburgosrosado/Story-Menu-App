@@ -1,4 +1,4 @@
-/** The frame around signing in, signing up and choosing a new password: the form beside a panel made with the app. */
+/** The frame around signing in, signing up and choosing a new password: the form beside a page made with the app. */
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,8 +9,8 @@ export const AuthPage: React.FC<{ title: string; intro?: string; children: React
             {children}
         </div>
         <figure className="auth-art">
-            <img src="/site/friends.webp" width="1200" height="900" alt="A fox and a badger watch over a small dragon asleep in a scarf" />
-            <figcaption>The last panel of A Dragon in the Mailbag, made with Story.Menu</figcaption>
+            <img src="/site/book-8.webp" width="900" height="900" alt="Elena and Mr. Okoro share a lemon under the lemon tree on her roof" />
+            <figcaption>The last page of The Summer Roof, a picture book made with Story.Menu</figcaption>
         </figure>
     </main>
 );

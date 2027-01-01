@@ -111,6 +111,9 @@ describe('the page being written', () => {
         expect(titleStyleOf({ genre: 'Fantasy' })).toBe('old');
         expect(titleStyleOf({ genre: 'Fantasy', titleStyle: 'round' })).toBe('round');
         expect(titleStyleOf({})).toBe('elegant');
+        expect(titleStyleOf({ genre: 'Fantasy', artStyle: 'Modern editorial' })).toBe('modern');
+        expect(titleStyleOf({ genre: 'Fantasy', artStyle: 'Painted graphic novel' })).toBe('old');
+        expect(titleStyleOf({ artStyle: 'Clay and knit', titleStyle: 'round' })).toBe('round');
     });
 });
 
@@ -155,9 +158,9 @@ describe('what readers get', () => {
 
 describe('the picture style a story starts with', () => {
     it('follows the format until somebody chooses one', () => {
-        expect(newStory('story').artStyle).toBe('Painted graphic novel');
+        expect(newStory('story').artStyle).toBe('Modern editorial');
         expect(inFormat(newStory('story'), 'comic')).toMatchObject({ format: 'comic', artStyle: 'Bold ink and flat color' });
-        expect(inFormat(newStory('comic'), 'story').artStyle).toBe('Painted graphic novel');
+        expect(inFormat(newStory('comic'), 'story').artStyle).toBe('Modern editorial');
         expect(inFormat({ ...newStory('story'), artStyle: 'Pixel art' }, 'comic').artStyle).toBe('Pixel art');
     });
 });
@@ -249,7 +252,7 @@ describe('picture books', () => {
     it('is a short story everywhere else, and can be turned into one or into a comic', () => {
         const b = inFormat(newStory('story'), 'picture-book');
         expect([isShortStory(b), formatOf(b), b.artStyle, picturesNeeded(b)]).toEqual([true, 'picture-book', 'Soft watercolor', 11]);
-        expect(inFormat(b, 'story')).toMatchObject({ format: 'story', artStyle: 'Painted graphic novel' });
+        expect(inFormat(b, 'story')).toMatchObject({ format: 'story', artStyle: 'Modern editorial' });
         expect(formatOf(inFormat(b, 'story'))).toBe('story');
         expect(formatOf(inFormat(b, 'comic'))).toBe('comic');
         expect(publicStory(book()).prose!.pictureBook).toBe(true);

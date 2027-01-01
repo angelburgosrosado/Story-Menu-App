@@ -11,6 +11,11 @@ export const SIDE_NAMES: Record<Side, string> = { left: 'Left', center: 'Middle'
 export const TIMES: Record<Time, string> = { day: 'Day', evening: 'Evening', night: 'Night' };
 /** What the artist is told for each picture style. Names are saved with stories, so change the words but keep the names. */
 export const ART_STYLES: Record<string, string> = {
+    'Modern editorial': 'contemporary magazine illustration, bold simplified geometric shapes, long elegant figures, no outlines, fine airbrushed grain in the shadows, dramatic scale, generous empty space',
+    'Painted 3D': 'modern stylized 3D animation, hand-painted brush texture on every surface, angular expressive faces, graphic shadow shapes, saturated complementary light, visible brush marks in the background, energetic camera',
+    'Cinematic light': 'cinematic digital painting, key frame from an animated feature for adults, believable proportions, one strong light source, colored rim light, haze, rich contrast, crisp faces, clearly painted and not a photograph',
+    'Clay and knit': 'handmade stop-motion miniature, matte clay figures with fingerprints, real knitted and felt fabrics, tiny built set, soft studio light, shallow depth of field, refined modern colors',
+    'Bold ink print': 'contemporary risograph art print, three overlapping spot inks in fluorescent pink, deep blue and yellow, visible paper grain, bold silhouettes, no outlines, ink runs off all four edges with no paper border',
     'Bold ink and flat color': 'comic book illustration, bold clean ink outlines, flat bright colors',
     'Soft watercolor': 'loose watercolor storybook, wet pale washes bleeding at the edges, visible white paper, thin pencil lines, simple gentle faces',
     'Color anime': 'hand-drawn color anime film, clean line art, soft cel shading, lush painted background',
@@ -30,8 +35,8 @@ export const ART_STYLES: Record<string, string> = {
 export const DEFAULT_STYLE = 'Bold ink and flat color';
 /** What someone can choose to make. A picture book is kept as a short story with pages. */
 export type Format = 'story' | 'picture-book' | 'comic';
-/** The look a story starts with. Pictures between paragraphs suit paint better than comic ink. */
-const styleFor = (format: Format | undefined): string => format === 'story' ? 'Painted graphic novel' : format === 'picture-book' ? 'Soft watercolor' : DEFAULT_STYLE;
+/** The look a story starts with. Pictures between paragraphs suit flat shapes and paint better than comic ink. */
+const styleFor = (format: Format | undefined): string => format === 'story' ? 'Modern editorial' : format === 'picture-book' ? 'Soft watercolor' : DEFAULT_STYLE;
 export const formatOf = (s: Pick<Story, 'format' | 'pictureBook'>): Format => s.format !== 'story' ? 'comic' : s.pictureBook ? 'picture-book' : 'story';
 /** Turns a story into another format. A picture style somebody chose stays, and a starting style makes way for the other one. */
 export const inFormat = ({ pictureBook, ...s }: Story, format: Format): Story => ({
@@ -51,11 +56,18 @@ export const READERS: Record<string, string> = {
 };
 
 /** Styles that only work in their own colors, so the color choice does not apply to them */
-export const OWN_COLORS = ['Black and white manga', 'Noir ink', 'Vintage superhero', 'Retro science fiction', 'Simple lines'];
+export const OWN_COLORS = ['Black and white manga', 'Noir ink', 'Vintage superhero', 'Retro science fiction', 'Simple lines', 'Bold ink print'];
+/** The colors a style has until someone picks others */
+const FIRST_COLORS: Record<string, string> = {
+    'Modern editorial': 'mostly ultramarine, coral, warm cream and near-black', 'Cinematic light': 'deep teal and amber',
+};
 
 /** Style and colors in one line for the artist */
 export const artDirection = ({ artStyle, colors }: Pick<Story, 'artStyle' | 'colors'>): string =>
-    [ART_STYLES[artStyle] || ART_STYLES[DEFAULT_STYLE], colors && !OWN_COLORS.includes(artStyle) && COLORS[colors] && `Colors: ${COLORS[colors]}`].filter(Boolean).join('. ');
+{
+    const palette = (!OWN_COLORS.includes(artStyle) && COLORS[colors || '']) || FIRST_COLORS[artStyle];
+    return [ART_STYLES[artStyle] || ART_STYLES[DEFAULT_STYLE], palette && `Colors: ${palette}`].filter(Boolean).join('. ');
+};
 /** Who the story is for. The rule about children comes first, so nothing can push it out. */
 export const audienceFor = ({ cast, readers }: Pick<Story, 'cast' | 'readers'>): string =>
     [cast.some(c => c.under18) && 'Some characters are children, so keep every scene safe and wholesome.', readers && READERS[readers]].filter(Boolean).join(' ');
@@ -77,13 +89,15 @@ export const lengthOf = (s: Sized) => lengthsOf(s)[lengthId(s)];
 export const isShortStory = (s: Pick<Story, 'format'>): boolean => s.format === 'story';
 /** What to call it on screen */
 export const nameOf = (s: Pick<Story, 'format'>): 'story' | 'comic' => isShortStory(s) ? 'story' : 'comic';
-export const TITLE_STYLES: Record<TitleStyle, string> = { elegant: 'Elegant', round: 'Playful', bold: 'Bold', old: 'Old tale' };
+export const TITLE_STYLES: Record<TitleStyle, string> = { modern: 'Modern', elegant: 'Elegant', round: 'Playful', bold: 'Bold', old: 'Old tale' };
 const TITLE_FOR: Record<string, TitleStyle> = {
     Adventure: 'bold', Superhero: 'bold', 'Science fiction': 'bold', 'After the end': 'bold', Comedy: 'round', Fantasy: 'old', Spooky: 'old',
 };
-/** The lettering someone picked, or one that suits the kind of story */
-export const titleStyleOf = (s: Pick<Story, 'titleStyle' | 'genre' | 'mood'>): TitleStyle =>
-    s.titleStyle && s.titleStyle in TITLE_STYLES ? s.titleStyle : TITLE_FOR[s.genre || ''] || (s.mood === 'Funny' ? 'round' : 'elegant');
+/** The picture styles that start with modern lettering. Stories in the older styles keep the letters they had. */
+const MODERN = ['Modern editorial', 'Painted 3D', 'Cinematic light', 'Clay and knit', 'Bold ink print'];
+/** The lettering someone picked, or one that suits the pictures or the kind of story */
+export const titleStyleOf = (s: Pick<Story, 'titleStyle' | 'genre' | 'mood'> & { artStyle?: string }): TitleStyle =>
+    s.titleStyle && s.titleStyle in TITLE_STYLES ? s.titleStyle : MODERN.includes(s.artStyle || '') ? 'modern' : TITLE_FOR[s.genre || ''] || (s.mood === 'Funny' ? 'round' : 'elegant');
 export const MAX_PHOTOS = 8;
 const MAX_REFERENCES = 9;
 

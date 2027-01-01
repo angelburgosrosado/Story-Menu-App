@@ -65,14 +65,17 @@ export const paintCover = async (ctx: CanvasRenderingContext2D, story: PublicSto
         ctx.fillRect(0, 0, w, h * 0.42);
     }
     ctx.fillStyle = front ? '#FFFFFF' : INK;
-    ctx.textAlign = 'center';
+    const rtl = /^(ar|he)/.test(story.language), edge = TITLE_FONTS[story.prose!.titleStyle]?.atEdge === true;
+    if (rtl) ctx.direction = 'rtl';
+    ctx.textAlign = !edge ? 'center' : rtl ? 'right' : 'left';
+    const x = !edge ? w / 2 : rtl ? w - 30 : 30;
     ctx.textBaseline = 'top';
     const { size, lines } = fitWords(ctx, title, s => titleFontOf(story.prose!.titleStyle, s), w - 60, h * 0.24, 60, 1, 18);
     let y = front ? 38 : h * 0.3;
-    for (const line of lines) { ctx.fillText(line, w / 2, y); y += size * 1.04; }
+    for (const line of lines) { ctx.fillText(line, x, y); y += size * (edge ? 0.94 : 1.04); }
     if (!short && front?.line) {
         ctx.font = `400 13px ${BOOK_FONT}`;
         y += 8;
-        for (const line of wrap(s => ctx.measureText(s).width, front.line, w - 90)) { ctx.fillText(line, w / 2, y); y += 18; }
+        for (const line of wrap(s => ctx.measureText(s).width, front.line, w - 90)) { ctx.fillText(line, x, y); y += 18; }
     }
 };

@@ -105,8 +105,8 @@ export interface CastSuggestion {
 
 const SUGGESTION_SCHEMA = object({
     people: list(object({
-        name: text('A short name'),
-        description: text('How to draw them: apparent age, build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences.'),
+        name: text('A short name. A person the story leaves without a name gets a first name that suits them, not a job'),
+        description: text('How to draw them. For a person, begin with the age and whether it is a man, a woman, a boy or a girl, unless the idea says otherwise, so every picture and the words agree. Then build, hair or fur, skin tone, face, and one set of clothes with colors. One or two sentences.'),
         under18: { type: 'boolean', description: 'Always false for an animal or a creature' },
     }), 'At most four'),
     places: list(object({
@@ -361,7 +361,7 @@ export const drawingRequest = (body: any): { request: ImageRequest; containsMino
             if (SHOTS.includes(panel.shot)) lines.push(`CAMERA: ${panel.shot} shot.`);
             const people = (Array.isArray(panel.characters) ? panel.characters : []).map((c: any) => ({ ...cast.find(member => member.id === c?.id), side: c?.side })).filter((c: any) => c.id);
             lines.push(people.length
-                ? `WHO IS IN IT, and nobody else:\n${people.map((c: any) => `- ${SIDES.includes(c.side) ? `${c.side} side: ` : ''}${c.name || 'character'}. ${c.description}`).join('\n')}`
+                ? `WHO IS IN IT, each of them drawn once, and nobody else:\n${people.map((c: any) => `- ${SIDES.includes(c.side) ? `${c.side} side: ` : ''}${c.name || 'character'}. ${c.description}`).join('\n')}`
                 : 'Nobody is in it.');
             lines.push(`ACTION: ${words(panel.action, 1000)}`);
         }

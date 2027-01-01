@@ -105,7 +105,7 @@ export interface Block {
 }
 export type StoryLength = 'quick' | 'short' | 'long';
 /** The lettering of the title */
-export type TitleStyle = 'elegant' | 'round' | 'bold' | 'old';
+export type TitleStyle = 'modern' | 'elegant' | 'round' | 'bold' | 'old';
 
 export interface Story {
     id: string;

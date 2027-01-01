@@ -1,5 +1,6 @@
 /** The letters of a short story: one typeface for the words, and one for each style of title */
 import '@fontsource-variable/literata/index.css';
+import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/big-shoulders/index.css';
 import '@fontsource/almendra/700.css';
 import '@fontsource/caprasimo';
@@ -7,16 +8,19 @@ import '@fontsource/federo';
 import type { TitleStyle } from './types';
 
 export const BOOK_FONT = '"Literata Variable", Georgia, serif';
-/** `size` evens out typefaces that look larger or smaller than the others */
-export const TITLE_FONTS: Record<TitleStyle, { family: string; weight: number; size: number }> = {
+/** `weight` may also say how wide the letters are. `size` evens out typefaces that look larger or smaller than the others */
+export const TITLE_FONTS: Record<TitleStyle, { family: string; weight: number | string; size: number; /** Starts at the edge, where the others stand in the middle */ atEdge?: true }> = {
+    modern: { family: '"Archivo Variable", "Arial Black", sans-serif', weight: '800 semi-expanded', size: 0.84, atEdge: true },
     elegant: { family: '"Federo", Georgia, serif', weight: 400, size: 1 },
     round: { family: '"Caprasimo", Georgia, serif', weight: 400, size: 0.88 },
     bold: { family: '"Big Shoulders Variable", "Arial Narrow", sans-serif', weight: 800, size: 1.12 },
     old: { family: '"Almendra", Georgia, serif', weight: 700, size: 1.04 },
 };
 export const titleFont = (style: TitleStyle): Record<string, string | number> => {
-    const { family, weight, size } = TITLE_FONTS[style] || TITLE_FONTS.elegant;
-    return { '--title': family, '--title-weight': weight, '--title-size': size };
+    const { family, weight, size, atEdge } = TITLE_FONTS[style] || TITLE_FONTS.elegant;
+    return { '--title': family, '--title-weight': weight, '--title-size': size, '--title-align': atEdge ? 'start' : 'center', '--title-space': atEdge ? '-.02em' : '0',
+        /* Beside the edge, a big line starts where the other words do */
+        '--line-width': atEdge ? 'calc(38 * var(--size) + 48px)' : '13em' };
 };
 
 /** Shown to readers when someone in the story is, or was, a real person. In the language of the story. */

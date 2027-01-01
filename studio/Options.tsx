@@ -25,16 +25,16 @@ export const StyleGallery: React.FC<{ value: string; onPick: (style: string) => 
     </div>
 );
 
-/** The same choice in a small space, with the picked style large above it */
-export const StylePicker: React.FC<{ value: string; onPick: (style: string) => void }> = ({ value, onPick }) => (
-    <div className="style-picker">
-        <img src={styleArt(value)} alt={`A sample panel in the style ${value}`} width="640" height="480" />
-        <strong>{value}</strong>
-        <div role="group" aria-label="Picture style">
-            {Object.keys(ART_STYLES).map(name => <button key={name} type="button" title={name} aria-label={name} aria-pressed={value === name} onClick={() => onPick(name)}><img src={styleArt(name)} alt="" loading="lazy" /></button>)}
+const STRIP = 8;
+/** The same choice as a strip of small pictures. A style picked on the full page comes first. */
+export const StyleStrip: React.FC<{ value: string; onPick: (style: string) => void }> = ({ value, onPick }) => {
+    const first = Object.keys(ART_STYLES).slice(0, STRIP);
+    return (
+        <div className="style-strip" role="group" aria-label="Picture style">
+            {(first.includes(value) || !(value in ART_STYLES) ? first : [value, ...first.slice(0, STRIP - 1)]).map(name => <button key={name} type="button" title={name} aria-label={name} aria-pressed={value === name} onClick={() => onPick(name)}><img src={styleArt(name)} alt="" width="640" height="480" /></button>)}
         </div>
-    </div>
-);
+    );
+};
 
 const Pick: React.FC<{ label: string; any: string; options: string[]; value: string | undefined; onPick: (value: string) => void; disabled?: boolean }> = ({ label, any, options, value, onPick, disabled }) => (
     <label className="field">{label}

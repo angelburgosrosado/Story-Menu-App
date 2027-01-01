@@ -1,7 +1,7 @@
-/* A comic opened from its link: a bold comic book. The class pop swaps the Studio's dark colors (studio.css) for these.
+/* A comic opened from its link: a bold comic book. The class pop swaps the Studio's colors (studio.css) for these.
    Rules here have three classes, so they win over the Studio's wherever the two files load. */
 .studio.pop {
-    --ink: #14121F; --bg: #2467D6; --dot: #1B52B0; --red: #D92A23;
+    --ink: #14121F; --yellow: #FFD21F; --bg: #2467D6; --dot: #1B52B0; --red: #D92A23;
     --panel: #FFFFFF; --raised: #FFFFFF; --well: #FFFFFF; --text: #14121F; --muted: #45425A; --hint: #6A677C;
     --line: var(--ink); --edge: var(--ink); --blue: var(--ink); --note: var(--yellow); --round: 0;
     --plain: 'Comic Neue', 'Comic Sans MS', sans-serif; --head: 'Bowlby One', 'Arial Black', sans-serif;

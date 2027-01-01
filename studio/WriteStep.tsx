@@ -1,6 +1,7 @@
 /** The short story being made: words and pictures together on one page, and everything about the selected part beside it. */
 import './titleFonts';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { StoredPicture } from './ComicPage';
 import { Icon } from './Icon';
 import { Change, drawPanel, drawRest, minorsAllowed, rewriteBlock, stopDrawing } from './make';
@@ -15,7 +16,7 @@ import type { Block, BlockKind, Panel } from './types';
 
 const CHANGES: [Change, string][] = [['shorter', 'Shorter'], ['funnier', 'Funnier'], ['detail', 'More detail']];
 
-export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, providers, go, signIn }) => {
+export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, providers, go, signIn, bar }) => {
     const { story, busy, errors } = view;
     const [picked, setPicked] = useState('');
     const [stopping, setStopping] = useState(false);
@@ -87,6 +88,8 @@ export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, provi
         }
     };
 
+    const pictures = prose.filter(b => b.kind === 'picture' && story.panels.some(p => p.id === b.panel));
+    const nameOfPicture = (b: Block) => book ? `Page ${pageNumber(story, b.id)}` : `Picture ${pictures.indexOf(b) + 1}`;
     const art = (p: Panel, name: string) => (
         <>
             {p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : <Sketch story={story} panel={p} label="" shape={p.id === 'front' ? undefined : book ? 1 : prose.some(b => b.panel === p.id && b.beside) ? 3 / 4 : undefined} />}
@@ -96,7 +99,7 @@ export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, provi
     const picture = (b: Block) => {
         const p = story.panels.find(x => x.id === b.panel);
         if (!p) return null;
-        return <button key={b.id} type="button" className={`paper-picture ${b.beside ? 'is-beside' : 'is-wide'}`} aria-pressed={picked === b.id} aria-label={`${book ? `Page ${pageNumber(story, b.id)}` : 'Picture'}. ${describePlan(story, p)}`} onClick={() => setPicked(b.id)}>{art(p, book ? `Page ${pageNumber(story, b.id)}` : 'Picture')}</button>;
+        return <button key={b.id} id={`picture-${b.id}`} type="button" className={`paper-picture ${b.beside ? 'is-beside' : 'is-wide'}`} aria-pressed={picked === b.id} aria-label={`${nameOfPicture(b)}. ${describePlan(story, p)}`} onClick={() => setPicked(b.id)}>{art(p, nameOfPicture(b))}</button>;
     };
     const words = (b: Block, i: number) => (
         <span key={b.id} className={`paper-words is-${b.kind}`} data-picked={picked === b.id || undefined} data-text={`${b.text || ' '} `} aria-busy={busy.has(`words:${b.id}`)}>
@@ -110,20 +113,29 @@ export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, provi
     const working = block && busy.has(`words:${block.id}`);
     const shorten = (text: string) => text.length > 80 ? `${text.slice(0, 80).trimEnd()}…` : text;
 
+    const jump = (id: string) => { setPicked(id); document.getElementById(`picture-${id}`)?.scrollIntoView({ block: 'center' }); };
+    const thumb = (id: string, p: Panel, name: string) => (
+        <button key={id} type="button" aria-pressed={picked === id} onClick={() => jump(id)}>
+            <span className={`mini ${p.picture ? '' : 'is-planned'}`}>{p.picture ? <StoredPicture load={session.file} id={p.picture} alt="" /> : drawing(p) ? 'Drawing' : 'Planned'}</span>{name}
+        </button>
+    );
+    const onward = rest ? <button type="button" className="btn main" disabled={stopping} onClick={() => { stopDrawing(session); setStopping(true); }}>{stopping ? 'Stopping after this one' : 'Stop after this picture'}</button>
+        : left > 0 ? <button type="button" className="btn main" disabled={anyDrawing || !front.action.trim()} onClick={() => { if (!account) return signIn(); setStopping(false); void drawRest(session, providers); }}>{left === 1 ? 'Draw the last picture' : `Draw all ${left} pictures`}, {left * price} tokens</button>
+            : !anyDrawing && <button type="button" className="btn main" onClick={() => go('share')}>Read and share it</button>;
+
     return (
         <main className="editor write-editor">
+            {bar && createPortal(onward, bar)}
+            <nav className="pages" aria-label="Pictures">
+                {thumb('front', front, 'Cover')}
+                {pictures.map(b => thumb(b.id, story.panels.find(p => p.id === b.panel)!, nameOfPicture(b)))}
+            </nav>
             <div className="canvas">
-                <div className="canvas-bar">
-                    <div><h1>{book ? `${pageCount(story)} pages` : `${wordsIn(story).toLocaleString('en-US')} words`}</h1>
-                        <p role="status">{anyDrawing ? 'Drawing now. You can keep working on the words.' : left ? `${left} ${left === 1 ? 'picture is' : 'pictures are'} still in pencil.` : 'Every picture is drawn.'}</p></div>
-                    {rest ? <button type="button" className="btn main" disabled={stopping} onClick={() => { stopDrawing(session); setStopping(true); }}>{stopping ? 'Stopping after this one' : 'Stop after this picture'}</button>
-                        : left > 0 ? <button type="button" className="btn main" disabled={anyDrawing || !front.action.trim()} onClick={() => { if (!account) return signIn(); setStopping(false); void drawRest(session, providers); }}>{left === 1 ? 'Draw the last picture' : `Draw all ${left} pictures`} for {left * price} tokens</button>
-                            : !anyDrawing && <button type="button" className="btn main" onClick={() => go('share')}>Read and share it</button>}
-                </div>
+                <p className="how-far" role="status">{book ? `${pageCount(story)} pages` : `${wordsIn(story).toLocaleString('en-US')} words`}. {anyDrawing ? 'Drawing now. You can keep working on the words.' : left ? `${left} ${left === 1 ? 'picture is' : 'pictures are'} still in pencil.` : 'Every picture is drawn.'}</p>
                 {failed && <div className="notice bar-notice" role="alert"><p>{failed.id === 'front' ? 'The cover' : 'A picture'} couldn’t be drawn.</p><button type="button" className="btn" onClick={() => pickPanel(failed.id)}>See why</button></div>}
                 <div className="table">
                     <div className={`story-paper ${book ? 'is-book' : ''}`} style={titleFont(titleStyleOf(story)) as React.CSSProperties}>
-                        <button type="button" className="paper-picture is-cover" aria-pressed={picked === 'front'} aria-label={`Cover. ${describePlan(story, front)}`} onClick={() => setPicked('front')}>{art(front, 'Cover')}</button>
+                        <button id="picture-front" type="button" className="paper-picture is-cover" aria-pressed={picked === 'front'} aria-label={`Cover. ${describePlan(story, front)}`} onClick={() => setPicked('front')}>{art(front, 'Cover')}</button>
                         <span className="paper-words is-title" data-text={`${story.title || 'Title'} `}><textarea rows={1} dir="auto" lang={story.language} maxLength={120} aria-label="Title" placeholder="Title" value={story.title} onFocus={() => setPicked('')} onChange={e => session.edit(s => ({ ...s, title: e.target.value.replace(/\n/g, ' ') }))} /></span>
                         {prose.map((b, i) => b.kind === 'picture' ? picture(b) : b.kind === 'gap'
                             ? <button key={b.id} type="button" className="paper-gap" aria-pressed={picked === b.id} onClick={() => setPicked(b.id)}>Pause</button> : words(b, i))}
@@ -133,7 +145,7 @@ export const WriteStep: React.FC<ScreenProps> = ({ session, view, account, provi
             <aside className="settings pin" aria-label="Settings for the selected part">
                 {panel ? <>
                     <div className="settings-body" key={panel.id}>
-                        <h2 className="display small">{picked === 'front' ? 'Cover' : book ? `Page ${pageNumber(story, block!.id)}` : 'Picture'}</h2>
+                        <h2 className="display small">{picked === 'front' ? 'Cover' : nameOfPicture(block!)}</h2>
                         <p className="quiet">{panel.kept ? 'Kept pictures are never redrawn. Press Kept to unlock it.' : planChanged(story, panel) ? 'The plan changed after this was drawn. Redraw it to match.' : panel.picture ? 'Happy with it? Keep it, or redraw only this one.' : 'Still a pencil plan. Changing it costs nothing.'}</p>
                         {block && !book && <fieldset className="choice"><legend>Size</legend><div className="chips">
                             <button type="button" className="chip" aria-pressed={!block.beside} onClick={() => session.edit(s => changeBlock(s, block.id, { beside: false }))}>Full width</button>

@@ -20,7 +20,7 @@ const { PEOPLE, PORTRAIT_STYLE, SATIRE_LOOK, isCartoonOnly } = require('/tmp/dra
 
 /** One gentle joke each, about something they are known for. Never their looks, religion or people, and nobody hurt. */
 const CARTOONS = {
-    'george-washington': 'He studies a tiny cherry tree sapling in a flowerpot with a guilty face, a very small toy hatchet behind his back.',
+    'george-washington': 'He stands in a heroic pose at the front of a very small rowing boat on a garden pond, while a line of ducks paddles along in perfect formation.',
     'benjamin-franklin': 'He flies a kite indoors, and a single light bulb tied to its string glows while he beams with delight.',
     'thomas-jefferson': 'He crosses out a line on a very long scroll with a feather pen, standing knee-deep in crumpled first drafts.',
     'abraham-lincoln': 'He searches for a letter in his stovepipe hat, which is so tall and so full that papers burst out of it like a fountain.',
@@ -37,7 +37,7 @@ const CARTOONS = {
     'cleopatra': 'She sits on a small golden throne while a cat in an identical gold collar sits on a larger one beside her.',
     'julius-caesar': 'He looks suspiciously at a large salad that someone has served him on a marble pedestal.',
     'genghis-khan': 'He sits very upright on a tiny, shaggy pony that looks extremely proud of the job.',
-    'joan-of-arc': 'She oils the squeaking elbow of her armor with a little oil can while a small bird sits on her shoulder plate.',
+    'joan-of-arc': 'A grown woman with an adult face and adult proportions, never a child. She oils the squeaking elbow of her armor with a little oil can while a small bird sits on her shoulder plate.',
     'elizabeth-i': 'Her white lace ruff is as wide as a dining table, and two small dogs walk around on top of it.',
     'catherine-the-great': 'She hangs one more painting on a palace wall that is completely covered in paintings, from the floor to the ceiling.',
     'napoleon': 'He stands very straight on a stack of thick books to look over a tall map table, one hand inside his waistcoat.',
@@ -132,6 +132,6 @@ const portraitBody = p => ({
             else if (url) await sharp(Buffer.from(url.split(',')[1], 'base64')).resize({ width: 768, withoutEnlargement: true }).webp({ quality: 82 }).toFile(fileOf(p.id));
             console.log(url ? 'drawn  ' : status === 422 ? 'REFUSED' : 'FAILED ', p.id, url ? '' : `${status} ${error}`);
         };
-        await Promise.all([0, 1].map(async () => { while (todo.length) await one(todo.shift()); }));
+        await Promise.all([0, 1, 2, 3].map(async () => { while (todo.length) await one(todo.shift()); }));
     } finally { await browser.close(); }
 })().catch(e => { console.error(e.message); process.exit(1); });

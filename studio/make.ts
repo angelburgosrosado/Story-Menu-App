@@ -5,15 +5,15 @@ import { comicFile } from './comics';
 import { cutOut, fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
 import { applyWriting, around, changeBlock, undrawn } from './prose';
 import type { Awaited } from './localStore';
+import { castBody, languageName, pictureBody, safetyFor, storyboardBody, storyBody } from './requests';
 import type { Session } from './session';
 import {
-    addCharacter, addPerson, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, figuresIn, findPanel, fromChildPhoto, isCover, isSatire, isShortStory, lengthId, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
-    planOf, portraitIn, portray, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, unportrayed, withRoom,
+    addCharacter, addPerson, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, facesFor, figuresIn, findPanel, fromChildPhoto, isCover, isSatire, isShortStory, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
+    planOf, portraitIn, portray, readNumberedLines, referencesFor, replaceIn, spokenWords, unportrayed, withRoom,
 } from './story';
 import type { Area, CastMember, MadeFrom, Panel, Place, Story } from './types';
 
 const LONGEST_SENT = 1024;
-const languageName = (code: string) => new Intl.DisplayNames(['en'], { type: 'language' }).of(code) || code;
 const need = (message: string | null) => { if (message) throw new api.ApiError(message, 0, 'incomplete'); };
 
 const sendable = async (load: (id: string) => Promise<Blob | null>, file: string): Promise<string | null> => {
@@ -100,8 +100,6 @@ export const lookAtPhoto = async (photo: Blob, language: string): Promise<any[]>
     return reading.people || [];
 };
 
-const safetyFor = (people: CastMember[]) => childNote(people.filter(p => p.under18).map(p => p.name || 'This person'));
-
 /** Puts someone from an earlier comic in this one, with a copy of their drawing, so either comic can be deleted */
 export const reuseCharacter = (session: Session, character: Character) => session.run('reuse', async () => {
     const drawing = await comicFile(character.comic, character.member.sheet!);
@@ -163,7 +161,7 @@ export const suggestCast = (session: Session, providers: api.Providers | null = 
     const { story } = session;
     need(story.premise.trim() ? null : 'Say what happens in the story first.');
     const known = story.cast.length > 0;
-    const suggestion = await api.suggestCast({ cast: story.cast.map(({ name, description }) => ({ name, description })), premise: story.premise, genre: story.genre, tone: story.mood, language: languageName(story.language), figures: figuresIn(story.cast) });
+    const suggestion = await api.suggestCast(castBody(story));
     session.update(s => applySuggestion(s, suggestion, known));
     // Somebody from the library looks the way they do there. Without the portrait they can still be drawn from the words.
     for (const { id, person } of unportrayed(session.story, api.drawsCartoons(providers))) {
@@ -175,12 +173,7 @@ export const suggestCast = (session: Session, providers: api.Providers | null = 
 export const planStory = (session: Session) => session.run('plan', async () => {
     const { story } = session;
     need(missingForPlan(story));
-    const board = await api.planStoryboard({
-        premise: story.premise, panelCount: story.panelCount, figures: figuresIn(story.cast), language: languageName(story.language),
-        cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
-        places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
-        genre: story.genre, tone: story.mood, audience: audienceFor(story),
-    });
+    const board = await api.planStoryboard(storyboardBody(story));
     session.update(s => applyStoryboard(s, board));
 });
 
@@ -188,12 +181,7 @@ export const planStory = (session: Session) => session.run('plan', async () => {
 export const writeStory = (session: Session) => session.run('plan', async () => {
     const { story } = session;
     need(missingForPlan(story));
-    const written = await api.writeStory({
-        premise: story.premise, figures: figuresIn(story.cast), length: lengthId(story), pictureBook: !!story.pictureBook, toldByCharacter: !!story.toldByCharacter, language: languageName(story.language),
-        cast: story.cast.map(({ id, name, description }) => ({ id, name, description })),
-        places: story.places.map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
-        genre: story.genre, tone: story.mood, audience: audienceFor(story),
-    });
+    const written = await api.writeStory(storyBody(story));
     session.update(s => applyWriting(s, written));
 });
 
@@ -209,10 +197,6 @@ export const rewriteBlock = (session: Session, id: string, change: Change) => se
     });
     session.edit(s => changeBlock(s, id, { text: changed }));
 });
-
-/** Pictures in a short story: wide ones span the page, the others stand beside the words */
-const pictureShape = (story: Story, id: string) => !isShortStory(story) ? ratioOf(story.panels, id)
-    : isCover(id) ? '2:3' : story.pictureBook ? '1:1' : story.prose?.find(b => b.panel === id)?.beside ? '3:4' : '3:2';
 
 /** Draws a panel, or a cover with the id front or back */
 export const drawPanel = (session: Session, id: string, providers: api.Providers | null) => session.run(`panel:${id}`, async () => {
@@ -235,15 +219,10 @@ export const drawPanel = (session: Session, id: string, providers: api.Providers
     const child = real.some(r => fromChildPhoto(story, r));
     // Older drawings don't say which photos they were made from, so it could be any of them
     const madeFrom: MadeFrom | undefined = fromPhoto ? { ids: [...new Set(real.flatMap(r => r.madeFrom?.ids || [...(r.id ? [r.id] : []), ...story.photos.map(p => p.id)]))], child } : undefined;
-    const people = panel.characters.map(c => story.cast.find(m => m.id === c.id)).filter((m): m is CastMember => !!m);
     await draw(session, { kind: 'panel', of: id, fromPhoto, plan, madeFrom }, {
-        type: isCover(id) ? `${id}-cover` : isShortStory(story) ? 'illustration' : 'panel', artStyle: artDirection(story), aspectRatio: pictureShape(story, id), ...(isShortStory(story) && { shortStory: true, pictureBook: !!story.pictureBook }),
-        panel: { placeId: panel.placeId, shot: panel.shot, time: panel.time, characters: panel.characters, action: panel.action },
-        cast: people.map(({ id, name, description }) => ({ id, name, description })),
-        places: story.places.filter(p => p.id === panel.placeId).map(({ id, name, description, landmarks }) => ({ id, name, description, landmarks })),
-        prompt: safetyFor(people),
+        ...pictureBody(story, panel),
         references: references.map(({ fromPhoto: _, madeFrom: __, ...ref }) => ref),
-        ...(isSatire(story) && { provider: 'google' }), containsMinors: child, figures: figuresIn(people),
+        ...(isSatire(story) && { provider: 'google' }), containsMinors: child,
     });
 });
 

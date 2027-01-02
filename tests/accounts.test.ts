@@ -194,7 +194,7 @@ describe('sending photos', () => {
         for (const [path, body] of [['/api/leonardo/persona', { referenceImage: 'AAAA' }], ...['ai', 'gemini'].flatMap(at => [[`/api/${at}/analyze-image`, { imageBase64: 'AAAA' }], [`/api/${at}/image`, { type: 'main', heroRef: photo }], [`/api/${at}/image`, { type: 'main', villainRef: photo }]])] as [string, any][]) {
             expect((await call('POST', path, {}, body)).status, path).toBe(401);
             const before = await balance(ana);
-            expect((await call('POST', path, ana, body)).status, path).toBe(410);
+            for (const who of [ana, boss]) expect((await call('POST', path, who, body)).status, path).toBe(410);
             expect(await balance(ana)).toBe(before);
         }
     });

@@ -85,7 +85,7 @@ export const writeJson = async <T>(request: TextRequest & { schema: Record<strin
     }
 };
 
-const MINORS_RULE = 'One or more people here are children: keep them fully clothed, their real age, and in a scene suitable for young readers.';
+export const MINORS_RULE = 'One or more people here are children: keep them fully clothed, their real age, and in a scene suitable for young readers.';
 
 export const drawPicture = async (request: ImageRequest, choice: Choice = {}, ctx: CallContext = {}) => {
     const provider = chooseProvider('image', choice, ctx);

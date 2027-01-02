@@ -91,7 +91,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                 <NavItem tab="logs" icon={Terminal} label="Webhook & Errors" />
                 <NavItem tab="diagnostics" icon={Terminal} label="System Diagnostics" />
                 <NavItem tab="rate_limits" icon={Activity} label="Rate Limits" />
-                <NavItem tab="ai_sandbox" icon={Play} label="Prompt Sandbox" />
+                <NavItem tab="ai_sandbox" icon={Play} label="Prompt sandbox" />
             </div>
 
             <div className="p-3 md:p-5 border-t border-slate-800/50 bg-slate-900/50">

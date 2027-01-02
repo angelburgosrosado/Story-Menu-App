@@ -3,6 +3,7 @@ const KINDS: Record<string, string> = {
     image: 'Drawings', persona: 'Drawings', 'generate-panel': 'Drawings', 'generate-cover': 'Drawings',
     story: 'Writing', storyboard: 'Writing', rewrite: 'Writing', suggest: 'Writing', 'suggest-cast': 'Writing', beat: 'Writing',
     'analyze-image': 'Looking at photos', 'find-heads': 'Checking drawings',
+    'sandbox-write': 'Admin sandbox', 'sandbox-draw': 'Admin sandbox',
     speech: 'Reading aloud', 'generate-audio': 'Reading aloud', execute: 'Translation',
 };
 /** Every kind but 'Other' has to be known here. Translation and older pages use their own addresses. */

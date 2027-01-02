@@ -15,6 +15,7 @@ export async function deleteAccount(pool: DbPool, email: string, getSetting: (ke
         await client.query('BEGIN');
         await client.query('DELETE FROM comics WHERE owner_email = LOWER($1)', [email]);
         await client.query('DELETE FROM kept_drawings WHERE owner_email = LOWER($1)', [email]);
+        await client.query(`DELETE FROM audit_log WHERE target_type = 'user' AND target_id IN (SELECT id::text FROM users WHERE LOWER(email) = LOWER($1))`, [email]);
         const { rowCount } = await client.query('DELETE FROM users WHERE LOWER(email) = LOWER($1)', [email]);
         const signIn = await client.query(`SELECT to_regclass('neon_auth."user"') IS NOT NULL AS found`);
         if (signIn.rows[0].found) await client.query('DELETE FROM neon_auth."user" WHERE LOWER(email) = LOWER($1)', [email]);

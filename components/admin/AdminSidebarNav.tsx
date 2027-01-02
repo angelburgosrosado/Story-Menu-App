@@ -67,7 +67,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                     Core Engine
                 </div>
                 <NavItem tab="dashboard" icon={Activity} label="Visitors & problems" />
-                <NavItem tab="memberships" icon={Users} label="Memberships" />
+                <NavItem tab="memberships" icon={Users} label="Accounts" />
                 <NavItem tab="plans" icon={DollarSign} label="Subscription Plans" />
                 <NavItem tab="categories" icon={Layers} label="Taxonomy" />
                 <NavItem tab="languages" icon={Globe} label="Languages & Glossary" />

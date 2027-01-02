@@ -3,6 +3,8 @@ import './admin.css';
 import heic2any from "heic2any";
 import React, { useState, useEffect } from "react";
 import { AdminSidebarNav } from "./components/admin/AdminSidebarNav";
+import { AccountsView } from "./components/admin/AccountsView";
+import type { Customer } from "./components/admin/AccountsView";
 import { AdminCostAnalyticsView } from "./components/admin/AdminCostAnalyticsView";
 import { AdminLogsView } from "./components/admin/AdminLogsView";
 import { AdminNumbersView } from "./components/admin/AdminNumbersView";
@@ -29,16 +31,6 @@ import {
   Sparkles,
   AlignLeft,
 } from "lucide-react";
-
-interface Customer {
-  id: string;
-  email: string;
-  tier: string | null;
-  subscriptionId: string | null;
-  paymentMethod: string | null;
-  createdAt: string;
-  under18?: boolean;
-}
 
 interface AdminDashboardProps {
   isOpen: boolean;
@@ -131,8 +123,6 @@ export const AdminApp: React.FC = () => {
   const [formFlagExcluded, setFormFlagExcluded] = useState("");
   const [formFlagEnvs, setFormFlagEnvs] = useState("production, staging, development");
   const [rateLimits, setRateLimits] = useState<any>({});
-  const [manageTokenEmail, setManageTokenEmail] = useState<string>("");
-  const [tokenAmount, setTokenAmount] = useState("");
   const [categoryModal, setCategoryModal] = useState<any>(null);
   const [newGlobalChar, setNewGlobalChar] = useState({
     name: "",
@@ -242,6 +232,12 @@ export const AdminApp: React.FC = () => {
     } catch (err) {
       console.error(err);
     }
+  };
+
+  /** Only the accounts, after one of them was changed. A failed load keeps the list that is there. */
+  const loadCustomers = async () => {
+    const res = await adminFetch("/api/admin/customers").catch(() => null);
+    if (res?.ok) setCustomers(await res.json());
   };
 
   const fetchData = async () => {
@@ -597,7 +593,7 @@ export const AdminApp: React.FC = () => {
             {/* Tab Content Header */}
             <div className="mb-6 flex justify-between items-end">
               <h1 className="text-2xl font-black text-slate-800 capitalize tracking-tight flex items-center gap-3 pr-14">
-                {activeTab === "dashboard" ? "Visitors and problems" : activeTab.replace("_", " ")}
+                {activeTab === "dashboard" ? "Visitors and problems" : activeTab === "memberships" ? "Accounts" : activeTab.replace("_", " ")}
               </h1>
             </div>
 
@@ -606,146 +602,8 @@ export const AdminApp: React.FC = () => {
               {/* Dashboard Panel */}
               {activeTab === "dashboard" && <AdminNumbersView />}
 
-              {/* Memberships Panel */}
-              {activeTab === "memberships" && (
-                <div>
-                  <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-                    <span className="font-bold text-xs uppercase tracking-wider text-slate-600">
-                      Registered Accounts Directory
-                    </span>
-                    <button
-                      onClick={fetchData}
-                      className="text-slate-400 hover:text-slate-700 bg-white border border-slate-200 p-1.5 rounded-lg shadow-sm transition-all"
-                    >
-                      <RefreshCw size={14} />
-                    </button>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
-                        <tr>
-                          <th className="px-6 py-4">Account Email</th>
-                          <th className="px-6 py-4">Subscription Tier</th>
-                          <th className="px-6 py-4">Billing Method</th>
-                          <th className="px-6 py-4 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {customers.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="px-6 py-8 text-center text-slate-500 italic text-sm"
-                            >
-                              No customers found.
-                            </td>
-                          </tr>
-                        ) : (
-                          customers.map((c) => (
-                            <tr
-                              key={c.id}
-                              className="hover:bg-slate-50/50 transition-colors"
-                            >
-                              <td className="px-6 py-4 font-medium text-slate-700">
-                                {c.email}
-                                {c.under18 && (
-                                  <button
-                                    onClick={async () => {
-                                      if (!confirm(`${c.email} gave a date of birth under 18. Ask again?`)) return;
-                                      await adminFetch(`/api/admin/customers/${encodeURIComponent(c.email)}/ask-age`, { method: "POST" });
-                                      fetchData();
-                                    }}
-                                    className="block text-amber-700 hover:text-amber-900 font-semibold text-xs mt-1"
-                                  >
-                                    Locked, under 18. Ask again
-                                  </button>
-                                )}
-                              </td>
-                              <td className="px-6 py-4">
-                                <span
-                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${c.tier === "Enterprise" ? "bg-purple-100 text-purple-700" : c.tier === "Pro" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"}`}
-                                >
-                                  {c.tier || "Free"}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4 text-slate-500 text-xs font-mono">
-                                {c.paymentMethod || "-"}
-                              </td>
-                              <td className="px-6 py-4 text-right">
-                                <button
-                                  onClick={async () => {
-                                    const newTier = prompt(
-                                      "Enter new tier (Pro/Enterprise/Free):",
-                                      c.tier || "Free",
-                                    );
-                                    if (newTier) {
-                                      await adminFetch(
-                                        `/api/admin/customers/${c.email}`,
-                                        {
-                                          method: "PUT",
-                                          headers: {
-                                            "Content-Type": "application/json",
-                                          },
-                                          body: JSON.stringify({
-                                            tier: newTier,
-                                          }),
-                                        },
-                                      );
-                                      fetchData();
-                                    }
-                                  }}
-                                  className="text-blue-600 hover:text-blue-800 font-semibold text-xs mr-4 transition-colors"
-                                >
-                                  Manage
-                                </button>
-                                <button
-                                  onClick={async () => {
-                                    const res = await adminFetch(
-                                      `/api/admin/customers/${c.email}/tokens`,
-                                      {
-                                        method: "POST",
-                                        headers: {
-                                          "Content-Type": "application/json",
-                                        },
-                                        body: JSON.stringify({ amount: 1000 }),
-                                      },
-                                    );
-                                    if (res.ok) {
-                                      alert(
-                                        "1000 Tokens granted successfully!",
-                                      );
-                                      fetchData();
-                                    } else {
-                                      alert("Failed to grant tokens.");
-                                    }
-                                  }}
-                                  className="text-emerald-600 hover:text-emerald-800 font-semibold text-xs mr-4 transition-colors"
-                                >
-                                  +1000 Tokens
-                                </button>
-                                <button
-                                  onClick={async () => {
-                                    if (confirm(`Delete ${c.email}?`)) {
-                                      await adminFetch(
-                                        `/api/admin/customers/${c.email}`,
-                                        { method: "DELETE" },
-                                      );
-                                      fetchData();
-                                    }
-                                  }}
-                                  className="text-red-400 hover:text-red-600 transition-colors inline-flex items-center justify-center"
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
+              {/* Accounts Panel */}
+              {activeTab === "memberships" && <AccountsView customers={customers} reload={loadCustomers} />}
 
               {/* Taxonomy Panel */}
               {activeTab === "categories" && (
@@ -2937,54 +2795,6 @@ export const AdminApp: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {manageTokenEmail && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4">
-          <div className="bg-slate-900 border border-slate-700 w-full max-w-md p-6 rounded relative">
-            <button
-              onClick={() => setManageTokenEmail("")}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white"
-            >
-              <X />
-            </button>
-            <h3 className="text-xl font-bold text-white mb-4">
-              Manage Tokens for {manageTokenEmail}
-            </h3>
-            <input
-              type="number"
-              placeholder="Amount (e.g. 500 or -100)"
-              className="w-full bg-slate-800 text-white p-3 rounded mb-4"
-              value={tokenAmount}
-              onChange={(e) => setTokenAmount(e.target.value)}
-            />
-            <button
-              onClick={async () => {
-                const res = await fetch(
-                  `/api/admin/customers/${manageTokenEmail}/tokens`,
-                  {
-                    method: "PUT",
-                    headers: {
-                      "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                      amount: Number(tokenAmount),
-                      reason: "Admin granted",
-                    }),
-                  },
-                );
-                if (res.ok) {
-                  alert("Tokens updated!");
-                  setManageTokenEmail("");
-                  fetchData();
-                }
-              }}
-              className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-3 rounded"
-            >
-              Update Tokens
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

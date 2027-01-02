@@ -76,6 +76,12 @@ async function customerFor(stripe: Stripe, user: { id: string; email: string }):
     return customerOf(user.id);
 }
 
+/** The plan an admin gave this person, if any, and when it ends */
+async function givenPlanOf(userId: string): Promise<{ plan: string; endsAt: number | null } | undefined> {
+    const { rows } = await database().query(`SELECT given_plan, given_from + given_months * INTERVAL '1 month' AS ends FROM users WHERE id = $1 AND given_plan IS NOT NULL`, [userId]);
+    return rows[0] && { plan: rows[0].given_plan, endsAt: rows[0].ends && new Date(rows[0].ends).getTime() };
+}
+
 const ENDED = ['canceled', 'incomplete', 'incomplete_expired'];
 /** The plan this customer has now, or null. Asked at Stripe, which is always up to date. */
 async function subscriptionOf(stripe: Stripe, customer: string): Promise<Stripe.Subscription | null> {
@@ -135,7 +141,9 @@ async function syncPlan(stripe: Stripe, customer: string): Promise<void> {
     // Stripe tries a failed card again for some days, and the plan stays until it gives up
     const plan = subscription && ['active', 'trialing', 'past_due'].includes(subscription.status) ? planOf(subscription) : null;
     if (subscription && !planOf(subscription)) return;
-    await database().query('UPDATE users SET tier = $2, subscription_id = $3, subscription_status = $4 WHERE stripe_customer_id = $1',
+    // A plan they pay for takes the place of one an admin gave. Without one, the given plan goes on.
+    await database().query(`UPDATE users SET tier = CASE WHEN $3::text IS NULL AND given_plan IS NOT NULL THEN tier ELSE $2 END,
+        given_plan = CASE WHEN $3::text IS NULL THEN given_plan END, subscription_id = $3, subscription_status = $4 WHERE stripe_customer_id = $1`,
         [customer, plan?.name || 'Free', plan ? subscription!.id : null, subscription?.status || 'none']);
 }
 
@@ -253,7 +261,7 @@ export function createBillingRouter({ requireAccount, getSetting }: { requireAcc
     router.get('/plan', requireAccount, withStripe('Loading your plan', async (stripe, req, res) => {
         const customer = await customerOf(req.user.id);
         const subscription = await subscriptionOf(stripe, customer), plan = planOf(subscription);
-        if (!subscription || !plan) return res.json({ plan: null, hasReceipts: !!customer });
+        if (!subscription || !plan) return res.json({ plan: null, hasReceipts: !!customer, given: await givenPlanOf(req.user.id) });
         const until = subscription.items.data[0].current_period_end;
         const ends = subscription.cancel_at || (subscription.cancel_at_period_end ? until : null);
         return res.json({ plan: plan.id, hasReceipts: true, status: subscription.status, renewsAt: ends ? null : until * 1000, endsAt: ends && ends * 1000 });

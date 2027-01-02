@@ -2,7 +2,7 @@
  * News shorts: what the writer is asked, and what is kept of the answers.
  * The writer looks the news up first. A fact counts only with a page the search really opened or found.
  */
-import { CARD_PARTS, CARD_ROOM, NewsCards, NewsFact, NewsItem, NewsSource, Problem, sitesOf, strayNumbers } from '../newsFacts';
+import { CARD_PARTS, CARD_ROOM, NewsCards, NewsFact, NewsItem, NewsSource, Problem, strayNumbers } from '../newsFacts';
 import type { PublicPerson } from '../publicPeople';
 import { AiError, TextRequest } from './core';
 import { bad, list, object, text, words } from './story';
@@ -74,18 +74,19 @@ export const todayRequest = (now: Date): Asked => ({
             title: text('What happened, in your own words, at most 70 letters'),
             about: text('One short sentence that says why people talk about it'),
             serious: { type: 'boolean', description: 'People were hurt, grieve or are in danger, so no jokes' },
-            sources: list(SOURCE, 'Two or three pages from different newsrooms'),
+            sources: list(SOURCE, 'One to three articles about this very story, from different newsrooms'),
         })),
     }),
     prompt: `It is ${now.toISOString().slice(0, 16)} UTC. Search the web for what is in the news now, and list 8 stories from the last 48 hours that a general audience would enjoy having explained.
 Mix subjects: science, space, nature, technology, culture, sport, business, and world affairs that are decided and official. At most two about politics. Write titles in your own words in English, never a copied headline.
-Each story needs two newsrooms that each have an article about that very story. A front page, a list of headlines, a live feed, a picture or a whole newspaper is not a source. Leave out war, attacks, deaths, accidents and crime, and every story that is one of these:
+Each story needs at least one article about that very story, and two from different newsrooms are better. Open the articles you list. A front page, a list of headlines, a live feed, a picture or a whole newspaper is not a source. Leave out war, attacks, deaths, accidents and crime, and every story that is one of these:
 ${LIMITS}
 ${PAGES}`,
 });
+/** The list only points at stories. Whoever picks one gets its facts looked up, and those need two newsrooms. */
 export const tidyToday = (answer: any, seen: string[]): NewsItem[] => (Array.isArray(answer?.stories) ? answer.stories : [])
     .map((s: any) => ({ title: words(s?.title, 110), about: words(s?.about, 200), serious: s?.serious === true, sources: realSources(s?.sources, seen).filter(source => isArticle(source.url)) }))
-    .filter((s: NewsItem) => s.title && sitesOf(s.sources) >= 2).slice(0, 8);
+    .filter((s: NewsItem) => s.title && !s.serious && s.sources.length > 0).slice(0, 8);
 
 // ── Facts ───────────────────────────────────────────────────────────────────
 

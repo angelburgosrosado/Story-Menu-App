@@ -103003,18 +103003,6 @@ var CARD_ROOM = { hook: 80, big: 16, what: 150, why: 170, close: 110 };
 var publicFacts = (facts) => facts.map((f) => ({ text: f.text, sources: f.sources }));
 var FRESH_HOURS = 24;
 var isFresh = (checkedAt, now = Date.now()) => now - Date.parse(checkedAt) < FRESH_HOURS * 36e5;
-var TWO_PART = /^(co|com|org|net|gov|gob|edu|ac)\.[a-z]{2}$/;
-var siteOf = (url) => {
-  try {
-    const parts = new URL(url).hostname.toLowerCase().split(".");
-    return parts.slice(TWO_PART.test(parts.slice(-2).join(".")) ? -3 : -2).join(".");
-  } catch {
-    return "";
-  }
-};
-var AGENCIES = [[/\bassociated press\b|\bAP\b/i, "apnews.com"], [/\breuters\b/i, "reuters.com"], [/\bAFP\b|agence france/i, "afp.com"]];
-var roomOf = ({ url, name }) => AGENCIES.find(([said]) => said.test(name))?.[1] || siteOf(url);
-var sitesOf = (sources) => new Set(sources.map(roomOf).filter(Boolean)).size;
 var numbersIn = (text4) => (text4.match(/\d+(?:[.,:]\d+)*/g) || []).map((n) => n.replace(/,(?=\d{3}\b)/g, "").replace(/^0+(?=\d)/, ""));
 var strayNumbers = (cards, facts) => {
   const known = new Set(facts.flatMap(numbersIn));
@@ -103494,16 +103482,16 @@ var todayRequest = (now) => ({
       title: text("What happened, in your own words, at most 70 letters"),
       about: text("One short sentence that says why people talk about it"),
       serious: { type: "boolean", description: "People were hurt, grieve or are in danger, so no jokes" },
-      sources: list(SOURCE, "Two or three pages from different newsrooms")
+      sources: list(SOURCE, "One to three articles about this very story, from different newsrooms")
     }))
   }),
   prompt: `It is ${now.toISOString().slice(0, 16)} UTC. Search the web for what is in the news now, and list 8 stories from the last 48 hours that a general audience would enjoy having explained.
 Mix subjects: science, space, nature, technology, culture, sport, business, and world affairs that are decided and official. At most two about politics. Write titles in your own words in English, never a copied headline.
-Each story needs two newsrooms that each have an article about that very story. A front page, a list of headlines, a live feed, a picture or a whole newspaper is not a source. Leave out war, attacks, deaths, accidents and crime, and every story that is one of these:
+Each story needs at least one article about that very story, and two from different newsrooms are better. Open the articles you list. A front page, a list of headlines, a live feed, a picture or a whole newspaper is not a source. Leave out war, attacks, deaths, accidents and crime, and every story that is one of these:
 ${LIMITS}
 ${PAGES2}`
 });
-var tidyToday = (answer2, seen) => (Array.isArray(answer2?.stories) ? answer2.stories : []).map((s) => ({ title: words(s?.title, 110), about: words(s?.about, 200), serious: s?.serious === true, sources: realSources(s?.sources, seen).filter((source) => isArticle(source.url)) })).filter((s) => s.title && sitesOf(s.sources) >= 2).slice(0, 8);
+var tidyToday = (answer2, seen) => (Array.isArray(answer2?.stories) ? answer2.stories : []).map((s) => ({ title: words(s?.title, 110), about: words(s?.about, 200), serious: s?.serious === true, sources: realSources(s?.sources, seen).filter((source) => isArticle(source.url)) })).filter((s) => s.title && !s.serious && s.sources.length > 0).slice(0, 8);
 var KINDS2 = ["what", "number", "when", "where", "who", "why", "next"];
 var readTopic = (body) => {
   const topic = words(body?.topic, 500).replace(/\s+/g, " ");
@@ -103671,7 +103659,7 @@ var createNewsRouters = ({ getPool, requireUser, limiter, reportLimiter: reportL
     return facts;
   };
   const readToday = async (db) => {
-    const { rows: [row] } = await db.query(`SELECT items, made_at, made_at < NOW() - INTERVAL '${HOUR}' AS old FROM news_today WHERE id = 1 AND made_at IS NOT NULL`);
+    const { rows: [row] } = await db.query(`SELECT items, made_at, made_at < NOW() - INTERVAL '${HOUR}' AS old FROM news_today WHERE id = 1 AND made_at > NOW() - INTERVAL '1 day'`);
     const blocked = row ? await blockedWords(db) : [];
     return { items: (row?.items || []).filter((i) => !isBlocked(blocked, `${i.title} ${i.about}`)), madeAt: row ? new Date(row.made_at).toISOString() : null, old: row ? !!row.old : true };
   };

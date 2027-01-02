@@ -76,7 +76,7 @@ export const createNewsRouters = ({ getPool, requireUser, limiter, reportLimiter
     // ── In the news today: one list for everyone ────────────────────────────
 
     const readToday = async (db: Queryable) => {
-        const { rows: [row] } = await db.query(`SELECT items, made_at, made_at < NOW() - INTERVAL '${HOUR}' AS old FROM news_today WHERE id = 1 AND made_at IS NOT NULL`);
+        const { rows: [row] } = await db.query(`SELECT items, made_at, made_at < NOW() - INTERVAL '${HOUR}' AS old FROM news_today WHERE id = 1 AND made_at > NOW() - INTERVAL '1 day'`);
         const blocked = row ? await blockedWords(db) : [];
         return { items: ((row?.items || []) as NewsItem[]).filter(i => !isBlocked(blocked, `${i.title} ${i.about}`)), madeAt: row ? new Date(row.made_at).toISOString() : null, old: row ? !!row.old : true };
     };

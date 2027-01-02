@@ -103676,7 +103676,8 @@ var createNewsRouters = ({ getPool, requireUser, limiter, reportLimiter: reportL
     if (mine.rowCount) {
       const { value, seen = [] } = logged(req, await writeJson(todayRequest(/* @__PURE__ */ new Date()), {}, aiContext(req)));
       const items2 = tidyToday(value, seen);
-      if (items2.length >= 3) await db.query("UPDATE news_today SET items = $1, made_at = NOW() WHERE id = 1", [JSON.stringify(items2)]);
+      if (items2.length < 3) console.warn("[news] too few stories for the list of today:", JSON.stringify((value?.stories || []).map((s) => [s?.title, s?.serious, ...(s?.sources || []).map((p) => p?.url)])).slice(0, 6e3), "seen:", seen.length, seen.slice(0, 60).join(" ").slice(0, 6e3));
+      else await db.query("UPDATE news_today SET items = $1, made_at = NOW() WHERE id = 1", [JSON.stringify(items2)]);
     }
     return res.json({ on: true, ...await readToday(db) });
   }));

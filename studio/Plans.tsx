@@ -70,6 +70,7 @@ export const Plans: React.FC<{ account: Account | null; signIn: () => void }> = 
     });
     const ready = !!open && !!mine && !busy;
     const plan = findPlan(mine?.plan);
+    const given = findPlan(mine?.given?.plan);
     const steady = mine?.status === 'active' && !mine.endsAt;
 
     const planButton = (item: Plan) => {
@@ -93,9 +94,10 @@ export const Plans: React.FC<{ account: Account | null; signIn: () => void }> = 
             <Problem error={error} signIn={signIn} />
             {open === false && <p className="notice" role="status">Payments aren’t open yet. These are the prices once they are.</p>}
             {open && !account && <div className="notice"><p>Sign in to get a plan or a pack.</p><button type="button" className="btn" onClick={signIn}>Sign in</button></div>}
+            {given && <p className="notice">You have the {given.name} plan from us, without paying{mine?.given?.endsAt ? `, until ${day(mine.given.endsAt)}` : ''}. It adds {count(given.tokens)} tokens every month. If you get a paid plan, that one takes its place.</p>}
             {mine && (plan || mine.hasReceipts) && (
                 <div className="picked">
-                    <p>{!plan ? 'You have no monthly plan.' : mine.endsAt ? `${plan.name} ends on ${day(mine.endsAt)}. You keep the tokens you have.`
+                    <p>{!plan ? 'You pay for no monthly plan.' : mine.endsAt ? `${plan.name} ends on ${day(mine.endsAt)}. You keep the tokens you have.`
                         : mine.status === 'active' ? `${plan.name} renews on ${day(mine.renewsAt!)} for $${plan.price}.` : `The last payment for ${plan.name} didn’t go through. Check your card to keep the plan.`}</p>
                     <button type="button" className={`btn ${plan && mine.status !== 'active' ? 'main' : ''}`} disabled={!!busy} onClick={() => { void run('portal', openPortal); }}>{busy === 'portal' ? 'Opening' : 'Card, receipts and cancelling'}</button>
                 </div>

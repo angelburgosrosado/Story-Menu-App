@@ -1,7 +1,7 @@
 /** Paying for plans and token packs. The paying itself happens on Stripe's pages. */
 import { ApiError, send } from './api';
 
-export interface MyPlan { plan: string | null; hasReceipts: boolean; status?: string; renewsAt?: number | null; endsAt?: number | null }
+export interface MyPlan { plan: string | null; hasReceipts: boolean; status?: string; renewsAt?: number | null; endsAt?: number | null; /** A plan from us, without a payment */ given?: { plan: string; endsAt: number | null } }
 export interface Bought { paid: boolean; name?: string; tokens?: number }
 
 /** Whether anything can be bought yet. False when the server cannot say. */

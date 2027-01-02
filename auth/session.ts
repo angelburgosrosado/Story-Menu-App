@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import { FREE_TOKENS } from '../checkoutPrices';
 import { getDbPool } from '../db';
 import type { DbPool } from '../db';
+import { GIVEN_PLAN_DUE, settleGivenPlans } from '../db/givenPlans';
 
 export const COOKIE_PREFIX = '__Secure-neon-auth';
 const SESSION_COOKIE = `${COOKIE_PREFIX}.session_token`;
@@ -85,7 +86,7 @@ export async function getSessionUser(req: any): Promise<SignedInUser | null> {
     if (!pool) return null;
 
     const { rows } = await pool.query(
-        `SELECT a.id AS auth_id, a.email, a.name, a.image, a."emailVerified" AS email_verified, u.id AS account_id, u.free_tokens_at, u.adult_at, u.under_18_at
+        `SELECT a.id AS auth_id, a.email, a.name, a.image, a."emailVerified" AS email_verified, u.id AS account_id, u.free_tokens_at, u.adult_at, u.under_18_at, ${GIVEN_PLAN_DUE} AS plan_due
          FROM neon_auth.session s
          JOIN neon_auth."user" a ON a.id = s."userId"
          LEFT JOIN users u ON LOWER(u.email) = LOWER(a.email)
@@ -111,6 +112,7 @@ export async function getSessionUser(req: any): Promise<SignedInUser | null> {
         await giveFreeTokens(pool, id, found.email);
         waiting = false;
     }
+    if (found.plan_due) await settleGivenPlans(pool, id);
     return { id, email: found.email, name: found.name || '', image: found.image || '', emailVerified: found.email_verified === true, freeTokensWaiting: waiting, age: checked.under_18_at ? 'under18' : checked.adult_at ? 'ok' : 'needed' };
 }
 

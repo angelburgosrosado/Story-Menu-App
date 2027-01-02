@@ -767,6 +767,14 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS under_18_at TIMESTAMPTZ;
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS tokens INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE redeemed_payments ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id) WHERE stripe_customer_id <> '';
+-- A plan an admin gave without a payment: since when, for how many months (empty: no end), and how many months' tokens were added.
+-- given_at is the last time an admin gave this account anything; such accounts do not share the daily limit on free tokens.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS given_plan TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS given_from TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS given_months INT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS given_count INT NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS given_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS idx_audit_log_target ON audit_log(target_id);
 -- Kids mode is gone, so its format leaves the lists an admin sees
 DELETE FROM starting_formats WHERE id = 'format-kid-story';
 UPDATE creator_flows SET related_formats = related_formats - 'kid-story' WHERE related_formats @> '["kid-story"]';

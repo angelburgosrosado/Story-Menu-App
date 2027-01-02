@@ -38,6 +38,7 @@ interface AdminDashboardProps {
 }
 
 import { getAdminKey, onAccountChange, setAdminKey, signOut } from "./signIn";
+import { AdminSignIn } from "./components/admin/AdminSignIn";
 import { AdminPromptSandbox } from "./AdminPromptSandbox";
 
 export const AdminApp: React.FC = () => {
@@ -62,9 +63,7 @@ export const AdminApp: React.FC = () => {
     | "global_characters"
     | "rate_limits"
   >("dashboard");
-  const [customLoginUsername, setCustomLoginUsername] = useState("");
-  const [customLoginPassword, setCustomLoginPassword] = useState("");
-  const [customLoginError, setCustomLoginError] = useState("");
+  const [signedInAs, setSignedInAs] = useState("");
   const [adminUsers, setAdminUsers] = useState<any[]>([]);
 
   // --- New State for Overhaul ---
@@ -149,6 +148,7 @@ export const AdminApp: React.FC = () => {
     return onAccountChange((account) => {
       setIsAdmin(account?.role === "Admin");
       setAuthEmail(account?.role === "Admin" ? account.email : "");
+      setSignedInAs(account?.email || "");
       setAuthLoading(false);
     });
   }, []);
@@ -385,31 +385,6 @@ export const AdminApp: React.FC = () => {
     if (!cameWithPassword) await signOut().catch((err) => alert(`You are still signed in: ${err.message}`));
   };
 
-  const handleCustomLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setCustomLoginError("");
-    try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: customLoginUsername,
-          password: customLoginPassword,
-        }),
-      });
-      if (!res.ok) {
-        setCustomLoginError("Invalid credentials");
-        return;
-      }
-      const data = await res.json();
-      setAdminKey(data.token);
-      setIsAdmin(true);
-      setAuthEmail(data.username);
-    } catch (err) {
-      setCustomLoginError("Server error");
-    }
-  };
-
   const handleCreateAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -481,55 +456,13 @@ export const AdminApp: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="fixed inset-0 z-[100] bg-slate-900 flex items-center justify-center p-4">
-        <button
-          onClick={() => (window.location.href = "/")}
-          className="absolute top-6 right-6 text-slate-500 hover:text-white transition-colors"
-        >
-          <X size={24} />
-        </button>
-        <div className="w-full max-w-md bg-slate-800 p-8 rounded-2xl shadow-2xl relative z-10 border border-slate-700">
-          <h2 className="text-3xl font-black mb-8 text-center tracking-tight text-white flex items-center justify-center gap-3">
-            <Shield className="text-blue-500" /> Secure Login
-          </h2>
-          {customLoginError && (
-            <div className="bg-red-500/10 text-red-400 p-3 text-sm text-center mb-6 rounded-lg border border-red-500/20">
-              {customLoginError}
-            </div>
-          )}
-          <form onSubmit={handleCustomLogin} className="space-y-5 mb-8">
-            <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                Username
-              </label>
-              <input
-                type="text"
-                value={customLoginUsername}
-                onChange={(e) => setCustomLoginUsername(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 text-white p-3 rounded-lg focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-                Password
-              </label>
-              <input
-                type="password"
-                value={customLoginPassword}
-                onChange={(e) => setCustomLoginPassword(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 text-white p-3 rounded-lg focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold py-3 rounded-lg hover:from-blue-500 hover:to-indigo-500 shadow-lg shadow-blue-900/20 transition-all transform hover:-translate-y-0.5"
-            >
-              AUTHORIZE
-            </button>
-          </form>
-
-        </div>
-      </div>
+      <AdminSignIn
+        signedInAs={signedInAs}
+        onAdminPassword={(username) => {
+          setIsAdmin(true);
+          setAuthEmail(username);
+        }}
+      />
     );
   }
 

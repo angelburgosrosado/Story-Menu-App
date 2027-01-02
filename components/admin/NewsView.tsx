@@ -38,7 +38,7 @@ export const NewsView: React.FC = () => {
                     <button type="submit" className={MAIN} disabled={busy}>{running === 'today/add' ? 'Checking the story' : 'Add to the list'}</button>
                 </form>
                 <p className="mt-2 text-xs text-slate-600">We look the story up and write its title. Stories about war, attacks or crime are turned down here too, because nobody could make cards from them.</p>
-                {busy && running.startsWith('today/') && running !== 'today/remove' && <p role="status" className="mt-3 text-sm text-slate-700">This takes about half a minute.</p>}
+                {busy && running.startsWith('today/') && running !== 'today/remove' && <p role="status" className="mt-3 text-sm text-slate-700">This can take half a minute.</p>}
                 {news.today.items.length > 0 ? <ul className="mt-4 divide-y divide-slate-200">{news.today.items.map(i => (
                     <li key={i.title} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
                         <div className="min-w-0 flex-1 basis-72"><strong className="text-slate-900">{i.title}</strong> {i.added && <Badge>Added by hand</Badge>}<p className="text-slate-700">{i.about}</p><p>{i.sources.map(s => <a key={s.url} className={`${LINK} mr-3`} href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>)}</p></div>

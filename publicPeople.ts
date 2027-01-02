@@ -101,9 +101,11 @@ export const PEOPLE: PublicPerson[] = [
     today('leo-xiv', 'Pope Leo XIV', '', 'Pope since 2025', 'A man of 69 with short, neat dark gray hair parted at the side, a long oval face, dark eyebrows, deep smile lines, brown eyes and a mild, reserved smile. White cassock, red shoulder cape, white skullcap and a gold cross on a cord.', ['Leo XIV', 'Robert Prevost']),
 ];
 
-/** The picture style every portrait is drawn in */
-export const PORTRAIT_STYLE = 'Modern editorial';
+/** What the library shows: everyone as a cartoon, in one look */
 export const portraitOf = (id: string): string => `/studio/people/${id}.webp`;
+/** The style of the other portrait, which everyone who can be in a story of any style has too. It has natural proportions, so stories start from it. */
+export const PORTRAIT_STYLE = 'Modern editorial';
+export const editorialPortraitOf = (id: string): string => `/studio/people/editorial/${id}.webp`;
 /** Living politicians. The app only has Google draw them, as satire cartoons with a label on every picture. FLUX refused the first 15 (checked 2027-01-01) and was not asked for the rest. */
 const CARTOON_ONLY = [
     'barack-obama', 'bill-clinton', 'claudia-sheinbaum', 'donald-trump', 'emmanuel-macron',
@@ -113,17 +115,13 @@ const CARTOON_ONLY = [
     'kim-jong-un', 'mark-carney', 'miguel-diaz-canel', 'mohammed-bin-salman', 'pedro-sanchez',
     'recep-tayyip-erdogan', 'sanae-takaichi', 'vladimir-putin', 'xi-jinping',
 ];
-/** People from history whose portrait is a cartoon too. They can be in a story of any style, and are redrawn for it. */
-const CARTOON_PORTRAIT = [
-    'anwar-sadat', 'ataturk', 'charles-de-gaulle', 'che-guevara', 'haile-selassie',
-    'indira-gandhi', 'kwame-nkrumah', 'mansa-musa', 'mao-zedong', 'saladin',
-];
 export const isCartoonOnly = (id: string | undefined): boolean => !!id && CARTOON_ONLY.includes(id);
 /** The one style they are drawn in, and what the artist is told for it. It can never pass for a photograph. */
 export const SATIRE_STYLE = 'Satire cartoon';
 export const SATIRE_LOOK = 'obvious hand-drawn newspaper cartoon, bold ink outlines, flat watercolor washes, a large head on a small body, warm cream paper, never like a photograph';
-export const hasCartoonPortrait = (id: string): boolean => isCartoonOnly(id) || CARTOON_PORTRAIT.includes(id);
-export const portraitStyleOf = (id: string): string => hasCartoonPortrait(id) ? SATIRE_STYLE : PORTRAIT_STYLE;
+/** The portrait someone goes into a story with, and the style it is in. `cartoon` is for a story that is a satire cartoon already. */
+export const portraitFor = (id: string, cartoon = false): { url: string; artStyle: string } =>
+    cartoon || isCartoonOnly(id) ? { url: portraitOf(id), artStyle: SATIRE_STYLE } : { url: editorialPortraitOf(id), artStyle: PORTRAIT_STYLE };
 /** Everyone who can be picked. The people who are only drawn as cartoons are there when Google is set up. */
 export const libraryWith = (cartoons: boolean): PublicPerson[] => PEOPLE.filter(p => cartoons || !isCartoonOnly(p.id));
 

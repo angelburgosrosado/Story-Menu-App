@@ -2,7 +2,7 @@
  * The rules for stories with someone from the library of public people in them. They follow what the AI services allow:
  * no campaigning, nothing sexual, nothing degrading, and nothing that could pass for a real photograph or a real event.
  */
-import { hasCartoonPortrait, isCartoonOnly, peopleNamedIn, personById, PublicPerson } from '../publicPeople';
+import { isCartoonOnly, peopleNamedIn, personById, PublicPerson } from '../publicPeople';
 import { AiError, ImageRequest, TextRequest } from './core';
 import { object } from './story';
 
@@ -63,5 +63,5 @@ ${textIn(body).slice(0, 8000)}`,
 });
 export const asDrawnPeople = (request: ImageRequest, people: PublicPerson[]): ImageRequest => !people.length ? request : {
     ...request,
-    prompt: `${request.prompt}\n${people.map(p => p.name).join(', ')}: a recognizable, respectful likeness, fully dressed and dignified. This is plainly an illustration in the art style above and never looks like a photograph.${people.some(p => isCartoonOnly(p.id)) ? ' It is gentle satire in an obvious cartoon. Leave out any label that is printed on a reference picture. No party symbols and no campaign material.' : people.some(p => hasCartoonPortrait(p.id)) ? ' A reference may be a cartoon with a large head. Unless the art style above is a cartoon, give everyone natural proportions.' : ''}${people.some(p => hasCartoonPortrait(p.id)) ? ' From the character sheets, take only faces, hair, build and clothes, not the objects or the background.' : ''}`,
+    prompt: `${request.prompt}\n${people.map(p => p.name).join(', ')}: a recognizable, respectful likeness, fully dressed and dignified. This is plainly an illustration in the art style above and never looks like a photograph.${people.some(p => isCartoonOnly(p.id)) ? ' It is gentle satire in an obvious cartoon. From the character sheets, take only faces, hair, build and clothes, not the objects or the background. Leave out any label that is printed on a reference picture. No party symbols and no campaign material.' : ''}`,
 };

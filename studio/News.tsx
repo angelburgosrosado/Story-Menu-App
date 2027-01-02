@@ -179,7 +179,7 @@ const CardStrip: React.FC<{ urls: string[]; ready: boolean; failed: string; card
     </ul>
 );
 
-const FIELDS: [keyof NewsCards, string, number][] = [['hook', 'Card 1, the headline', 2], ['big', 'Card 2, the big number or date', 1], ['what', 'Card 2, what happened', 4], ['why', 'Card 3, why it matters', 4], ['close', 'Card 4, the last line', 3]];
+const FIELDS: [keyof NewsCards, string, number][] = [['hook', 'Card 1, the headline', 2], ['big', 'Card 2, the big number or date', 1], ['what', 'Card 2, what happened', 3], ['why', 'Card 3, why it matters', 3], ['close', 'Card 4, the last line', 2]];
 
 export const CardsStep: React.FC<ScreenProps> = ({ session, view, providers, go, signIn, bar }) => {
     const { story, busy, errors } = view, { cards, caption, problems = [] } = newsOf(story), panel = story.panels[0];
@@ -207,7 +207,7 @@ export const CardsStep: React.FC<ScreenProps> = ({ session, view, providers, go,
                 <div className="stack">
                     <h1 className="display small">Your four cards</h1>
                     <CardStrip {...strip} cards={cards} />
-                    <p className="quiet" role="status">{drawing ? 'Drawing the picture for the first card. This takes about 20 seconds.' : ok ? 'Every line matches the facts you ticked.' : problems.length ? 'Some lines say more than the facts do. Change them, then check again.' : 'You changed something, so the cards have to be checked against the facts again.'}</p>
+                    <p className="quiet" role="status">{drawing ? 'Drawing the picture for the first card. This takes about 20 seconds.' : ok ? 'The check found nothing that goes beyond the facts you ticked.' : problems.length ? 'Some lines say more than the facts do. Change them, then check again.' : 'You changed something, so the cards have to be checked against the facts again.'}</p>
                     <Problem error={errors.host || (panel && errors[`panel:${panel.id}`])} signIn={signIn} />
                     <div className="buttons">
                         {panel && <button type="button" className={panel.picture ? 'btn' : 'btn main'} disabled={drawing} onClick={() => { void drawHost(session, providers); }}>{drawing ? 'Drawing the picture' : `${panel.picture ? 'Draw it again' : 'Draw the picture'}, ${tokens(price)}`}</button>}

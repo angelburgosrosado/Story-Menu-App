@@ -148,7 +148,7 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                 </div>}
                 <div className="start">
                     <Problem error={errors.read} signIn={signIn} />
-                    <p><strong>{news ? PRICE.facts + PRICE.cards + price : pictures * price} tokens</strong><span className="quiet" role="status">{missing || (account ? news ? 'You check the facts first' : 'You approve the people first' : 'You’ll sign in first, and this draft stays here')}</span></p>
+                    <p><strong>{news ? PRICE.facts + PRICE.cards + price : pictures * price} tokens</strong><span className="quiet" role="status">{missing || (account ? news ? `${PRICE.facts} now, the rest after you check the facts` : 'You approve the people first' : 'You’ll sign in first, and this draft stays here')}</span></p>
                     <button type="button" className="btn main big" disabled={!!missing || reading} onClick={() => { void start(); }}>{reading ? 'Looking through your photos' : news ? 'Get the facts' : `Start the ${nameOf(story)}`}</button>
                 </div>
             </div>

@@ -32,11 +32,13 @@ const checkRefusal = (answer: any) => {
 
 // ── Sources ─────────────────────────────────────────────────────────────────
 
-/** The same page under slightly different addresses */
+/** The same page under slightly different addresses. Some papers also serve an article by its long number alone, without the title in front of it. */
+const LONG_NUMBER = /[a-f\d]{32}$|(?<=\/)[A-Z\d]{26}$/;
 const pageOf = (url: string): string => {
     try {
         const u = new URL(url);
-        return u.protocol === 'https:' || u.protocol === 'http:' ? `${u.hostname.replace(/^(www|m|amp)\./, '')}${u.pathname.replace(/\/+$/, '')}`.toLowerCase() : '';
+        const host = u.hostname.replace(/^(www|m|amp)\./, ''), path = u.pathname.replace(/\/+$/, ''), [number] = path.match(LONG_NUMBER) || [];
+        return u.protocol === 'https:' || u.protocol === 'http:' ? `${host}${number ? `/${number}` : path}`.toLowerCase() : '';
     } catch { return ''; }
 };
 /** Front pages, lists by day and bare pictures prove nothing a reader could check */

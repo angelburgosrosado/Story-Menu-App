@@ -103444,10 +103444,12 @@ var checkRefusal = (answer2) => {
   if (answer2?.refuse === "no") return;
   throw Object.hasOwn(REFUSALS2, answer2?.refuse) ? new AiError("blocked", REFUSALS2[answer2.refuse]) : new AiError("failed", "The check of this story didn\u2019t finish. Please try again.");
 };
+var LONG_NUMBER = /[a-f\d]{32}$|(?<=\/)[A-Z\d]{26}$/;
 var pageOf = (url) => {
   try {
     const u = new URL(url);
-    return u.protocol === "https:" || u.protocol === "http:" ? `${u.hostname.replace(/^(www|m|amp)\./, "")}${u.pathname.replace(/\/+$/, "")}`.toLowerCase() : "";
+    const host = u.hostname.replace(/^(www|m|amp)\./, ""), path5 = u.pathname.replace(/\/+$/, ""), [number] = path5.match(LONG_NUMBER) || [];
+    return u.protocol === "https:" || u.protocol === "http:" ? `${host}${number ? `/${number}` : path5}`.toLowerCase() : "";
   } catch {
     return "";
   }

@@ -5,7 +5,8 @@ import React, { useState } from 'react';
 import { FREE_TOKENS } from './checkoutPrices';
 import { Compare } from './home/Compare';
 import { Formats } from './home/Formats';
-import { Stage } from './home/Stage';
+import { News, NEWS_SHORT_TOKENS } from './home/News';
+import { Side, Stage } from './home/Stage';
 import { WORLDS } from './home/worlds';
 import { HomeIdea, keepIdea } from './homeIdea';
 import { StyleGallery } from './studio/Options';
@@ -22,14 +23,19 @@ const AGAIN = [
 ];
 
 export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => void }> = ({ signedIn, onNavigate }) => {
+    // www.story.menu/#news opens on the news side, for links meant for people who post news
+    const [side, setSide] = useState<Side>(() => window.location.hash === '#news' ? 'news' : 'story');
     const [world, setWorld] = useState(WORLDS[0]);
     const [style, setStyle] = useState('Painted graphic novel');
     const open = () => onNavigate(signedIn ? 'studio' : 'signup');
     const start = (idea: HomeIdea) => { keepIdea(idea); open(); };
 
+    const news = <News onStart={() => start({ format: 'news' })} />;
+
     return (
-        <main className="home" data-world={world.id}>
-            <Stage world={world} onWorld={setWorld} signedIn={signedIn} onStart={premise => start({ premise, format: 'story', artStyle: 'Modern editorial' })} />
+        <main className="home" data-world={side === 'news' ? 'news' : world.id}>
+            <Stage side={side} onSide={setSide} world={world} onWorld={setWorld} signedIn={signedIn} onStart={premise => start(side === 'news' ? { premise, format: 'news' } : { premise, format: 'story', artStyle: 'Modern editorial' })} />
+            {side === 'news' && news}
 
             <section className="cast-you-know">
                 <div>
@@ -42,6 +48,7 @@ export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => v
             </section>
 
             <Formats onStart={format => start({ format, artStyle: 'Modern editorial' })} />
+            {side === 'story' && news}
 
             <section id="again" className="again">
                 <div className="lead">
@@ -70,11 +77,12 @@ export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => v
 
             <section id="price" className="last">
                 <div>
-                    <h2>Your first story is free</h2>
-                    <p>You get {FREE_TOKENS} tokens when you confirm your email. That is enough for two or three short stories, or a picture book and a comic. Changing the words yourself costs nothing.</p>
+                    <h2>{side === 'news' ? 'Your first news shorts are free' : 'Your first story is free'}</h2>
+                    <p>You get {FREE_TOKENS} tokens when you confirm your email. That is enough for two or three short stories, a picture book and a comic, or {Math.floor(FREE_TOKENS / NEWS_SHORT_TOKENS)} news shorts. Changing the words yourself costs nothing.</p>
                     <div className="buttons"><button type="button" className="btn main big" onClick={open}>{signedIn ? 'Open the Studio' : 'Create a free account'}</button><button type="button" className="btn big" onClick={() => onNavigate('pricing')}>See the prices</button></div>
                 </div>
-                <img src={`/site/${world.id}-phone.webp`} width="764" height="900" loading="lazy" alt="" />
+                {side === 'news' ? <img className="host" src="/site/host-franklin.webp" width="768" height="1024" loading="lazy" alt="" />
+                    : <img src={`/site/${world.id}-phone.webp`} width="764" height="900" loading="lazy" alt="" />}
             </section>
         </main>
     );

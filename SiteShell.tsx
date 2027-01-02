@@ -4,7 +4,7 @@ import './studio/studio.css';
 import './site.css';
 import React from 'react';
 
-const SECTIONS: [string, string][] = [['formats', 'What you can make'], ['again', 'Your characters'], ['styles', 'Styles']];
+const SECTIONS: [string, string][] = [['formats', 'Stories'], ['news', 'News shorts'], ['again', 'Your characters'], ['styles', 'Styles']];
 const LEGAL: [string, string][] = [['privacy', 'Privacy'], ['terms', 'Terms'], ['cookies', 'Cookies'], ['dmca', 'Copyright']];
 
 /** The part of the homepage to show, once it is on the page */

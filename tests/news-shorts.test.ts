@@ -191,7 +191,8 @@ describe('in the news today', () => {
         const { tidyToday } = await import('../ai/news');
         expect(tidyToday({ stories: [...today.stories, { ...today.stories[0], title: 'Weak', sources: [weak, photo] }, { ...today.stories[0], title: 'War', serious: true }] }, SEEN).map(i => i.title)).toEqual(['One', 'Two', 'Three']);
     });
-    it('knows an article by its number, with or without the title in the address', () => {
+    it('knows an article by its number, with or without the title in the address', async () => {
+        const { tidyToday } = await import('../ai/news');
         const at = (url: string) => tidyToday({ stories: [{ title: 'One', about: '', serious: false, sources: [{ url, name: 'AP' }] }] }, ['https://apnews.com/article/fa20009cd3acf4046fdb10996effae67']).length;
         expect(at('https://apnews.com/article/taiwan-new-year-fa20009cd3acf4046fdb10996effae67')).toBe(1);
         expect(at('https://apnews.com/article/taiwan-new-year-aa20009cd3acf4046fdb10996effae67')).toBe(0);

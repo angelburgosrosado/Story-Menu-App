@@ -4,7 +4,8 @@
  */
 import { RequestHandler, Router } from 'express';
 import { AiError, CallContext, chooseProvider, Usage, writeJson } from '../ai';
-import { cardsRequest, checkRequest, factsRequest, readTopic, tidyCards, tidyCheck, tidyFacts, tidyScene, tidyToday, todayRequest } from '../ai/news';
+import { reportProblem } from '../alerts';
+import { addRequest, cardsRequest, checkRequest, factsRequest, readTopic, tidyAdded, tidyCards, tidyCheck, tidyFacts, tidyScene, tidyToday, todayRequest } from '../ai/news';
 import { bad, words } from '../ai/story';
 import { CARD_PARTS, CARD_ROOM, canHost, enoughTicked, FoundFacts, isFresh, NewsCards, NewsFact, NewsItem, Problem, publicFacts, TICK_MORE } from '../newsFacts';
 import { peopleNamedIn, personById, plainly } from '../publicPeople';
@@ -12,7 +13,6 @@ import type { Queryable } from './stories';
 
 /** What each step costs in tokens. The looking up is what costs us money. */
 export const NEWS_TOKENS = { facts: 8, cards: 2, check: 1 } as const;
-const HOUR = '1 hour';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Off on the live site until the owner says so. Previews always have it. */
@@ -75,29 +75,64 @@ export const createNewsRouters = ({ getPool, requireUser, limiter, reportLimiter
 
     // ── In the news today: one list for everyone ────────────────────────────
 
+    // A morning list stays until the next morning, with some room for a late run
     const readToday = async (db: Queryable) => {
-        const { rows: [row] } = await db.query(`SELECT items, made_at, made_at < NOW() - INTERVAL '${HOUR}' AS old FROM news_today WHERE id = 1 AND made_at > NOW() - INTERVAL '1 day'`);
-        const blocked = row ? await blockedWords(db) : [];
-        return { items: ((row?.items || []) as NewsItem[]).filter(i => !isBlocked(blocked, `${i.title} ${i.about}`)), madeAt: row ? new Date(row.made_at).toISOString() : null, old: row ? !!row.old : true };
+        const { rows: [row] } = await db.query(`SELECT items, made_at, made_at < NOW() - INTERVAL '25 hours' AS old FROM news_today WHERE id = 1 AND made_at > NOW() - INTERVAL '30 hours'`);
+        const { rows: added } = await db.query(`SELECT id, item FROM news_added WHERE created_at > NOW() - INTERVAL '1 day' ORDER BY id DESC`);
+        const blocked = await blockedWords(db), titles = new Set<string>();
+        const items = [...added.map(r => ({ ...r.item, added: r.id })), ...(row?.items || [])] as (NewsItem & { added?: number })[];
+        return {
+            items: items.filter(i => !isBlocked(blocked, `${i.title} ${i.about}`) && !titles.has(i.title) && titles.add(i.title)),
+            madeAt: row ? new Date(row.made_at).toISOString() : null, old: row ? !!row.old : true,
+        };
+    };
+    /** What everybody sees, without who put it there */
+    const forAll = async (db: Queryable) => {
+        const today = await readToday(db);
+        return { on: true, ...today, items: today.items.map(({ added: _, ...item }) => item) };
+    };
+    /** Looks the news up, unless somebody else is doing that right now. Says whether there is a new list. */
+    const lookUpToday = async (db: Queryable, req: any, { onlyWhenOld }: { onlyWhenOld: boolean }): Promise<'done' | 'not-now' | 'too-few'> => {
+        await db.query('INSERT INTO news_today (id) VALUES (1) ON CONFLICT DO NOTHING');
+        const mine = await db.query(`UPDATE news_today SET asked_at = NOW() WHERE id = 1 AND (asked_at IS NULL OR asked_at < NOW() - INTERVAL '${onlyWhenOld ? '5 minutes' : '1 minute'}')
+            ${onlyWhenOld ? `AND (made_at IS NULL OR made_at < NOW() - INTERVAL '25 hours')` : ''}`);
+        if (!mine.rowCount) return 'not-now';
+        const { value, seen = [] } = logged({ verifiedEmail: req.verifiedEmail || 'daily news', path: '/news-today' }, await writeJson<any>(todayRequest(new Date()), {}, aiContext(req)));
+        const items = tidyToday(value, seen);
+        if (items.length < 3) {
+            console.warn('[news] too few stories for the list of today:', JSON.stringify((value?.stories || []).map((s: any) => [s?.title, s?.serious, ...(s?.sources || []).map((p: any) => p?.url)])).slice(0, 6000), 'seen:', seen.length, seen.slice(0, 60).join(' ').slice(0, 6000));
+            return 'too-few';
+        }
+        await db.query('UPDATE news_today SET items = $1, made_at = NOW() WHERE id = 1', [JSON.stringify(items)]);
+        return 'done';
     };
     news.get('/today', plain(async (req, res) => {
         const db = getPool();
         if (!newsIsOn() || !db || !canSearch(aiContext(req))) return res.json({ on: false, items: [], madeAt: null, old: false });
-        return res.json({ on: true, ...(await readToday(db)) });
+        const today = await forAll(db);
+        // Every visitor of the homepage asks for this, so the network keeps the answer for a minute
+        res.set('Cache-Control', 'public, max-age=0, s-maxage=60');
+        return res.json(today);
     }));
-    // Nobody pays for this one. It runs at most once an hour, and only when somebody is looking.
+    // Vercel calls this every morning (schedules in vercel.json) and sends CRON_SECRET along
+    news.get('/daily', plain(async (req, res) => {
+        const secret = process.env.CRON_SECRET || '';
+        if (secret.length < 16 || req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: 'Not allowed.' });
+        if (!newsIsOn()) return res.json({ result: 'off' });
+        try {
+            const result = await lookUpToday(store(), req, { onlyWhenOld: false });
+            if (result === 'too-few') await reportProblem({ what: 'The daily news list found too few stories, so the last one stays', where: 'GET /api/news/daily' });
+            return res.json({ result });
+        } catch (e) {
+            await reportProblem({ what: 'The daily news list could not be made', where: 'GET /api/news/daily' });
+            throw e;
+        }
+    }));
+    // In case the morning run failed: the first person who opens News shorts gets a new list. Nobody pays for this one.
     ai.post('/news-today', requireUser, whenOn, aiHandler('Looking up the news', async (req, res) => {
         const db = store();
-        await db.query('INSERT INTO news_today (id) VALUES (1) ON CONFLICT DO NOTHING');
-        const mine = await db.query(`UPDATE news_today SET asked_at = NOW() WHERE id = 1
-            AND (made_at IS NULL OR made_at < NOW() - INTERVAL '${HOUR}') AND (asked_at IS NULL OR asked_at < NOW() - INTERVAL '5 minutes')`);
-        if (mine.rowCount) {
-            const { value, seen = [] } = logged(req, await writeJson<any>(todayRequest(new Date()), {}, aiContext(req)));
-            const items = tidyToday(value, seen);
-            if (items.length < 3) console.warn('[news] too few stories for the list of today:', JSON.stringify((value?.stories || []).map((s: any) => [s?.title, s?.serious, ...(s?.sources || []).map((p: any) => p?.url)])).slice(0, 6000), 'seen:', seen.length, seen.slice(0, 60).join(' ').slice(0, 6000));
-            else await db.query('UPDATE news_today SET items = $1, made_at = NOW() WHERE id = 1', [JSON.stringify(items)]);
-        }
-        return res.json({ on: true, ...(await readToday(db)) });
+        await lookUpToday(db, req, { onlyWhenOld: true });
+        return res.json(await forAll(db));
     }));
 
     // ── One story ───────────────────────────────────────────────────────────
@@ -183,13 +218,32 @@ export const createNewsRouters = ({ getPool, requireUser, limiter, reportLimiter
             FROM news_pieces p LEFT JOIN comics c ON c.id = p.id ORDER BY EXISTS (SELECT 1 FROM news_reports r WHERE r.piece_id = p.id AND NOT r.done) DESC, p.created_at DESC LIMIT 200`);
         const closed = await db.query('SELECT id, words FROM news_blocked ORDER BY words');
         return {
-            on: newsIsOn(), closed: closed.rows,
+            on: newsIsOn(), today: await readToday(db), closed: closed.rows,
             pieces: pieces.rows.map(p => ({ id: p.id, owner: p.owner_email, headline: p.approved?.cards?.hook || p.headline, facts: p.approved?.facts || [], removed: p.removed, createdAt: p.created_at, shareToken: p.share_token, reports: p.reports })),
         };
     };
     const change = (path: string, run: (db: Queryable, req: any) => Promise<unknown>) =>
         admin.post(path, plain(async (req, res) => { const db = store(); await run(db, req); return res.json(await all(db)); }));
     admin.get('/news', plain(async (_req, res) => res.json(await all(store()))));
+    change('/news/today/refresh', async (db, req) => {
+        const result = await lookUpToday(db, req, { onlyWhenOld: false });
+        if (result === 'not-now') throw new AiError('rate_limited', 'The news is being looked up already. Try again in a minute.');
+        if (result === 'too-few') throw new AiError('blocked', 'The search found too few stories, so the last list stays. Try again later.');
+    });
+    change('/news/today/add', async (db, req) => {
+        const topic = readTopic(req.body);
+        await refuseBlocked(db, topic);
+        const { value, seen = [] } = logged({ verifiedEmail: req.verifiedEmail, path: '/news-add' }, await writeJson<any>(addRequest(topic, new Date()), {}, aiContext(req)));
+        const item = tidyAdded(value, seen);
+        await refuseBlocked(db, `${item.title} ${item.about}`);
+        await db.query(`DELETE FROM news_added WHERE created_at < NOW() - INTERVAL '1 day' OR item->>'title' = $1`, [item.title]);
+        await db.query('INSERT INTO news_added (item) VALUES ($1)', [JSON.stringify(item)]);
+    });
+    change('/news/today/remove', async (db, req) => {
+        const title = words(req.body?.title, 200);
+        await db.query(`DELETE FROM news_added WHERE item->>'title' = $1`, [title]);
+        await db.query(`UPDATE news_today SET items = COALESCE((SELECT jsonb_agg(i ORDER BY n) FROM jsonb_array_elements(items) WITH ORDINALITY AS t(i, n) WHERE i->>'title' <> $1), '[]') WHERE id = 1`, [title]);
+    });
     change('/news/pieces/:id', (db, req) => db.query('UPDATE news_pieces SET removed = $2 WHERE id = $1', [pieceId(req.params.id), req.body?.removed === true]));
     change('/news/pieces/:id/reports-done', (db, req) => db.query('UPDATE news_reports SET done = TRUE WHERE piece_id = $1', [pieceId(req.params.id)]));
     change('/news/closed', async (db, req) => {

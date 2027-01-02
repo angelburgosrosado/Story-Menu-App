@@ -198,15 +198,87 @@ describe('in the news today', () => {
         expect(at('https://apnews.com/article/taiwan-new-year-aa20009cd3acf4046fdb10996effae67')).toBe(0);
         expect(at('https://other.com/article/taiwan-new-year-fa20009cd3acf4046fdb10996effae67')).toBe(0);
     });
-    it('is looked up once an hour for everyone, for free', async () => {
+    const titles = (list: any) => list.items.map((i: any) => i.title);
+    const list = async () => (await call('GET', '/api/news/today')).body;
+    const admin = (path: string, body: any = {}, who = boss) => call('POST', `/api/admin/news/today/${path}`, who, body);
+    const aged = (hours: number) => sql(`UPDATE news_today SET made_at = NOW() - INTERVAL '${hours} hours', asked_at = NOW() - INTERVAL '${hours} hours'`);
+    const daily = (secret?: string) => call('GET', '/api/news/daily', secret ? { Authorization: `Bearer ${secret}` } : {});
+    const SECRET = 'a-long-enough-secret';
+
+    it('is looked up once for everyone, for free, and lasts until the next morning', async () => {
         const before = await tokens();
-        expect((await call('GET', '/api/news/today')).body).toMatchObject({ on: true, items: [], old: true });
+        expect(await list()).toMatchObject({ on: true, items: [], old: true });
         answers.push(today);
         expect((await call('POST', '/api/ai/news-today', ana)).body.items).toHaveLength(3);
+        await aged(24);
         expect((await call('POST', '/api/ai/news-today', ben)).body.items).toHaveLength(3);
         expect(asked).toHaveLength(1);
-        expect((await call('GET', '/api/news/today')).body).toMatchObject({ old: false });
+        expect(await list()).toMatchObject({ old: false });
         expect(await tokens()).toBe(before);
+        await aged(26);
+        expect(await list()).toMatchObject({ old: true });
+        await aged(31);
+        expect((await list()).items).toEqual([]);
+    });
+
+    it('is made every morning, and only for the one who knows the secret', async () => {
+        expect((await daily()).status).toBe(401);
+        vi.stubEnv('CRON_SECRET', SECRET);
+        expect([(await daily()).status, (await daily('something-else-entirely')).status]).toEqual([401, 401]);
+        expect(asked).toHaveLength(0);
+        await aged(23);
+        answers.push({ stories: today.stories.map(s => ({ ...s, title: `New ${s.title}` })) });
+        expect((await daily(SECRET)).body).toEqual({ result: 'done' });
+        expect(titles(await list())).toEqual(['New One', 'New Two', 'New Three']);
+        expect((await daily(SECRET)).body).toEqual({ result: 'not-now' });
+        await aged(23);
+        answers.push({ stories: [] });
+        expect((await daily(SECRET)).body).toEqual({ result: 'too-few' });
+        expect((await list()).items).toHaveLength(3);
+    });
+
+    it('can be refreshed by an admin at any time, but not twice at once', async () => {
+        for (const path of ['refresh', 'add', 'remove']) expect((await admin(path, { topic: 'x y z', title: 'New One' }, ana)).status).toBe(403);
+        await aged(1);
+        answers.push(today);
+        expect(titles((await admin('refresh')).body.today)).toEqual(['One', 'Two', 'Three']);
+        expect((await admin('refresh')).body.error).toContain('already');
+        await aged(1);
+        answers.push({ stories: [] });
+        expect((await admin('refresh')).body.error).toContain('last list stays');
+        expect(asked).toHaveLength(2);
+    });
+
+    it('takes a story from an admin, on top for a day, whatever the morning brings', async () => {
+        const story = { refuse: 'no', title: 'Breaking', about: 'Just in', serious: false, sources: today.stories[0].sources };
+        answers.push(story);
+        const { body } = await admin('add', { topic: 'https://apnews.com/article/8c0870b9549ec039' });
+        expect(body.today.items[0]).toMatchObject({ title: 'Breaking', added: expect.any(Number) });
+        await aged(1);
+        answers.push(today);
+        await admin('refresh');
+        const shown = await list();
+        expect(titles(shown)).toEqual(['Breaking', 'One', 'Two', 'Three']);
+        expect(shown.items[0]).not.toHaveProperty('added');
+        await aged(31);
+        expect(titles(await list())).toEqual(['Breaking']);
+        await sql(`UPDATE news_added SET created_at = NOW() - INTERVAL '25 hours'`);
+        expect(titles(await list())).toEqual([]);
+        await aged(1);
+    });
+
+    it('turns down a story that is off limits, closed or nowhere to be found', async () => {
+        const none = { title: '', about: '', serious: false, sources: [] };
+        answers.push({ ...none, refuse: 'harm' }, { ...none, refuse: 'no', title: 'Made up', sources: [{ url: 'https://apnews.com/article/invented-by-the-writer', name: 'AP' }] });
+        expect([(await admin('add', { topic: 'the war' })).status, (await admin('add', { topic: 'made up' })).status, (await admin('add', { topic: 'the flat earth' })).status]).toEqual([422, 422, 422]);
+        expect(asked).toHaveLength(2);
+        expect(titles(await list())).toEqual(['One', 'Two', 'Three']);
+    });
+
+    it('loses what an admin takes off', async () => {
+        expect(titles((await admin('remove', { title: 'Two' })).body.today)).toEqual(['One', 'Three']);
+        for (const title of ['One', 'Three']) await admin('remove', { title });
+        expect((await list()).items).toEqual([]);
     });
 
     it('is off on the live site until the owner turns it on', async () => {

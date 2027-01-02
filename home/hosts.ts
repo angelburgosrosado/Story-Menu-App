@@ -5,11 +5,11 @@ export const HOSTS_SHOWN: Host[] = [
     { id: 'mateo', name: 'Mateo', alt: 'a news presenter with a trimmed beard and a charcoal suit' },
     { id: 'june', name: 'June', alt: 'a reporter with a black bob and a green coat, holding a microphone' },
 ];
-/** What the opening shows until today's list is there (MOCK-UP: real headlines of January 2, 2027, by hand) */
 export interface Headline { title: string; source: string }
-export const HEADLINES: Headline[] = [
-    { title: 'What is La Niña? All you need to know about El Niño’s cool counterpart in 2027', source: 'Euronews' },
-    { title: 'Space 2027: Missions, technologies and trends to watch', source: 'Euronews' },
-    { title: 'Seven of the biggest sporting events worth travelling for in 2027', source: 'Euronews' },
-    { title: 'Ryanair launches 180 new flight routes for 2027', source: 'Euronews' },
+/** Ideas for when there is no list of today */
+export const IDEAS: Headline[] = [
+    { title: 'What the James Webb telescope found lately', source: 'Space' },
+    { title: 'The next total solar eclipse', source: 'Science' },
+    { title: 'The newest species scientists have named', source: 'Nature' },
+    { title: 'The latest world records in sport', source: 'Sport' },
 ];

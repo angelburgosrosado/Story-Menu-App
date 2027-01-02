@@ -22,7 +22,7 @@ const tokens = (n: number) => `${n} ${n === 1 ? 'token' : 'tokens'}`;
 
 // ── Pick a story ────────────────────────────────────────────────────────────
 
-/** Whether news shorts are switched on, and what is in the news. The list is made once an hour for everyone, when somebody who is signed in wants it. */
+/** Whether news shorts are switched on, and what is in the news. The list is made every morning for everyone. When that failed, somebody who is signed in gets a new one made. */
 export const useToday = (account: Account | null, wanted: boolean): { today: Today | null; loading: boolean } => {
     const [today, setToday] = useState<Today | null>(null);
     const [loading, setLoading] = useState(false);

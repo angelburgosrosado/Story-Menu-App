@@ -7,6 +7,14 @@
       "includeFiles": "api/{server.cjs,page.html}"
     }
   },
+  "schedules": {
+    "news-of-the-day": {
+      "schedule": "0 6 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/news/daily",
+      "requestMethod": "GET"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",

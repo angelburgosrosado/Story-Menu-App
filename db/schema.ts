@@ -640,6 +640,12 @@ CREATE TABLE IF NOT EXISTS news_today (
     made_at TIMESTAMPTZ,
     asked_at TIMESTAMPTZ
 );
+-- Stories an admin put on that list. They stay for a day.
+CREATE TABLE IF NOT EXISTS news_added (
+    id SERIAL PRIMARY KEY,
+    item JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 CREATE TABLE IF NOT EXISTS news_pieces (
     id UUID PRIMARY KEY,
     owner_email VARCHAR(255) NOT NULL,

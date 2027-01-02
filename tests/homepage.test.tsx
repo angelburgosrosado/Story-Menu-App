@@ -14,6 +14,29 @@ import { ART_STYLES } from '../studio/story';
 beforeEach(() => sessionStorage.clear());
 afterEach(cleanup);
 
+describe('the news side', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const open = (answer: () => Promise<any>) => {
+        vi.stubGlobal('fetch', vi.fn(answer));
+        render(<Home signedIn onNavigate={vi.fn()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Explain the news' }));
+    };
+    it('shows today’s list and starts the story they pick', async () => {
+        const items = ['A comet is back', 'A new record'].map(title => ({ title, about: '', serious: false, sources: [{ url: 'https://a.example/1', name: 'The Paper' }] }));
+        open(async () => ({ ok: true, json: async () => ({ on: true, items }) }));
+        fireEvent.click(await screen.findByRole('button', { name: /A new record/ }));
+        expect(screen.getByText('In the news today')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Start this news short' }));
+        expect(takeIdea()).toMatchObject({ premise: 'A new record', format: 'news' });
+    });
+    it('offers ideas, and doesn’t call them today’s, when there is no list', async () => {
+        open(async () => { throw new Error('offline'); });
+        expect(await screen.findByText('Ideas to start with')).toBeTruthy();
+        expect(screen.queryByText('In the news today')).toBeNull();
+        expect(screen.queryByText('Today')).toBeNull();
+    });
+});
+
 describe('an idea from the homepage', () => {
     it('waits through signing up, then goes to the Studio once', () => {
         const go = vi.fn();

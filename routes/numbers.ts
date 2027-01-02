@@ -9,9 +9,9 @@ import { VISIT_PAGES } from '../visitPages';
 
 /** The owner's days, so that "today" means today in Florida */
 const ZONE = 'America/New_York';
-const localDay = (column: string) => `(${column} AT TIME ZONE '${ZONE}')::date`;
+export const localDay = (column: string) => `(${column} AT TIME ZONE '${ZONE}')::date`;
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|monitor|curl|python|^$/i;
-const RANGES = [7, 30, 90];
+export const RANGES = [7, 30, 90];
 
 const addTo = (what: string) => getDbPool()!.query(
     `INSERT INTO daily_counts AS c (day, what, total) VALUES (${localDay('NOW()')}, $1, 1) ON CONFLICT (day, what) DO UPDATE SET total = c.total + 1`, [what]);

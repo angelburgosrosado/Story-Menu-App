@@ -19,7 +19,8 @@ export async function getSavedSetting(key: string): Promise<string> {
 }
 
 /** ADMIN_EMAIL names the first admins, before anyone has been given the role in the database. */
-export const isBootstrapAdmin = (email: string) => emailList(process.env.ADMIN_EMAIL).includes(email.toLowerCase());
+export const bootstrapAdmins = () => emailList(process.env.ADMIN_EMAIL);
+export const isBootstrapAdmin = (email: string) => bootstrapAdmins().includes(email.toLowerCase());
 
 /** The role on someone's account, or null when they have no account. */
 export async function getRole(email: string): Promise<string | null> {
@@ -52,6 +53,12 @@ export async function getLimit(key: string, fallback: number): Promise<number> {
 /** What today's free tokens may cost us, in dollars, over all accounts that never paid. */
 const FREE_DAILY_LIMIT_USD = 10;
 const FREE_TOKENS_SPENT = 'free-tokens';
+const freeLimit = async () => freeTokensFor(await getLimit('free_daily_limit_usd', FREE_DAILY_LIMIT_USD));
+/** How much of today's free tokens is used. The day is the one in UTC. */
+export async function freeTokensToday(pool: DbPool): Promise<{ used: number; limit: number }> {
+    const { rows } = await pool.query(`SELECT total FROM daily_counts WHERE day = ${TODAY} AND what = $1`, [FREE_TOKENS_SPENT]);
+    return { used: rows[0]?.total || 0, limit: await freeLimit() };
+}
 
 /** Today's free tokens are used up. The person keeps theirs and can go on tomorrow. */
 export class DailyLimitReached extends Error {
@@ -60,40 +67,47 @@ export class DailyLimitReached extends Error {
 
 /** The account, and whether any payment of theirs still stands. Tokens an admin gave count as paid for. */
 const findAccount = async (pool: DbPool, email: string) => (await pool.query(
-    `SELECT u.id, u.tokens, u.free_tokens_at, u.given_at IS NOT NULL OR EXISTS (SELECT 1 FROM redeemed_payments p WHERE LOWER(p.email) = LOWER(u.email) AND p.reversed_at IS NULL) AS paid
-     FROM users u WHERE LOWER(u.email) = LOWER($1)`, [email])).rows[0];
+    `SELECT u.id, u.tokens, u.free_tokens_at, u.given_at IS NOT NULL OR b.bought AS paid, b.bought
+     FROM users u CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM redeemed_payments p WHERE LOWER(p.email) = LOWER(u.email) AND p.reversed_at IS NULL) AS bought) b
+     WHERE LOWER(u.email) = LOWER($1)`, [email])).rows[0];
 const uncountFree = (pool: DbPool, tokens: number) =>
     pool.query(`UPDATE daily_counts SET total = GREATEST(0, total - $2) WHERE day = ${TODAY} AND what = $1`, [FREE_TOKENS_SPENT, tokens]);
 
 /**
  * Takes tokens in one step, so two requests at once can never spend the same ones. False when there are too few.
  * Accounts that never paid share a daily limit; past it this throws DailyLimitReached.
+ * `what` is the address of the job, for the admin pages.
  */
-export async function spendTokens(email: string, amount: number, mayOverdraw = false): Promise<boolean> {
+export async function spendTokens(email: string, amount: number, mayOverdraw = false, what = ''): Promise<boolean> {
     const pool = getDbPool();
     if (!pool || !email) return false;
     const tokens = Math.ceil(amount);
     const account = await findAccount(pool, email);
     if (!account || (account.tokens < tokens && !mayOverdraw)) return false;
+    // Tokens an admin gave wait until the address is confirmed, so that nobody else can sign up with it and use them
+    if (!account.free_tokens_at && !account.bought && !mayOverdraw) return false;
     const limited = !account.paid && !mayOverdraw;
-    if (limited && !(await countToday(FREE_TOKENS_SPENT, tokens, freeTokensFor(await getLimit('free_daily_limit_usd', FREE_DAILY_LIMIT_USD))))) {
+    if (limited && !(await countToday(FREE_TOKENS_SPENT, tokens, await freeLimit()))) {
         console.warn('[tokens] The daily limit for free tokens is reached. FREE_DAILY_LIMIT_USD changes it.');
         throw new DailyLimitReached();
     }
     const { rowCount } = await pool.query(
-        'UPDATE users SET tokens = tokens - $2 WHERE id = $1 AND (tokens >= $2 OR $3)',
-        [account.id, tokens, mayOverdraw]
+        `WITH taken AS (UPDATE users SET tokens = tokens - $2::int WHERE id = $1 AND (tokens >= $2::int OR $3::boolean) RETURNING id)
+         INSERT INTO token_log (user_id, what, tokens) SELECT id, $4, $2::int FROM taken`,
+        [account.id, tokens, mayOverdraw, what]
     );
     if (!rowCount && limited) await uncountFree(pool, tokens);
     return rowCount > 0;
 }
 
 /** Returns tokens for a job that failed. */
-export async function refundTokens(email: string, amount: number): Promise<boolean> {
+export async function refundTokens(email: string, amount: number, what = ''): Promise<boolean> {
     const pool = getDbPool();
     if (!pool || !email) return false;
     const tokens = Math.ceil(amount);
-    const { rowCount } = await pool.query('UPDATE users SET tokens = tokens + $2 WHERE LOWER(email) = LOWER($1)', [email, tokens]);
+    const { rowCount } = await pool.query(
+        `WITH returned AS (UPDATE users SET tokens = tokens + $2::int WHERE LOWER(email) = LOWER($1) RETURNING id)
+         INSERT INTO token_log (user_id, what, tokens) SELECT id, $3, -$2::int FROM returned`, [email, tokens, what]);
     if (rowCount && !(await findAccount(pool, email))?.paid) await uncountFree(pool, tokens);
     return rowCount > 0;
 }

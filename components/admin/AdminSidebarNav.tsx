@@ -1,14 +1,18 @@
 import React from 'react';
 import { 
     Shield, Activity, Users, DollarSign, Layers, Globe, 
-    AlertTriangle, CreditCard, Layout, Cpu, TrendingUp, Key, Terminal, X, Play 
+    AlertTriangle, CreditCard, Layout, Cpu, TrendingUp, Key, Terminal, X, Play, LayoutDashboard 
 } from 'lucide-react';
+
+import { accountLink } from './parts';
 
 interface AdminSidebarNavProps {
     activeTab: string;
     setActiveTab: (tab: any) => void;
     flagsCount: number;
     authEmail: string;
+    /** False for someone here with only an admin password */
+    hasAccount: boolean;
     onSignOut: () => void;
 }
 
@@ -17,6 +21,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
     setActiveTab,
     flagsCount,
     authEmail,
+    hasAccount,
     onSignOut
 }) => {
     const NavItem = ({
@@ -63,39 +68,27 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto py-6 space-y-1">
-                <div className="px-6 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
-                    Core Engine
-                </div>
-                <NavItem tab="dashboard" icon={Activity} label="Visitors & problems" />
+                <div className="px-6 mb-2 text-xs font-bold text-slate-400">Your site</div>
+                <NavItem tab="overview" icon={LayoutDashboard} label="Overview" />
                 <NavItem tab="memberships" icon={Users} label="Accounts" />
-                <NavItem tab="plans" icon={DollarSign} label="Subscription Plans" />
+                <NavItem tab="usage" icon={TrendingUp} label="Token use" />
+                <NavItem tab="dashboard" icon={Activity} label="Visitors & problems" />
+                <NavItem tab="administrators" icon={Key} label="Admins" />
+
+                <div className="px-6 pt-6 mb-2 text-xs font-bold text-slate-400">Content</div>
+                <NavItem tab="moderation" icon={AlertTriangle} label="Moderation Queue" alertCount={flagsCount} />
+                <NavItem tab="global_characters" icon={Users} label="Global Characters" />
                 <NavItem tab="categories" icon={Layers} label="Taxonomy" />
                 <NavItem tab="languages" icon={Globe} label="Languages & Glossary" />
-                <NavItem
-                    tab="moderation"
-                    icon={AlertTriangle}
-                    label="Moderation Queue"
-                    alertCount={flagsCount}
-                />
-                <NavItem
-                    tab="global_characters"
-                    icon={Users}
-                    label="Global Characters"
-                />
-                <NavItem tab="logs" icon={Activity} label="Webhook & Errors" />
 
-                <div className="px-6 mt-8 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
-                    System Configurations
-                </div>
+                <div className="px-6 pt-6 mb-2 text-xs font-bold text-slate-400">Settings</div>
+                <NavItem tab="plans" icon={DollarSign} label="Subscription Plans" />
                 <NavItem tab="integrations" icon={CreditCard} label="Payment APIs" />
-                <NavItem tab="features" icon={Layout} label="GUI Toggles" />
                 <NavItem tab="ai_config" icon={Cpu} label="AI Settings" />
-                <NavItem tab="ai_costs" icon={TrendingUp} label="AI Cost Analytics" />
-                <NavItem tab="administrators" icon={Key} label="Administrators" />
+                <NavItem tab="features" icon={Layout} label="GUI Toggles" />
 
-                <div className="px-6 mt-8 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-600">
-                    Developer & Testing
-                </div>
+                <div className="px-6 pt-6 mb-2 text-xs font-bold text-slate-400">Checks and testing</div>
+                <NavItem tab="logs" icon={Terminal} label="Webhook & Errors" />
                 <NavItem tab="diagnostics" icon={Terminal} label="System Diagnostics" />
                 <NavItem tab="rate_limits" icon={Activity} label="Rate Limits" />
                 <NavItem tab="ai_sandbox" icon={Play} label="Prompt Sandbox" />
@@ -112,9 +105,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                         <div className="text-xs font-bold text-slate-300 truncate">
                             {authEmail}
                         </div>
-                        <div className="text-[10px] text-slate-500 uppercase">
-                            Super Admin
-                        </div>
+                        {hasAccount && <a href={accountLink(authEmail)} className="text-xs text-slate-400 underline hover:text-white">Your account</a>}
                     </div>
                 </div>
                 <div className="flex gap-2 md:flex-col">
@@ -122,13 +113,13 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
                         onClick={() => (window.location.href = "/")}
                         className="w-full bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-400 hover:text-indigo-300 py-2 rounded-lg text-xs font-bold border border-indigo-500/30 transition-all flex items-center justify-center gap-2"
                     >
-                        <Globe size={14} /> LIVE APP / DASHBOARD
+                        <Globe size={14} /> Open the site
                     </button>
                     <button
                         onClick={() => onSignOut()}
                         className="w-full bg-slate-800 hover:bg-red-500/10 text-slate-300 hover:text-red-400 py-2 rounded-lg text-xs font-bold border border-slate-700 hover:border-red-500/30 transition-all flex items-center justify-center gap-2"
                     >
-                        <X size={14} /> TERMINATE SESSION
+                        <X size={14} /> Sign out
                     </button>
                 </div>
             </div>

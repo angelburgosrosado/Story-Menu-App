@@ -1,6 +1,6 @@
-/** The first admin page: how the site is doing each day, and what broke. */
+/** How the site is doing each day, and what broke. */
 import React, { useEffect, useState } from 'react';
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Card, DayBars, Ranges, shortDay, when } from './parts';
 
 interface Day { day: string; visits: number; signups: number; comics: number; purchases: number }
 interface Problem { id: number; what: string; where: string; fromBrowser: boolean; times: number; firstAt: string; lastAt: string; emailed: boolean }
@@ -17,18 +17,6 @@ const PAGES: Record<string, string> = {
     home: 'Homepage', pricing: 'Prices', studio: 'Studio', read: 'Shared comics', signup: 'Sign up', login: 'Sign in', forgot: 'Forgot password',
     reset: 'New password', privacy: 'Privacy', terms: 'Terms', cookies: 'Cookies', dmca: 'Copyright',
 };
-/** Noon keeps the date the same in every time zone */
-const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-const when = (time: string) => new Date(time).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-
-/** A round, even top for a chart, so that its middle line is a whole number too */
-const topOf = (days: Day[], key: Count) => {
-    const most = Math.max(4, ...days.map(d => d[key]));
-    const unit = 10 ** Math.floor(Math.log10(most));
-    return [2, 4, 6, 8, 10].map(n => n * unit).find(top => top >= most && top % 2 === 0)!;
-};
-
-const Card: React.FC<{ children: React.ReactNode }> = ({ children }) => <section className="rounded-2xl border border-slate-200 bg-white p-5">{children}</section>;
 
 export const AdminNumbersView: React.FC = () => {
     const [range, setRange] = useState(30);
@@ -52,12 +40,7 @@ export const AdminNumbersView: React.FC = () => {
     return (
         <div className="space-y-6 bg-slate-50 p-3 md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex gap-2" role="group" aria-label="Days to show">
-                    {[7, 30, 90].map(n => (
-                        <button key={n} onClick={() => setRange(n)} aria-pressed={range === n}
-                            className={`rounded-lg border px-3 py-2 text-sm font-semibold ${range === n ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>Last {n} days</button>
-                    ))}
-                </div>
+                <Ranges range={range} setRange={setRange} />
                 <p className="text-xs text-slate-600">{countingSince ? `Visits are counted since ${shortDay(countingSince)}.` : 'No visits counted yet.'} Days are in Florida time.</p>
             </div>
 
@@ -70,16 +53,7 @@ export const AdminNumbersView: React.FC = () => {
                             <span className="text-sm text-slate-600">{today[key].toLocaleString()} today</span>
                         </p>
                         <p className="text-xs text-slate-600">{note}</p>
-                        <div className="mt-3 h-32" aria-hidden="true">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={days} margin={{ top: 4, right: 22, left: 0, bottom: 0 }} barCategoryGap={2}>
-                                    <XAxis dataKey="day" tickFormatter={shortDay} tick={{ fill: '#475569', fontSize: 11 }} tickLine={false} axisLine={{ stroke: '#cbd5e1' }} minTickGap={40} />
-                                    <YAxis allowDecimals={false} width={36} tick={{ fill: '#475569', fontSize: 11 }} tickLine={false} axisLine={false} domain={[0, topOf(days, key)]} ticks={[0, topOf(days, key) / 2, topOf(days, key)]} />
-                                    <Tooltip cursor={{ fill: '#f1f5f9' }} labelFormatter={day => shortDay(String(day))} formatter={value => [String(value), label]} />
-                                    <Bar dataKey={key} fill="#257de0" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
+                        <DayBars bars={days.map(d => ({ day: d.day, n: d[key] }))} label={label} />
                     </Card>
                 ))}
             </div>

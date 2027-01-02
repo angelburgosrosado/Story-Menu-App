@@ -36,6 +36,7 @@ const MESSAGES: Record<string, string> = {
     INVALID_OTP: 'That code is not right. Check it, or send a new one.',
     OTP_EXPIRED: 'That code has expired. Send a new one.',
     TOO_MANY_ATTEMPTS: 'That code was tried too often. Send a new one.',
+    BANNED_USER: 'This account is blocked. Write to admin@story.menu if you think that is a mistake.',
     INVALID_TOKEN: 'That reset link has expired or was already used. Ask for a new one.',
 };
 

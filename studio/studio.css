@@ -168,12 +168,11 @@
 .studio :is(.facts, .confirm-facts) input { flex: none; width: 26px; height: 26px; margin: 0; accent-color: var(--blue); }
 .studio .confirm-facts { align-items: center; min-height: 44px; font-weight: 700; }
 .studio .facts > li > :not(label) { margin-inline-start: 40px; }
-.studio .facts > li > .main-fact + .sources { margin-inline-start: 0; }
 .studio .main-fact { padding: 2px 8px; border-radius: 4px; background: var(--raised); font-size: 15px; font-weight: 700; }
 .studio .facts .doubt { flex: 1 0 100%; margin-block: 4px; margin-inline-end: 0; }
 .studio .facts p.doubt { flex-basis: calc(100% - 40px); }
 .studio .doubt { padding: 6px 10px; border-radius: 4px; background: var(--note); font-weight: 600; font-size: 15px; line-height: 1.35; }
-.studio .facts .sources { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.studio .facts .sources { flex: 1 0 calc(100% - 40px); display: flex; flex-wrap: wrap; gap: 0 18px; }
 .studio .facts .sources a { display: inline-flex; align-items: center; min-height: 44px; color: var(--blue); font-weight: 600; text-decoration: underline; }
 .studio .looking { display: flex; flex-direction: column; gap: 14px; }
 .studio .looking i { height: 52px; border-radius: 4px; background: var(--raised); }

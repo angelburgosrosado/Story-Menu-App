@@ -29,7 +29,7 @@ export interface NewsCards {
 }
 export const CARD_PARTS: (keyof NewsCards)[] = ['hook', 'big', 'what', 'why', 'close'];
 /** How many letters fit on a card */
-export const CARD_ROOM: Record<keyof NewsCards, number> = { hook: 80, big: 16, what: 190, why: 230, close: 130 };
+export const CARD_ROOM: Record<keyof NewsCards, number> = { hook: 80, big: 16, what: 150, why: 170, close: 110 };
 
 /** What the creator and the server see of a story that was looked up */
 export interface FoundFacts { topic: string; headline: string; serious: boolean; facts: NewsFact[]; checkedAt: string }

@@ -102999,7 +102999,7 @@ var publicCredit = (credit) => {
 
 // newsFacts.ts
 var CARD_PARTS = ["hook", "big", "what", "why", "close"];
-var CARD_ROOM = { hook: 80, big: 16, what: 190, why: 230, close: 130 };
+var CARD_ROOM = { hook: 80, big: 16, what: 150, why: 170, close: 110 };
 var publicFacts = (facts) => facts.map((f) => ({ text: f.text, sources: f.sources }));
 var FRESH_HOURS = 24;
 var isFresh = (checkedAt, now = Date.now()) => now - Date.parse(checkedAt) < FRESH_HOURS * 36e5;

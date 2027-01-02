@@ -21,10 +21,13 @@ export const AI_MODELS = {
     'eleven_flash_v2_5': { type: 'audio', costUsd: 0.01 }, // estimate: ElevenLabs bills by character
 };
 
+/** OpenAI's price for one web search, on top of the words (read 2027-01-02: $10 per 1,000) */
+export const SEARCH_COST_USD = 0.01;
+
 /** What one request cost us in USD, about. Writing is priced per 1,000 tokens, pictures and speech per piece. */
-export const costOf = (modelId: string, { tokensIn, tokensOut }: { tokensIn: number; tokensOut: number }): number => {
+export const costOf = (modelId: string, { tokensIn, tokensOut, searches = 0 }: { tokensIn: number; tokensOut: number; searches?: number }): number => {
     const model = AI_MODELS[modelId as keyof typeof AI_MODELS];
-    return model && model.type !== 'text' ? model.costUsd : ((tokensIn + tokensOut) / 1000) * (model?.costUsd || 0.00015);
+    return model && model.type !== 'text' ? model.costUsd : ((tokensIn + tokensOut) / 1000) * (model?.costUsd || 0.00015) + searches * SEARCH_COST_USD;
 };
 
 /**

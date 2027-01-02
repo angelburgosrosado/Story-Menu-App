@@ -5,7 +5,9 @@
  */
 import { Router, RequestHandler } from 'express';
 import crypto from 'crypto';
+import type { PublicNews } from '../newsFacts';
 import { publicStory } from '../studio/story';
+import type { PublicStory } from '../studio/types';
 import { previewImage, previewPicture } from './readingPage';
 
 export interface Queryable { query: (sql: string, params?: any[]) => Promise<{ rows: any[]; rowCount: number | null }> }
@@ -51,14 +53,22 @@ export const STORIES_SCHEMA = `
 const isUuid = (value: unknown): value is string => typeof value === 'string' && UUID.test(value);
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : '';
 
-const publicFileIds = (story: any) => {
-    const { panels, front, back } = publicStory(story);
+const publicFileIds = ({ panels, front, back }: PublicStory) => {
     return new Set([...panels.flatMap(p => [p.picture, p.narration]), front?.picture, back?.picture].filter(Boolean));
 };
 
-/** The comic behind a reading link, while that link is on */
-export const findShared = async (db: Queryable, token: string): Promise<{ id: string; story: any } | undefined> =>
-    TOKEN.test(token) ? (await db.query('SELECT id, story FROM comics WHERE share_token = $1', [token])).rows[0] : undefined;
+/** What a news short may show: the cards that passed the check on the server, never what the browser sent. Nothing once it was taken down. */
+const approvedNews = async (db: Queryable, id: string): Promise<Omit<PublicNews, 'host'> | undefined> =>
+    (await db.query('SELECT p.approved FROM news_pieces p JOIN comics c ON c.id = p.id AND c.owner_email = p.owner_email WHERE p.id = $1 AND NOT p.removed', [id])).rows[0]?.approved || undefined;
+/** What a reading link shows, while that link is on */
+export const findShared = async (db: Queryable, token: string): Promise<{ id: string; story: PublicStory } | undefined> => {
+    const comic = TOKEN.test(token) && (await db.query('SELECT id, story FROM comics WHERE share_token = $1', [token])).rows[0];
+    if (!comic) return undefined;
+    const story = publicStory(comic.story);
+    if (comic.story.format !== 'news') return { id: comic.id, story };
+    const news = await approvedNews(db, comic.id);
+    return news && { id: comic.id, story: { ...story, title: news.cards.hook, news: { ...news, host: story.news?.host || '' } } };
+};
 
 export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Queryable | null; requireUser: RequestHandler }): Router => {
     const router = Router();
@@ -100,7 +110,7 @@ export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Q
     router.get('/shared/:token', withDb(async (db, req, res) => {
         res.set('X-Robots-Tag', 'noindex');
         const comic = await findShared(db, req.params.token);
-        return comic ? res.json(publicStory(comic.story)) : notFound(res);
+        return comic ? res.json(comic.story) : notFound(res);
     }));
 
     router.get('/shared/:token/files/:fileId', withDb(async (db, req, res) => {
@@ -115,7 +125,7 @@ export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Q
     router.get('/shared/:token/preview.jpg', withDb(async (db, req, res) => {
         res.set('X-Robots-Tag', 'noindex');
         const comic = await findShared(db, req.params.token);
-        const picture = comic && previewPicture(publicStory(comic.story));
+        const picture = comic && previewPicture(comic.story);
         if (!picture) return notFound(res);
         const { rows: [file] } = await db.query('SELECT mime_type, bytes FROM comic_files WHERE comic_id = $1 AND id = $2', [comic.id, picture]);
         if (!file) return notFound(res);
@@ -184,7 +194,9 @@ export const createStoriesRouter = ({ getPool, requireUser }: { getPool: () => Q
 
     router.delete('/:id', withDb(async (db, req, res) => {
         const { rowCount } = await db.query('DELETE FROM comics WHERE id = $1 AND owner_email = $2', [req.params.id, owner(req)]);
-        return rowCount ? res.json({ deleted: true }) : notFound(res);
+        if (!rowCount) return notFound(res);
+        await db.query('DELETE FROM news_pieces WHERE id = $1 AND owner_email = $2', [req.params.id, owner(req)]);
+        return res.json({ deleted: true });
     }));
 
     router.put('/:id/share', withDb(async (db, req, res) => {

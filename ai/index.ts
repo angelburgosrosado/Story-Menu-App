@@ -16,6 +16,8 @@ export interface Choice {
     provider?: unknown;
     /** True when a photo of someone under 18 is part of the request */
     containsMinors?: boolean;
+    /** The writer has to look things up on the web */
+    search?: boolean;
 }
 
 /** Google's terms bar apps that under-18s are likely to use, so the live site only uses it once the owner says the site is 18+. */
@@ -32,8 +34,8 @@ export const isReady = (id: string, capability: Capability, ctx: CallContext = {
 
 const JOB: Record<Capability, string> = { text: 'writing', image: 'drawing', speech: 'reading aloud' };
 
-export const chooseProvider = (capability: Capability, { provider: requested, containsMinors }: Choice, ctx: CallContext = {}): AiProvider => {
-    const usable = PROVIDERS.filter(p => can(p, capability) && isConfigured(p, ctx));
+export const chooseProvider = (capability: Capability, { provider: requested, containsMinors, search }: Choice, ctx: CallContext = {}): AiProvider => {
+    const usable = PROVIDERS.filter(p => can(p, capability) && isConfigured(p, ctx) && (!search || p.searches));
 
     if (requested) {
         const isOldName = typeof requested === 'string' && requested in OLD_NAMES;
@@ -66,17 +68,17 @@ const checkWords = (text: string) => {
 
 const describe = (provider: AiProvider, capability: Capability, ctx: CallContext) => ({ provider: provider.id, model: provider.model(capability, ctx) });
 
-export const writeText = async (request: TextRequest, choice: Choice = {}, ctx: CallContext = {}): Promise<Result & { text: string }> => {
-    const provider = chooseProvider('text', choice, ctx);
+export const writeText = async (request: TextRequest, choice: Choice = {}, ctx: CallContext = {}): Promise<Result & { text: string; seen?: string[] }> => {
+    const provider = chooseProvider('text', { ...choice, search: !!request.search }, ctx);
     checkWords(request.prompt);
-    const { text, usage } = await provider.write!(request, ctx);
-    return { text: text.trim(), usage, ...describe(provider, 'text', ctx) };
+    const { text, usage, seen } = await provider.write!(request, ctx);
+    return { text: text.trim(), usage, ...(seen && { seen }), ...describe(provider, 'text', ctx) };
 };
 
 export const parseJson = (text: string): any => JSON.parse(text.replace(/```(?:json)?/gi, '').trim());
 
 /** Same as writeText, for answers that must fit a JSON Schema. */
-export const writeJson = async <T>(request: TextRequest & { schema: Record<string, any> }, choice: Choice = {}, ctx: CallContext = {}): Promise<Result & { value: T }> => {
+export const writeJson = async <T>(request: TextRequest & { schema: Record<string, any> }, choice: Choice = {}, ctx: CallContext = {}): Promise<Result & { value: T; seen?: string[] }> => {
     const { text, ...rest } = await writeText(request, choice, ctx);
     try {
         return { value: parseJson(text), ...rest };

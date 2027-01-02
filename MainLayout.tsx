@@ -7,6 +7,7 @@ import { ForgotPasswordPage, ResetPasswordPage } from './PasswordResetPages';
 import { useTranslation } from 'react-i18next';
 import { Helmet } from 'react-helmet-async';
 import { SiteShell } from './SiteShell';
+import { keepIdea, MAKE_NEWS } from './homeIdea';
 import { lazyPage } from './lazyPage';
 import { cameBack } from './studio/billing';
 import { countPage } from './visits';
@@ -25,10 +26,17 @@ const DMCA = lazyPage(() => import('./LegalPages').then(m => m.DMCA));
 const ADDRESSED: View[] = ['pricing', 'privacy', 'terms', 'cookies', 'dmca'];
 const viewAtAddress = () => ADDRESSED.find(view => window.location.pathname.replace(/\/+$/, '') === `/${view}`);
 
+const wantsNews = window.location.pathname.replace(/\/+$/, '') === MAKE_NEWS;
+if (wantsNews) {
+    keepIdea({ format: 'news' });
+    window.history.replaceState(window.history.state, '', '/');
+}
+const firstView = () => viewAfterSignIn() || (cameBack ? 'studio' : wantsNews ? (localStorage.getItem('infinite_heroes_creator') ? 'studio' : 'signup') : viewAtAddress() || 'home');
+
 // Chooses the screen. Pages outside the Studio share the bar and footer in SiteShell.
 export const MainLayout = () => {
     const { t, i18n } = useTranslation();
-    const [currentView, setCurrentView] = useState<View>((viewAfterSignIn() || (cameBack ? 'studio' : viewAtAddress() || 'home')) as View);
+    const [currentView, setCurrentView] = useState(() => firstView() as View);
     const [forgotEmail, setForgotEmail] = useState('');
     const [passwordChanged, setPasswordChanged] = useState(false);
 

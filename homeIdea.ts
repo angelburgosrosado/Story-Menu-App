@@ -2,8 +2,11 @@ import type { Format } from './studio/story';
 
 /** What someone wrote or picked on the homepage. It waits in this tab until the Studio opens, through signing up if needed. */
 const KEY = 'story_menu_idea';
-const FORMATS: Format[] = ['story', 'picture-book', 'comic'];
+const FORMATS: Format[] = ['story', 'picture-book', 'comic', 'news'];
 export interface HomeIdea { premise?: string; artStyle?: string; format?: Format }
+
+/** Where "Make your own" on a news short leads: a new news short, through signing up if needed */
+export const MAKE_NEWS = '/make-news';
 
 export const keepIdea = (idea: HomeIdea) => {
     try {

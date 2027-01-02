@@ -108,7 +108,7 @@ export const reuseCharacter = (session: Session, character: Character) => sessio
     session.update(s => addCharacter(s, character, file));
 });
 
-const copyPortrait = async (session: Session, person: PublicPerson): Promise<{ file: string; artStyle: string }> => {
+export const copyPortrait = async (session: Session, person: PublicPerson): Promise<{ file: string; artStyle: string }> => {
     const { url, artStyle } = portraitIn(session.story, person);
     const answer = await fetch(url).catch(() => null);
     const picture = answer?.ok ? await answer.blob() : null;

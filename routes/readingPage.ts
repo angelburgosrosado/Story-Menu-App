@@ -4,7 +4,6 @@
  */
 import type { RequestHandler } from 'express';
 import type { PublicStory } from '../studio/types';
-import { publicStory } from '../studio/story';
 import { findShared, Queryable } from './stories';
 
 /** The picture that stands for a comic: its cover, or else its first panel */
@@ -27,7 +26,7 @@ const ABOUT_THE_SITE = [/<title>[^<]*<\/title>/gi, /<meta\s[^>]*(?:name|property
 
 const comicTags = (story: PublicStory, site: string, token: string): string[] => {
     const title = oneLine(story.title, 120) || (story.prose ? 'A story' : 'A comic');
-    const words = oneLine(story.front?.line || '', 200) || oneLine(story.panels.find(p => p.caption.trim())?.caption || '', 200) || oneLine(story.prose?.blocks.find(b => b.kind === 'text')?.text || '', 200) || `Read this ${story.prose ? 'story' : 'comic'} on Story.Menu.`;
+    const words = oneLine(story.news?.cards.what || '', 200) || oneLine(story.front?.line || '', 200) || oneLine(story.panels.find(p => p.caption.trim())?.caption || '', 200) || oneLine(story.prose?.blocks.find(b => b.kind === 'text')?.text || '', 200) || `Read this ${story.prose ? 'story' : 'comic'} on Story.Menu.`;
     const file = previewPicture(story);
     // The picture's id is in its address, so a new cover is not mistaken for the old one
     const picture = file ? `${site}/api/stories/shared/${token}/preview.jpg?v=${encodeURIComponent(file)}` : `${site}/og-image.jpg`;
@@ -61,7 +60,7 @@ export const createReadingPage = ({ getPool, readPage, patience = 4000 }: Option
         const db = getPool();
         const late = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('the database took too long')), patience); });
         const comic = db && await Promise.race([findShared(db, token), late]);
-        if (comic) story = publicStory(comic.story);
+        if (comic) story = comic.story;
     } catch (e: any) {
         console.error('[reading page] opened without a preview:', e.message);
     } finally {

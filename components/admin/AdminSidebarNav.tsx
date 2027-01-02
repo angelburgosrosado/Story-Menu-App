@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
     Shield, Activity, Users, DollarSign, Layers, Globe, 
-    AlertTriangle, CreditCard, Layout, Cpu, TrendingUp, Key, Terminal, X, Play, LayoutDashboard 
+    AlertTriangle, CreditCard, Layout, Cpu, TrendingUp, Key, Terminal, X, Play, LayoutDashboard, Newspaper 
 } from 'lucide-react';
 
 import { accountLink } from './parts';
@@ -77,6 +77,7 @@ export const AdminSidebarNav: React.FC<AdminSidebarNavProps> = ({
 
                 <div className="px-6 pt-6 mb-2 text-xs font-bold text-slate-400">Content</div>
                 <NavItem tab="moderation" icon={AlertTriangle} label="Moderation Queue" alertCount={flagsCount} />
+                <NavItem tab="news" icon={Newspaper} label="News shorts" />
                 <NavItem tab="global_characters" icon={Users} label="Global Characters" />
                 <NavItem tab="categories" icon={Layers} label="Taxonomy" />
                 <NavItem tab="languages" icon={Globe} label="Languages & Glossary" />

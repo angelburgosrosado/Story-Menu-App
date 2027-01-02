@@ -11,6 +11,10 @@ export const socialLinks = (title: string, url: string): [string, string][] => {
     ];
 };
 
+export const SocialLinks: React.FC<{ title: string; url: string; className?: string }> = ({ title, url, className }) => (
+    <>{socialLinks(title, url).map(([name, to]) => <a key={name} className={className} href={to} target="_blank" rel="noopener noreferrer">{name}</a>)}</>
+);
+
 export const ShareLink: React.FC<{ title: string; className?: string }> = ({ title, className }) => {
     const [said, setSaid] = useState('');
     const url = window.location.origin + window.location.pathname;
@@ -26,7 +30,7 @@ export const ShareLink: React.FC<{ title: string; className?: string }> = ({ tit
     return (
         <div className="share-story" lang="en" dir="ltr">
             <button type="button" className={className} aria-live="polite" onClick={() => { void share(); }}>{said || 'Share this story'}</button>
-            <nav aria-label="Share on">{socialLinks(title, url).map(([name, to]) => <a key={name} href={to} target="_blank" rel="noopener noreferrer">{name}</a>)}</nav>
+            <nav aria-label="Share on"><SocialLinks title={title} url={url} /></nav>
         </div>
     );
 };

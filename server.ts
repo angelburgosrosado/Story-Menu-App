@@ -47,6 +47,7 @@ import { asDrawnPeople, checkPeopleRules, realPeopleIn, sceneCheck, withPeopleRu
 import { calculateTokenCost, costOf } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
+import { createNewsRouters } from './routes/news';
 import { createReadingPage } from './routes/readingPage';
 import { createKeptDrawings } from './routes/drawings';
 import { createSandboxRouter } from './routes/admin-sandbox';
@@ -66,7 +67,7 @@ import { GENRES, STYLE_KEYWORDS, ART_STYLES, StartingFormat, CreatorFlow, StoryG
 import { CastMemberBrief, describeCastMember, focusCharacter } from './storyCast';
 import { DEFAULT_CATEGORIES, DEFAULT_FORMATS, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS, DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY, DEFAULT_WORKFLOWS, DEFAULT_VOICES, DEFAULT_SOUNDTRACKS, DEFAULT_NARRATION_WORKFLOWS } from './admin-constants';
 
-import { generalLimiter, aiGenerationLimiter, pictureCheckLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
+import { generalLimiter, aiGenerationLimiter, pictureCheckLimiter, reportLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
 import { securityHeaders, validate, validateImageUpload, geminiSuggestSchema } from './middleware/security';
 import { logger } from './middleware/logger';
 import { errorTracker } from './middleware/errorTracker';
@@ -1061,9 +1062,10 @@ Sitemap: https://storymenu.app/sitemap.xml`
      * Every feature goes through the ./ai connection layer. The /api/gemini addresses are older names for the same routes.
      */
 
-    const logAiUsage = async (email: string, operation: string, modelId: string, { tokensIn, tokensOut }: Usage) => {
+    const logAiUsage = async (email: string, operation: string, modelId: string, usage: Usage) => {
+        const { tokensIn, tokensOut } = usage;
         try {
-            const costUsd = costOf(modelId, { tokensIn, tokensOut });
+            const costUsd = costOf(modelId, usage);
             const pool = getDbPool();
             if (pool) {
                 await pool.query(
@@ -1172,6 +1174,11 @@ Sitemap: https://storymenu.app/sitemap.xml`
     });
 
     app.use('/api/ai', createSandboxRouter({ requireAdmin, limiter: aiGenerationLimiter, aiHandler, chargeFor, logged, aiContext }));
+
+    const newsShorts = createNewsRouters({ getPool: () => getDbPool(), requireUser, limiter: aiGenerationLimiter, reportLimiter, aiHandler, charge, logged, aiContext });
+    app.use('/api/news', newsShorts.news);
+    app.use('/api/ai', newsShorts.ai);
+    app.use('/api/admin', requireAdmin, newsShorts.admin);
 
     const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: (email, tokens) => refundTokens(email, tokens, '/api/ai/image') });
     app.use('/api/ai/drawings', keptDrawings.router(requireUser));

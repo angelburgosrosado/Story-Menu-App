@@ -76,16 +76,17 @@ export function createLibraryRouter({ requireUser, requireAccount, defaultPerson
     /** Everything we hold about the caller (GDPR Art. 20) */
     router.get('/user/export', requireAccount, handle(async (db, req, res) => {
         const mine = async (sql: string, by = req.user.id) => (await db.query(sql, [by])).rows;
-        const [user, projects, characters, drafts, personas, comics, usage, tokens] = await Promise.all([
+        const [user, projects, characters, drafts, personas, comics, news, usage, tokens] = await Promise.all([
             mine('SELECT id, email, display_name, first_name, last_name, phone, company, internal_notes, role, tier, tokens, subscription_id, payment_method, created_at FROM users WHERE id = $1'),
             mine(`SELECT ${PROJECT} FROM projects WHERE user_id = $1`), mine(`SELECT ${CHARACTER} FROM character_vault WHERE user_id = $1`),
             mine(`SELECT ${DRAFT} FROM drafts WHERE user_id = $1`), mine('SELECT * FROM personas WHERE owner_id = $1'),
             mine('SELECT id, title, story, created_at, updated_at FROM comics WHERE owner_email = LOWER($1)', req.user.email),
+            mine('SELECT id, topic, headline, facts, approved, created_at FROM news_pieces WHERE owner_email = LOWER($1)', req.user.email),
             mine('SELECT operation, model, tokens_in, tokens_out, created_at FROM ai_usage_logs WHERE LOWER(user_email) = LOWER($1)', req.user.email),
             mine('SELECT what, tokens, created_at FROM token_log WHERE user_id = $1 ORDER BY id'),
         ]);
         res.setHeader('Content-Disposition', `attachment; filename="story-menu-export-${Date.now()}.json"`);
-        res.json({ email: req.user.email, exportedAt: new Date().toISOString(), collections: { user, projects, characters, drafts: drafts.map(row => row.draft), personas, comics, ai_usage_logs: usage, token_log: tokens } });
+        res.json({ email: req.user.email, exportedAt: new Date().toISOString(), collections: { user, projects, characters, drafts: drafts.map(row => row.draft), personas, comics, news_shorts: news, ai_usage_logs: usage, token_log: tokens } });
     }));
     /** Asks for the account to be deleted (GDPR Art. 17) */
     router.post('/user/delete-request', requireAccount, handle(async (db, req, res) => {

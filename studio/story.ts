@@ -2,6 +2,7 @@
 import { isCartoonOnly, libraryWith, personById, personNamed, portraitFor, PublicPerson, SATIRE_LOOK, SATIRE_STYLE } from '../publicPeople';
 import { publicCredit } from './credit';
 import type { Heads, Spot, Words } from './lettering';
+import { newsOf, passes, publicNews } from './news';
 import type { Area, Block, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicBlock, PublicCover, PublicPanel, PublicProse, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, StoryLength, Time, TitleStyle } from './types';
 
 export const SHOTS: Record<Shot, string> = {
@@ -36,13 +37,13 @@ export const ART_STYLES: Record<string, string> = {
 };
 export const DEFAULT_STYLE = 'Bold ink and flat color';
 /** What someone can choose to make. A picture book is kept as a short story with pages. */
-export type Format = 'story' | 'picture-book' | 'comic';
+export type Format = 'story' | 'picture-book' | 'comic' | 'news';
 /** The look a story starts with. Pictures between paragraphs suit flat shapes and paint better than comic ink. */
-const styleFor = (format: Format | undefined): string => format === 'story' ? 'Modern editorial' : format === 'picture-book' ? 'Soft watercolor' : DEFAULT_STYLE;
-export const formatOf = (s: Pick<Story, 'format' | 'pictureBook'>): Format => s.format !== 'story' ? 'comic' : s.pictureBook ? 'picture-book' : 'story';
+const styleFor = (format: Format | undefined): string => format === 'story' || format === 'news' ? 'Modern editorial' : format === 'picture-book' ? 'Soft watercolor' : DEFAULT_STYLE;
+export const formatOf = (s: Pick<Story, 'format' | 'pictureBook'>): Format => s.format === 'news' ? 'news' : s.format !== 'story' ? 'comic' : s.pictureBook ? 'picture-book' : 'story';
 /** Turns a story into another format. A picture style somebody chose stays, and a starting style makes way for the other one. */
 export const inFormat = ({ pictureBook, ...s }: Story, format: Format): Story => ({
-    ...s, format: format === 'comic' ? 'comic' : 'story', ...(format === 'picture-book' && { pictureBook: true }),
+    ...s, format: format === 'picture-book' ? 'story' : format, ...(format === 'picture-book' && { pictureBook: true }),
     artStyle: s.artStyle === styleFor(formatOf({ ...s, pictureBook })) ? styleFor(format) : s.artStyle,
 });
 
@@ -99,8 +100,9 @@ export const lengthsOf = (s: Sized) => s.pictureBook ? BOOK_LENGTHS : LENGTHS;
 export const lengthId = (s: Sized): StoryLength => s.length && s.length in LENGTHS ? s.length : s.pictureBook ? 'quick' : 'short';
 export const lengthOf = (s: Sized) => lengthsOf(s)[lengthId(s)];
 export const isShortStory = (s: Pick<Story, 'format'>): boolean => s.format === 'story';
+export const isNews = (s: Pick<Story, 'format'>): boolean => s.format === 'news';
 /** What to call it on screen */
-export const nameOf = (s: Pick<Story, 'format'>): 'story' | 'comic' => isShortStory(s) ? 'story' : 'comic';
+export const nameOf = (s: Pick<Story, 'format'>): 'story' | 'comic' | 'news short' => isNews(s) ? 'news short' : isShortStory(s) ? 'story' : 'comic';
 export const TITLE_STYLES: Record<TitleStyle, string> = { modern: 'Modern', elegant: 'Elegant', round: 'Playful', bold: 'Bold', old: 'Old tale' };
 const TITLE_FOR: Record<string, TitleStyle> = {
     Adventure: 'bold', Superhero: 'bold', 'Science fiction': 'bold', 'After the end': 'bold', Comedy: 'round', Fantasy: 'old', Spooky: 'old',
@@ -363,6 +365,10 @@ export const wordsIn = (s: Story): number => (s.prose || []).reduce((sum, b) => 
 /** Where someone left off, and how to say it */
 export const progressOf = (s: Story): { step: Step; text: string } => {
     const drawn = s.panels.filter(p => p.picture).length;
+    if (isNews(s)) {
+        const { cards, found } = newsOf(s);
+        return passes(s) && drawn ? { step: 'share', text: 'Finished, 4 cards' } : cards ? { step: 'cards', text: 'Cards written' } : found ? { step: 'facts', text: 'Facts found' } : { step: 'topic', text: 'Choosing the news' };
+    }
     if (isShortStory(s) && s.prose?.length) {
         const words = `${wordsIn(s).toLocaleString('en-US')} words`;
         return drawn === s.panels.length && s.covers?.front.picture ? { step: 'share', text: `Finished, ${words}` } : { step: 'write', text: drawn ? `${words}, ${drawn} of ${s.panels.length} pictures drawn` : words };
@@ -732,7 +738,7 @@ export const publicStory = (story: Story): PublicStory => {
     return {
         ...(credit && { credit }),
         ...(figuresIn(story.cast).some(isCartoonOnly) && { satire: true as const }),
-        ...(isShortStory(story) ? { prose: publicProse(story) } : saysFiction(story) && { realPeople: true as const }),
+        ...(isNews(story) ? { news: publicNews(story) } : isShortStory(story) ? { prose: publicProse(story) } : saysFiction(story) && { realPeople: true as const }),
         title: clip(titleOf(story), 200),
         language: clip(story.readIn, 20),
         front: publicCover(story, 'front'),

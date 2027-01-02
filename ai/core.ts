@@ -21,6 +21,8 @@ export interface TextRequest {
     pictures?: Picture[];
     /** JSON Schema. Every property must be required and objects must set additionalProperties: false. */
     schema?: Record<string, any>;
+    /** Lets the writer look things up on the web first, at most this many times. Only for services with `searches`. */
+    search?: number;
 }
 
 export type AspectRatio = '1:1' | '3:4' | '4:3' | '2:3' | '3:2' | '9:16' | '16:9';
@@ -40,7 +42,7 @@ export interface SpeechRequest {
     voice?: string;
 }
 
-export interface Usage { tokensIn: number; tokensOut: number }
+export interface Usage { tokensIn: number; tokensOut: number; /** Times it looked something up on the web, which is paid for each time */ searches?: number }
 
 export interface CallContext {
     /** Google key typed in by the person using the app */
@@ -56,8 +58,10 @@ export interface AiProvider {
     keyNames: string[];
     /** Why photos of under-18s may go here once the owner approves it, or why they never may */
     minors: { canApprove: boolean; note: string };
+    /** It can look things up on the web while it writes */
+    searches?: true;
     model: (capability: Capability, ctx: CallContext) => string;
-    write?: (request: TextRequest, ctx: CallContext) => Promise<{ text: string; usage: Usage }>;
+    write?: (request: TextRequest, ctx: CallContext) => Promise<{ text: string; usage: Usage; /** Web addresses it really looked at, when it was asked to search */ seen?: string[] }>;
     draw?: (request: ImageRequest, ctx: CallContext) => Promise<{ picture: Picture; usage: Usage }>;
     speak?: (request: SpeechRequest, ctx: CallContext) => Promise<{ pcm: string; usage: Usage }>;
 }

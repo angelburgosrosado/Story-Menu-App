@@ -128,7 +128,7 @@ describe('who does the work', () => {
         setup({ OPENAI_API_KEY: 'sk-test' });
         answer = url => url.includes('/images/') ? json({ data: [{ b64_json: JPEG }] }) : openaiText('brown hair');
         for (const provider of ['leonardo', 'gemini']) {
-            const res = await send('/api/gemini/image', { type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: PNG } }, { Cookie: 'admin' });
+            const res = await send('/api/gemini/image', { type: 'story', provider, selectedGenre: 'High Fantasy', beat: { scene: 'A quiet street' }, heroRef: { base64: PNG }, containsMinors: false });
             expect(await res.json()).toEqual({ imageUrl: `data:image/jpeg;base64,${JPEG}` });
         }
         const drawing = calls.find(c => c.url.endsWith('/images/edits'))!;

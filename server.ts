@@ -44,11 +44,12 @@ import { rewriteRequest, storyRequest, tidyRewrite, tidyStory } from './ai/prose
 import { labelSatire } from './ai/satireLabel';
 import { isCartoonOnly, peopleNamedIn, SATIRE_LOOK } from './publicPeople';
 import { asDrawnPeople, checkPeopleRules, realPeopleIn, sceneCheck, withPeopleRules } from './ai/realPeople';
-import { calculateTokenCost, AI_MODELS } from './pricingIntelligence';
+import { calculateTokenCost, costOf } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
 import { createReadingPage } from './routes/readingPage';
 import { createKeptDrawings } from './routes/drawings';
+import { createSandboxRouter } from './routes/admin-sandbox';
 import classroomRouter from './routes/classroom';
 import adminRoutesRouter from './routes/admin';
 import adminAiRouter from './routes/admin-ai';
@@ -1060,11 +1061,9 @@ Sitemap: https://storymenu.app/sitemap.xml`
      * Every feature goes through the ./ai connection layer. The /api/gemini addresses are older names for the same routes.
      */
 
-    // Costs are stored per 1,000 tokens for writing, and per piece for pictures and speech
     const logAiUsage = async (email: string, operation: string, modelId: string, { tokensIn, tokensOut }: Usage) => {
         try {
-            const model = AI_MODELS[modelId as keyof typeof AI_MODELS];
-            const costUsd = model && model.type !== 'text' ? model.costUsd : ((tokensIn + tokensOut) / 1000) * (model?.costUsd || 0.00015);
+            const costUsd = costOf(modelId, { tokensIn, tokensOut });
             const pool = getDbPool();
             if (pool) {
                 await pool.query(
@@ -1163,14 +1162,16 @@ Sitemap: https://storymenu.app/sitemap.xml`
     });
 
     // The earlier Studio never asked whether someone in a photo is under 18, so it is closed. A copy of it that is still
-    // open in a browser cannot send photos either. The admin sandbox uses the same addresses.
-    app.use([...aiPaths('image'), ...aiPaths('analyze-image'), '/api/leonardo/persona'], async (req: any, res: any, next: any) => {
+    // open in a browser cannot send photos either. That goes for admins too.
+    app.use([...aiPaths('image'), ...aiPaths('analyze-image'), '/api/leonardo/persona'], (req: any, res: any, next: any) => {
         const answered = typeof req.body?.containsMinors === 'boolean' && req.baseUrl !== '/api/leonardo/persona';
         const { imageBase64, referenceImage, heroRef, friendRef, villainRef } = req.body || {};
         const photo = imageBase64 || referenceImage || [heroRef, friendRef, villainRef].some(ref => ref?.base64 || ref?.headBase64 || ref?.clothesBase64);
-        if (!photo || answered || await isAdminCaller(req).catch(() => false)) return next();
+        if (!photo || answered) return next();
         return req.verifiedEmail ? res.status(410).json({ error: 'The earlier Studio is closed. Reload the page to use the new one.' }) : refuse(req, res);
     });
+
+    app.use('/api/ai', createSandboxRouter({ requireAdmin, limiter: aiGenerationLimiter, aiHandler, chargeFor, logged, aiContext }));
 
     const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: (email, tokens) => refundTokens(email, tokens, '/api/ai/image') });
     app.use('/api/ai/drawings', keptDrawings.router(requireUser));

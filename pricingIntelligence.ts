@@ -21,6 +21,12 @@ export const AI_MODELS = {
     'eleven_flash_v2_5': { type: 'audio', costUsd: 0.01 }, // estimate: ElevenLabs bills by character
 };
 
+/** What one request cost us in USD, about. Writing is priced per 1,000 tokens, pictures and speech per piece. */
+export const costOf = (modelId: string, { tokensIn, tokensOut }: { tokensIn: number; tokensOut: number }): number => {
+    const model = AI_MODELS[modelId as keyof typeof AI_MODELS];
+    return model && model.type !== 'text' ? model.costUsd : ((tokensIn + tokensOut) / 1000) * (model?.costUsd || 0.00015);
+};
+
 /**
  * Calculates the required Story Tokens for a given generation.
  * Ensures the platform always remains profitable.

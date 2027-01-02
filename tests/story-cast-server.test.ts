@@ -1,6 +1,5 @@
 /**
  * Story Cast Server Tests
- * Signed in as an admin, because only the admin sandbox may still send photos to these addresses.
  * Runs the real Express app with fake AI and image services to check what each page is actually asked for.
  */
 
@@ -40,7 +39,7 @@ const realFetch = globalThis.fetch;
 const post = (path: string, body: any) => realFetch(`${base}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: 'signed-in', 'x-gemini-key': 'k' },
-    body: JSON.stringify({ userEmail: 'maker@example.com', ...body }),
+    body: JSON.stringify({ userEmail: 'maker@example.com', containsMinors: false, ...body }),
 });
 
 beforeAll(async () => {

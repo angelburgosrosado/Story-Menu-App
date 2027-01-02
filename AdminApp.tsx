@@ -42,7 +42,7 @@ interface AdminDashboardProps {
 
 import { getAdminKey, onAccountChange, setAdminKey, signOut } from "./signIn";
 import { AdminSignIn } from "./components/admin/AdminSignIn";
-import { AdminPromptSandbox } from "./AdminPromptSandbox";
+import { SandboxView } from "./components/admin/SandboxView";
 
 const TITLES: Record<string, string> = {
   overview: "Overview",
@@ -2537,7 +2537,7 @@ export const AdminApp: React.FC = () => {
               {/* AI Sandbox Panel */}
               {activeTab === "ai_sandbox" && (
                 <div className="p-0">
-                  <AdminPromptSandbox />
+                  <SandboxView />
                 </div>
               )}
             </div>

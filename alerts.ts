@@ -40,20 +40,24 @@ async function sendAlert({ what, where, fromBrowser }: Problem, day: string): Pr
         `Where: ${where}${fromBrowser ? ' (reported by a visitor’s browser)' : ''}`,
         '', 'You get one email a day about the same problem. How often it happened, and any other problems, are at https://www.story.menu/admin',
     ].join('\n');
+    return sendEmail({ from: 'Story.Menu alerts <alerts@story.menu>', to: alertAddress(), subject: `Story.Menu problem: ${what.slice(0, 80)}`, text }, `alert-${day}-${what}${where}`);
+}
+
+/** Sends one email through Resend, which sends one a day per `once`, also when several servers ask. False when it was not sent. */
+export async function sendEmail({ from, to, subject, text }: { from: string; to: string; subject: string; text: string }, once: string): Promise<boolean> {
     try {
         const res = await fetch('https://api.resend.com/emails', {
             method: 'POST', signal: AbortSignal.timeout(8000),
             headers: {
                 Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json',
-                // Resend sends one email per key a day, also when several servers ask and the database cannot keep count
-                'Idempotency-Key': `alert-${day}-${crypto.createHash('sha256').update(what + where).digest('hex').slice(0, 32)}`,
+                'Idempotency-Key': crypto.createHash('sha256').update(once).digest('hex'),
             },
-            body: JSON.stringify({ from: 'Story.Menu alerts <alerts@story.menu>', to: [alertAddress()], subject: `Story.Menu problem: ${what.slice(0, 80)}`, text }),
+            body: JSON.stringify({ from, to: [to], subject, text }),
         });
-        if (!res.ok) console.error(`[alerts] The email was not sent (${res.status}).`);
+        if (!res.ok) console.error(`[email] Not sent (${res.status}).`);
         return res.ok;
     } catch (e: any) {
-        console.error('[alerts] The email was not sent:', e.message);
+        console.error('[email] Not sent:', e.message);
         return false;
     }
 }

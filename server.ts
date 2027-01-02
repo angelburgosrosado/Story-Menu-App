@@ -57,7 +57,7 @@ import adminContentRouter from './routes/admin-content';
 import adminCreativeRouter from './routes/admin-creative';
 import adminModerationRouter from './routes/admin-moderation';
 import adminSystemRouter from './routes/admin-system';
-import adminAnalyticsRouter from './routes/admin-analytics';
+import { adminUsageRouter } from './routes/admin-usage';
 import adminCharactersRouter from './routes/admin-characters';
 import { isRetiredPassword, matchesConfiguredAdmin } from './adminLogin';
 import { setMemoryDb as setAdminHelpersDb } from './admin-helpers';
@@ -123,12 +123,12 @@ async function isAdminUser(email: string): Promise<boolean> {
 }
 
 /** Charges an account. Admins can go below zero, everyone else needs the balance. */
-async function consumeTokens(email: string, amount: number): Promise<boolean> {
+async function consumeTokens(email: string, amount: number, what: string): Promise<boolean> {
     if (!email) return false;
     const isAdmin = await isAdminUser(email);
     // Someone who came in with the admin password may have no account to charge
     if (isAdmin && (await getRole(email)) === null) return true;
-    return spendTokens(email, amount, isAdmin && await hasConfirmedEmail(email));
+    return spendTokens(email, amount, isAdmin && await hasConfirmedEmail(email), what);
 }
 
 // Safely load local .env credentials if they exist in the root folder
@@ -813,7 +813,7 @@ async function configureApp(app: express.Express): Promise<express.Express> {
     app.use('/api/admin', requireAdmin, adminCreativeRouter);
     app.use('/api/admin', requireAdmin, adminModerationRouter);
     app.use('/api/admin', requireAdmin, adminSystemRouter);
-    app.use('/api/admin', requireAdmin, adminAnalyticsRouter);
+    app.use('/api/admin', requireAdmin, adminUsageRouter);
     app.use('/api/admin', requireAdmin, adminNumbersRouter);
     app.use('/api', createVisitRouter(isAdminCaller));
     app.use('/api/admin', requireAdmin, adminCharactersRouter);
@@ -828,7 +828,6 @@ async function configureApp(app: express.Express): Promise<express.Express> {
             { setMemoryDb: setCreativeDb },
             { setMemoryDb: setModerationDb },
             { setMemoryDb: setSystemDb },
-            { setMemoryDb: setAnalyticsDb },
             { setMemoryDb: setCharactersDb },
             { setMemoryDb: setAdminHelpersDb }
         ] = await Promise.all([
@@ -839,13 +838,12 @@ async function configureApp(app: express.Express): Promise<express.Express> {
             import('./routes/admin-creative'),
             import('./routes/admin-moderation'),
             import('./routes/admin-system'),
-            import('./routes/admin-analytics'),
             import('./routes/admin-characters'),
             import('./admin-helpers')
         ]);
 
         setAdminDb(memoryDb); setAiDb(memoryDb); setUsersDb(memoryDb); setContentDb(memoryDb);
-        setCreativeDb(memoryDb); setModerationDb(memoryDb); setSystemDb(memoryDb); setAnalyticsDb(memoryDb); setCharactersDb(memoryDb);
+        setCreativeDb(memoryDb); setModerationDb(memoryDb); setSystemDb(memoryDb); setCharactersDb(memoryDb);
         setAdminHelpersDb(memoryDb);
 
         // Bind AI resolver from helper module to admin-ai router so legacy routes stay consistent
@@ -1091,7 +1089,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
 
     /** Takes the tokens for a job, and remembers them so that giveBack can return them if the job fails. */
     const charge = async (req: any, tokens: number, email = req.verifiedEmail) => {
-        if (!(await consumeTokens(email, tokens))) throw new InsufficientTokens();
+        if (!(await consumeTokens(email, tokens, req.path))) throw new InsufficientTokens();
         req.charged = { email, tokens };
     };
     /** Nobody pays for a picture they did not get. Call it before answering, because the server may stop right after. */
@@ -1099,7 +1097,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
         const { charged } = req;
         if (!charged) return !!req.refunded;
         req.charged = undefined;
-        try { return req.refunded = await refundTokens(charged.email, charged.tokens); } catch (e: any) {
+        try { return req.refunded = await refundTokens(charged.email, charged.tokens, req.path); } catch (e: any) {
             console.error(`[ai] ${charged.tokens} tokens were not given back to ${charged.email}:`, e.message);
             await reportProblem({ what: 'Someone did not get their tokens back after a failed request', where: `${req.method} ${req.path}` });
             return false;
@@ -1122,7 +1120,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
     const refusePayment = (req: any, res: any, e: unknown): boolean => {
         if (e instanceof DailyLimitReached) res.status(429).json({ error: e.message, code: 'daily_limit' });
         else if (!(e instanceof InsufficientTokens)) return false;
-        else if (req.user?.freeTokensWaiting) res.status(402).json({ error: 'Confirm your email address to get your free tokens.', code: 'confirm_email' });
+        else if (req.user?.freeTokensWaiting) res.status(402).json({ error: 'Confirm your email address to use your tokens.', code: 'confirm_email' });
         else res.status(402).json({ error: 'Insufficient tokens' });
         return true;
     };
@@ -1174,7 +1172,7 @@ Sitemap: https://storymenu.app/sitemap.xml`
         return req.verifiedEmail ? res.status(410).json({ error: 'The earlier Studio is closed. Reload the page to use the new one.' }) : refuse(req, res);
     });
 
-    const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: refundTokens });
+    const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: (email, tokens) => refundTokens(email, tokens, '/api/ai/image') });
     app.use('/api/ai/drawings', keptDrawings.router(requireUser));
 
     app.get('/api/ai/providers', (req: any, res: any) => res.json(listProviders(aiContext(req))));

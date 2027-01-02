@@ -653,6 +653,18 @@ CREATE TABLE IF NOT EXISTS ai_cost_analytics (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Every Story.Menu token people use, and every one given back (below zero) because the job failed.
+-- Once an account is deleted its lines stay in the totals, without saying whose they were.
+CREATE TABLE IF NOT EXISTS token_log (
+    id BIGSERIAL PRIMARY KEY,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    what TEXT NOT NULL,
+    tokens INT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_token_log_created ON token_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_token_log_user ON token_log(user_id, created_at);
+
 -- FEATURE FLAGS
 CREATE TABLE IF NOT EXISTS feature_flags (
     name TEXT PRIMARY KEY,
@@ -775,6 +787,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS given_months INT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS given_count INT NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS given_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_audit_log_target ON audit_log(target_id);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_logs_email ON ai_usage_logs(LOWER(user_email), created_at);
 -- Kids mode is gone, so its format leaves the lists an admin sees
 DELETE FROM starting_formats WHERE id = 'format-kid-story';
 UPDATE creator_flows SET related_formats = related_formats - 'kid-story' WHERE related_formats @> '["kid-story"]';

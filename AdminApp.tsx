@@ -5,7 +5,10 @@ import React, { useState, useEffect } from "react";
 import { AdminSidebarNav } from "./components/admin/AdminSidebarNav";
 import { AccountsView } from "./components/admin/AccountsView";
 import type { Customer } from "./components/admin/AccountsView";
-import { AdminCostAnalyticsView } from "./components/admin/AdminCostAnalyticsView";
+import { AccountPage } from "./components/admin/AccountPage";
+import { AdminsView } from "./components/admin/AdminsView";
+import { OverviewView } from "./components/admin/OverviewView";
+import { UsageView } from "./components/admin/UsageView";
 import { AdminLogsView } from "./components/admin/AdminLogsView";
 import { AdminNumbersView } from "./components/admin/AdminNumbersView";
 import {
@@ -41,44 +44,44 @@ import { getAdminKey, onAccountChange, setAdminKey, signOut } from "./signIn";
 import { AdminSignIn } from "./components/admin/AdminSignIn";
 import { AdminPromptSandbox } from "./AdminPromptSandbox";
 
+const TITLES: Record<string, string> = {
+  overview: "Overview",
+  memberships: "Accounts",
+  usage: "Token use",
+  dashboard: "Visitors and problems",
+  administrators: "Admins",
+  plans: "Subscription plans",
+  categories: "Taxonomy",
+  languages: "Languages and glossary",
+  moderation: "Moderation queue",
+  global_characters: "Global characters",
+  logs: "Webhook and errors",
+  integrations: "Payment APIs",
+  features: "GUI toggles",
+  ai_config: "AI settings",
+  diagnostics: "System diagnostics",
+  rate_limits: "Rate limits",
+  ai_sandbox: "Prompt sandbox",
+};
+
 export const AdminApp: React.FC = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [authEmail, setAuthEmail] = useState<string>("");
   const [authLoading, setAuthLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<
-    | "dashboard"
-    | "memberships"
-    | "categories"
-    | "languages"
-    | "moderation"
-    | "plans"
-    | "integrations"
-    | "diagnostics"
-    | "features"
-    | "ai_config"
-    | "ai_costs"
-    | "administrators"
-    | "ai_sandbox"
-    | "logs"
-    | "global_characters"
-    | "rate_limits"
-  >("dashboard");
+  // The page is in the address, so that the back button and a reload work: #memberships/someone%40example.com
+  const [hash, setHash] = useState(window.location.hash);
+  useEffect(() => {
+    const moved = () => { setHash(window.location.hash); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", moved);
+    return () => window.removeEventListener("hashchange", moved);
+  }, []);
+  const [tabName, accountName = ""] = hash.replace(/^#/, "").split("/");
+  const activeTab = tabName in TITLES ? tabName : "overview";
+  const setActiveTab = (tab: string) => { window.location.hash = tab; };
+  const openEmail = (() => { try { return decodeURIComponent(accountName); } catch { return ""; } })();
   const [signedInAs, setSignedInAs] = useState("");
-  const [adminUsers, setAdminUsers] = useState<any[]>([]);
 
   // --- New State for Overhaul ---
-  const [analyticsData, setAnalyticsData] = useState<any>(null);
-  const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
-  const [newCustomer, setNewCustomer] = useState({
-    email: "",
-    tier: "Free",
-    firstName: "",
-    lastName: "",
-    phone: "",
-    company: "",
-    internalNotes: "",
-  });
-
   const [showAddFeatureModal, setShowAddFeatureModal] = useState(false);
   const [newFeature, setNewFeature] = useState({
     keyName: "feature_",
@@ -90,8 +93,6 @@ export const AdminApp: React.FC = () => {
     [],
   );
 
-  const [newAdminUsername, setNewAdminUsername] = useState("");
-  const [newAdminPassword, setNewAdminPassword] = useState("");
   const [healthData, setHealthData] = useState<any>(null);
   const [runningDiagnostics, setRunningDiagnostics] = useState(false);
   const [plans, setPlans] = useState<any[]>([]);
@@ -139,10 +140,6 @@ export const AdminApp: React.FC = () => {
   const [editingLanguage, setEditingLanguage] = useState<any>(null);
   const [editingGlossary, setEditingGlossary] = useState<any>(null);
 
-  const [costAnalytics, setCostAnalytics] = useState<any>({
-    totals: {},
-    logs: [],
-  });
 
   useEffect(() => {
     return onAccountChange((account) => {
@@ -250,8 +247,6 @@ export const AdminApp: React.FC = () => {
         logsRes,
         plansRes,
         settingsRes,
-        costsRes,
-        adminUsersRes,
         bypassesRes,
         languagesRes,
         glossaryRes,
@@ -276,12 +271,6 @@ export const AdminApp: React.FC = () => {
         adminFetch("/api/admin/settings")
           .then((r) => (r.ok ? r.json() : []))
           .catch(() => []),
-        adminFetch("/api/admin/analytics/costs")
-          .then((r) => (r.ok ? r.json() : { totals: {}, logs: [] }))
-          .catch(() => ({ totals: {}, logs: [] })),
-        adminFetch("/api/admin/system/users")
-          .then((r) => (r.ok ? r.json() : []))
-          .catch(() => []),
         adminFetch("/api/admin/system/bypasses")
           .then((r) => (r.ok ? r.json() : []))
           .catch(() => []),
@@ -304,8 +293,6 @@ export const AdminApp: React.FC = () => {
       setSystemLogs(Array.isArray(logsRes) ? logsRes : []);
       setPlans(plansRes);
       setSettings(Array.isArray(settingsRes) ? settingsRes : []);
-      setCostAnalytics(costsRes);
-      setAdminUsers(Array.isArray(adminUsersRes) ? adminUsersRes : []);
       setBypasses(Array.isArray(bypassesRes) ? bypassesRes : []);
       setLanguages(Array.isArray(languagesRes) ? languagesRes : []);
       setGlossaries(Array.isArray(glossaryRes) ? glossaryRes : []);
@@ -385,46 +372,6 @@ export const AdminApp: React.FC = () => {
     if (!cameWithPassword) await signOut().catch((err) => alert(`You are still signed in: ${err.message}`));
   };
 
-  const handleCreateAdmin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await adminFetch("/api/admin/system/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: newAdminUsername,
-          password: newAdminPassword,
-        }),
-      });
-      if (res.ok) {
-        setNewAdminUsername("");
-        setNewAdminPassword("");
-        fetchData();
-        alert("Admin user created successfully");
-      } else {
-        alert("Failed to create admin");
-      }
-    } catch (err) {
-      alert("Error creating admin");
-    }
-  };
-
-  const handleDeleteAdmin = async (username: string) => {
-    if (!confirm(`Are you sure you want to delete ${username}?`)) return;
-    try {
-      const res = await adminFetch(`/api/admin/system/users/${username}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        fetchData();
-      } else {
-        alert("Failed to delete admin");
-      }
-    } catch (err) {
-      alert("Error deleting admin");
-    }
-  };
-
   const handleUpdateSetting = async (key: string, value: string, isSecret?: boolean, description?: string) => {
     try {
       await adminFetch("/api/admin/settings", {
@@ -466,34 +413,6 @@ export const AdminApp: React.FC = () => {
     );
   }
 
-  const NavItem = ({
-    tab,
-    icon: Icon,
-    label,
-    alertCount = 0,
-  }: {
-    tab: typeof activeTab;
-    icon: any;
-    label: string;
-    alertCount?: number;
-  }) => (
-    <button
-      onClick={() => setActiveTab(tab)}
-      className={`w-full flex items-center gap-3 px-6 py-3.5 text-sm font-medium transition-all duration-200 border-l-4 ${activeTab === tab ? "border-blue-500 bg-slate-800/50 text-white" : "border-transparent text-slate-400 hover:bg-slate-800/30 hover:text-slate-200"}`}
-    >
-      <Icon
-        size={18}
-        className={activeTab === tab ? "text-blue-500" : "text-slate-500"}
-      />
-      {label}
-      {alertCount > 0 && (
-        <span className="ml-auto bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
-          {alertCount}
-        </span>
-      )}
-    </button>
-  );
-
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row font-sans text-slate-900 selection:bg-blue-200">
       {/* Premium Sidebar Navigation */}
@@ -502,6 +421,7 @@ export const AdminApp: React.FC = () => {
         setActiveTab={setActiveTab}
         flagsCount={flags.length}
         authEmail={authEmail}
+        hasAccount={customers.some((c) => c.email.toLowerCase() === authEmail.toLowerCase())}
         onSignOut={handleSignOut}
       />
 
@@ -525,18 +445,23 @@ export const AdminApp: React.FC = () => {
           <div className="max-w-6xl mx-auto p-3 pt-8 pb-24 md:p-8 md:pt-12">
             {/* Tab Content Header */}
             <div className="mb-6 flex justify-between items-end">
-              <h1 className="text-2xl font-black text-slate-800 capitalize tracking-tight flex items-center gap-3 pr-14">
-                {activeTab === "dashboard" ? "Visitors and problems" : activeTab === "memberships" ? "Accounts" : activeTab.replace("_", " ")}
+              <h1 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-3 pr-14">
+                {TITLES[activeTab]}
               </h1>
             </div>
 
             {/* Active Tab Panel */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-              {/* Dashboard Panel */}
+              {activeTab === "overview" && <OverviewView flagged={flags.length} />}
+
+              {activeTab === "usage" && <UsageView />}
+
               {activeTab === "dashboard" && <AdminNumbersView />}
 
               {/* Accounts Panel */}
-              {activeTab === "memberships" && <AccountsView customers={customers} reload={loadCustomers} />}
+              {activeTab === "memberships" && (openEmail
+                ? <AccountPage key={openEmail} email={openEmail} myEmail={authEmail} reload={loadCustomers} />
+                : <AccountsView customers={customers} reload={loadCustomers} />)}
 
               {/* Taxonomy Panel */}
               {activeTab === "categories" && (
@@ -2310,11 +2235,6 @@ export const AdminApp: React.FC = () => {
                 </div>
               )}
 
-              {/* AI Costs */}
-              {activeTab === "ai_costs" && (
-                <AdminCostAnalyticsView analyticsData={costAnalytics} />
-              )}
-
               {/* Rate Limits Dashboard */}
               {activeTab === "rate_limits" && (
                 <div className="p-8 space-y-8 bg-slate-50 relative animate-in fade-in duration-200">
@@ -2473,111 +2393,7 @@ export const AdminApp: React.FC = () => {
                 />
               )}
 
-              {activeTab === "administrators" && (
-                <div className="p-8 bg-slate-50">
-                  <h3 className="font-bold text-lg text-slate-800 mb-6">
-                    Security Contexts & Admin Accounts
-                  </h3>
-
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    <div className="col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-                      <div className="p-4 bg-white border-b border-slate-100">
-                        <span className="font-bold text-xs uppercase tracking-wider text-slate-600">
-                          Active Operators
-                        </span>
-                      </div>
-                      <table className="w-full text-left text-sm">
-                        <thead className="bg-slate-50 text-slate-400 font-medium text-[10px] uppercase tracking-wider border-b border-slate-200">
-                          <tr>
-                            <th className="p-4">Identity</th>
-                            <th className="p-4">Clearance</th>
-                            <th className="p-4">Issued On</th>
-                            <th className="p-4 text-right">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {adminUsers.map((u: any, i: number) => (
-                            <tr key={i} className="hover:bg-slate-50">
-                              <td className="p-4 font-mono font-bold text-slate-800">
-                                {u.username}
-                              </td>
-                              <td className="p-4">
-                                <span className="bg-purple-100 text-purple-700 text-[10px] font-bold uppercase px-2 py-1 rounded">
-                                  {u.role}
-                                </span>
-                              </td>
-                              <td className="p-4 text-xs font-mono text-slate-500">
-                                {new Date(u.created_at).toLocaleDateString()}
-                              </td>
-                              <td className="p-4 text-right">
-                                <button
-                                  onClick={() => handleDeleteAdmin(u.username)}
-                                  className="text-red-500 hover:text-white hover:bg-red-500 border border-red-200 text-xs font-bold uppercase px-3 py-1.5 rounded transition-colors"
-                                >
-                                  Revoke
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                          {adminUsers.length === 0 && (
-                            <tr>
-                              <td
-                                colSpan={4}
-                                className="p-8 text-center text-slate-400 italic"
-                              >
-                                No elevated identities exist.
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 h-fit">
-                      <h4 className="font-bold text-sm mb-6 uppercase text-slate-800 flex items-center gap-2">
-                        <Shield size={16} className="text-blue-500" /> Issue
-                        Credentials
-                      </h4>
-                      <form onSubmit={handleCreateAdmin} className="space-y-4">
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                            Operator Username
-                          </label>
-                          <input
-                            type="text"
-                            value={newAdminUsername}
-                            onChange={(e) =>
-                              setNewAdminUsername(e.target.value)
-                            }
-                            required
-                            className="w-full border border-slate-300 rounded-lg p-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all bg-slate-50"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                            Secret Key
-                          </label>
-                          <input
-                            type="password"
-                            value={newAdminPassword}
-                            onChange={(e) =>
-                              setNewAdminPassword(e.target.value)
-                            }
-                            required
-                            className="w-full border border-slate-300 rounded-lg p-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none transition-all bg-slate-50"
-                          />
-                        </div>
-                        <button
-                          type="submit"
-                          className="w-full bg-slate-900 text-white font-bold py-3 rounded-lg text-sm uppercase tracking-wider hover:bg-slate-800 transition-colors mt-2 shadow-md"
-                        >
-                          Authorize Access
-                        </button>
-                      </form>
-                    </div>
-                  </div>
-                </div>
-              )}
+              {activeTab === "administrators" && <AdminsView customers={customers} />}
 
               {/* Diagnostics Panel */}
               {activeTab === "diagnostics" && (

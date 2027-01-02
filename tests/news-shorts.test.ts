@@ -17,7 +17,7 @@ let ana: Record<string, string>, ben: Record<string, string>;
 const realFetch = globalThis.fetch;
 /** What the writer was asked, and what it answers, one after the other */
 let asked: any[], answers: any[];
-const SEEN = ['https://www.nasa.gov/perihelion', 'https://apnews.com/sun?utm_source=openai', 'https://www.bbc.co.uk/news/1', 'https://feeds.bbc.co.uk/x'];
+const SEEN = ['https://www.nasa.gov/perihelion', 'https://apnews.com/sun?utm_source=openai', 'https://apnews.com/article/8c0870b9549ec039', 'https://www.space.com/earth-is-closest-to-the-sun', 'https://www.euronews.com/2027/01/02', 'https://feeds.bbc.co.uk/photo.jpg', 'https://www.bbc.co.uk/news/1', 'https://feeds.bbc.co.uk/x'];
 
 beforeAll(async () => {
     ({ server, call } = await startApp());
@@ -141,7 +141,12 @@ describe('the cards', () => {
 });
 
 describe('in the news today', () => {
-    const today = { stories: ['One', 'Two', 'Three'].map(title => ({ title, about: 'Why', serious: false, sources: [nasa, ap] })) };
+    const today = { stories: ['One', 'Two', 'Three'].map(title => ({ title, about: 'Why', serious: false, sources: [{ url: 'https://apnews.com/article/8c0870b9549ec039', name: 'AP' }, { url: 'https://space.com/earth-is-closest-to-the-sun', name: 'Space.com' }] })) };
+    it('leaves out stories that only rest on a list of headlines or a picture', async () => {
+        const weak = { url: 'https://www.euronews.com/2027/01/02', name: 'Euronews' }, photo = { url: 'https://feeds.bbc.co.uk/photo.jpg', name: 'BBC' };
+        const { tidyToday } = await import('../ai/news');
+        expect(tidyToday({ stories: [...today.stories, { ...today.stories[0], title: 'Weak', sources: [today.stories[0].sources[0], weak, photo] }] }, SEEN).map(i => i.title)).toEqual(['One', 'Two', 'Three']);
+    });
     it('is looked up once an hour for everyone, for free', async () => {
         const before = await tokens();
         expect((await call('GET', '/api/news/today')).body).toMatchObject({ on: true, items: [], old: true });

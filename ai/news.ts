@@ -2,7 +2,7 @@
  * News shorts: what the writer is asked, and what is kept of the answers.
  * The writer looks the news up first. A fact counts only with a page the search really opened or found.
  */
-import { CARD_PARTS, CARD_ROOM, NewsCards, NewsFact, NewsItem, NewsSource, strayNumbers } from '../newsFacts';
+import { CARD_PARTS, CARD_ROOM, NewsCards, NewsFact, NewsItem, NewsSource, sitesOf, strayNumbers } from '../newsFacts';
 import type { PublicPerson } from '../publicPeople';
 import { AiError, TextRequest } from './core';
 import { bad, list, object, text, words } from './story';
@@ -39,6 +39,13 @@ const pageOf = (url: string): string => {
         return u.protocol === 'https:' || u.protocol === 'http:' ? `${u.hostname.replace(/^(www|m|amp)\./, '')}${u.pathname.replace(/\/+$/, '')}`.toLowerCase() : '';
     } catch { return ''; }
 };
+/** Front pages, lists by day and bare pictures prove nothing a reader could check */
+const isPage = ({ pathname }: URL): boolean => !/^[\d/]*$/.test(pathname) && !/\.(jpe?g|png|gif|webp|svg|mp4)$/i.test(pathname);
+/** An address with a title or an article number in it, rather than a section of a site or a whole newspaper */
+const isArticle = (url: string): boolean => {
+    const { pathname } = new URL(url);
+    return !/\.pdf$/i.test(pathname) && pathname.split('/').some(part => part.split('-').length > 3 || /^(?=.*\d)[\w-]{7,}$/.test(part));
+};
 const SOURCE = object({ url: text('Full address of the page you found it on'), name: text('Name of the newspaper, agency or office') });
 /** Keeps the pages the search really saw, each once. An address the writer made up is dropped. */
 const realSources = (given: any, seen: string[]): NewsSource[] => {
@@ -46,7 +53,7 @@ const realSources = (given: any, seen: string[]): NewsSource[] => {
     const found = new Map<string, NewsSource>();
     for (const s of Array.isArray(given) ? given : []) {
         const page = pageOf(words(s?.url, 2000)), url = known.get(page);
-        if (!page || !url) continue;
+        if (!page || !url || !isPage(new URL(url))) continue;
         const clean = new URL(url);
         [...clean.searchParams.keys()].filter(k => k.startsWith('utm_')).forEach(k => clean.searchParams.delete(k));
         clean.protocol = 'https:';
@@ -69,13 +76,13 @@ export const todayRequest = (now: Date): Asked => ({
     }),
     prompt: `It is ${now.toISOString().slice(0, 16)} UTC. Search the web for what is in the news now, and list 8 stories from the last 48 hours that a general audience would enjoy having explained.
 Mix subjects: science, space, nature, technology, culture, sport, business, and world affairs that are decided and official. At most two about politics. Write titles in your own words in English, never a copied headline.
-Each story needs two newsrooms that report it. Leave out every story that is one of these:
+Each story needs two newsrooms that each have an article about that very story. A front page, a list of headlines, a live feed, a picture or a whole newspaper is not a source. Leave out war, attacks, deaths, accidents and crime, and every story that is one of these:
 ${LIMITS}
 ${PAGES}`,
 });
 export const tidyToday = (answer: any, seen: string[]): NewsItem[] => (Array.isArray(answer?.stories) ? answer.stories : [])
-    .map((s: any) => ({ title: words(s?.title, 110), about: words(s?.about, 200), serious: s?.serious === true, sources: realSources(s?.sources, seen) }))
-    .filter((s: NewsItem) => s.title && s.sources.length).slice(0, 8);
+    .map((s: any) => ({ title: words(s?.title, 110), about: words(s?.about, 200), serious: s?.serious === true, sources: realSources(s?.sources, seen).filter(source => isArticle(source.url)) }))
+    .filter((s: NewsItem) => s.title && sitesOf(s.sources) >= 2).slice(0, 8);
 
 // ── Facts ───────────────────────────────────────────────────────────────────
 
@@ -100,7 +107,7 @@ export const factsRequest = (topic: string, now: Date): Asked => ({
             text: text('One fact in one plain sentence of at most 140 letters, in your own words, with exact numbers, units and dates'),
             key: { type: 'boolean', description: 'The story does not stand without it' },
             sources: list(SOURCE, 'Every page you found that states exactly this'),
-            differs: text('What another reliable source says instead, with its name. Empty when they agree.'),
+            differs: text('What another reliable source says instead, with its name. Empty when they agree, or when they only use other words, units or time zones.'),
         }), '5 to 8 facts, the most important first'),
     }),
     prompt: `It is ${now.toISOString().slice(0, 16)} UTC. A creator wants to explain a news story on four small cards. Search the web, read what reliable newsrooms and official offices say, and list the facts.

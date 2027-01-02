@@ -26,7 +26,7 @@ export class SignInError extends Error {
 }
 
 const MESSAGES: Record<string, string> = {
-    INVALID_EMAIL_OR_PASSWORD: 'That email and password do not match an account.',
+    INVALID_EMAIL_OR_PASSWORD: 'That email and password do not match an account. If you signed up with Google, choose “Continue with Google”.',
     USER_ALREADY_EXISTS: 'An account with this email already exists. Sign in instead.',
     USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'An account with this email already exists. Sign in instead.',
     INVALID_PASSWORD: 'The current password is not right.',

@@ -1,0 +1,49 @@
+/** News shorts: what readers reported, every piece people made, and the topics nobody can use. */
+import React, { useEffect, useState } from 'react';
+import { send } from '../../studio/api';
+import { accountLink, Badge, Card, FIELD, LABEL, LINK, MAIN, PLAIN, Said, when } from './parts';
+
+interface Piece { id: string; owner: string; headline: string; facts: { text: string; sources: { url: string; name: string }[] }[]; removed: boolean; createdAt: string; shareToken: string | null; reports: { id: number; message: string; at: string }[] }
+interface News { on: boolean; pieces: Piece[]; closed: { id: number; words: string }[] }
+
+export const NewsView: React.FC = () => {
+    const [news, setNews] = useState<News>();
+    const [said, setSaid] = useState<{ ok: boolean; text: string }>();
+    const [topic, setTopic] = useState('');
+    const [busy, setBusy] = useState(false);
+    const failed = (e: Error) => setSaid({ ok: false, text: e.message });
+    useEffect(() => { send('GET', '/api/admin/news').then(setNews, failed); }, []);
+    const change = async (path: string, body: object, text: string) => {
+        setBusy(true);
+        await send('POST', `/api/admin/news/${path}`, body).then(now => { setNews(now); setSaid({ ok: true, text }); }, failed);
+        setBusy(false);
+    };
+    if (!news) return said ? <Said said={said} /> : <p className="text-sm text-slate-600">Loading…</p>;
+    return (
+        <div className="space-y-5">
+            <Said said={said} />
+            {!news.on && <p className="text-sm text-slate-700">News shorts are switched off on this site. Nobody can make one until NEWS_SHORTS_LIVE is set to yes in Vercel.</p>}
+            <Card title="Closed topics">
+                <p className="mt-1 text-sm text-slate-700">Nobody can look up or write about these words. They also leave the list of today’s news.</p>
+                <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void change('closed', { words: topic }, 'The topic is closed.').then(() => setTopic('')); }}>
+                    <label className={LABEL}>Word or name<input className={FIELD} value={topic} maxLength={120} required minLength={3} onChange={e => setTopic(e.target.value)} /></label>
+                    <button type="submit" className={MAIN} disabled={busy}>Close this topic</button>
+                </form>
+                {news.closed.length > 0 && <ul className="mt-3 space-y-1 text-sm text-slate-800">{news.closed.map(c => <li key={c.id}>{c.words} <button type="button" className={LINK} disabled={busy} onClick={() => { void change(`closed/${c.id}/open`, {}, 'The topic is open again.'); }}>Open again</button></li>)}</ul>}
+            </Card>
+            {!news.pieces.length && <p className="text-sm text-slate-700">Nobody has made a news short yet.</p>}
+            {news.pieces.map(p => (
+                <Card key={p.id}>
+                    <div className="flex flex-wrap items-center gap-2"><h2 className="font-bold text-slate-900">{p.headline}</h2>{p.removed && <Badge tone="bad">Taken down</Badge>}{p.reports.length > 0 && <Badge tone="warn">{p.reports.length === 1 ? '1 report' : `${p.reports.length} reports`}</Badge>}</div>
+                    <p className="mt-1 text-sm text-slate-700"><a className={LINK} href={accountLink(p.owner)}>{p.owner}</a>, {when(p.createdAt)}{p.shareToken && !p.removed && <>, <a className={LINK} href={`/read/${p.shareToken}`} target="_blank" rel="noopener noreferrer">open the reading link</a></>}</p>
+                    {p.reports.length > 0 && <ul className="mt-3 space-y-2">{p.reports.map(r => <li key={r.id} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{r.message}<span className="block text-xs">{when(r.at)}</span></li>)}</ul>}
+                    {p.facts.length > 0 && <details className="mt-3 text-sm text-slate-800"><summary className="cursor-pointer font-semibold">Facts and sources</summary><ul className="mt-2 list-disc space-y-1 pl-5">{p.facts.map(f => <li key={f.text}>{f.text} {f.sources.map(s => <a key={s.url} className={`${LINK} mr-2`} href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>)}</li>)}</ul></details>}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" className={PLAIN} disabled={busy} onClick={() => { void change(`pieces/${p.id}`, { removed: !p.removed }, p.removed ? 'It is back.' : 'It is taken down. Its reading link shows nothing now.'); }}>{p.removed ? 'Put it back' : 'Take it down'}</button>
+                        {p.reports.length > 0 && <button type="button" className={PLAIN} disabled={busy} onClick={() => { void change(`pieces/${p.id}/reports-done`, {}, 'The reports are marked as handled.'); }}>Mark reports as handled</button>}
+                    </div>
+                </Card>
+            ))}
+        </div>
+    );
+};

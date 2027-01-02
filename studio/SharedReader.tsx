@@ -13,6 +13,7 @@ import { ReaderPages } from './Choice';
 import { Lettering, StoredPicture } from './ComicPage';
 import { Cover } from './Covers';
 import { CreditLine } from './CreditLine';
+import { NewsPage } from './NewsPage';
 import { ProsePage } from './ProsePage';
 import { ShareLink } from './ShareLink';
 import { fictionNote } from './titleFonts';
@@ -64,6 +65,13 @@ export const SharedReader: React.FC<{ token: string }> = ({ token }) => {
         } catch { if (mine === turn.current) setSoundFailed(true); }
         if (mine === turn.current) setReading(null);
     };
+
+    if (story?.news) return (
+        <div lang={story.language}>
+            <Helmet><title>{`${story.title} | Story.Menu`}</title><meta name="robots" content="noindex" /></Helmet>
+            <main><NewsPage story={story} token={token} load={load}><CreditLine credit={story.credit} /><ShareLink title={story.title} /><p lang="en">Made with <a href="/">Story.Menu</a></p></NewsPage></main>
+        </div>
+    );
 
     if (story?.prose) return (
         <div lang={story.language}>

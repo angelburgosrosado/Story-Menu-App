@@ -7,11 +7,13 @@ import { Characters } from './Characters';
 import { ComicCard, useComics } from './comics';
 import { applyIdea, Idea, IDEAS, SAMPLE } from './ideas';
 import { findCast, minorsAllowed, suggestCast } from './make';
+import { NewsOptions, NewsStage, PRICE, useToday } from './News';
+import { lookUpFacts } from './newsJobs';
 import { SatireNote, styleArt, StoryOptions, StyleStrip } from './Options';
 import { Problem } from './parts';
 import { PhotoTray, Under18, usePhotoPicker } from './PhotoTray';
 import type { Session } from './session';
-import { ART_STYLES, inFormat, maySend, isSatire, isShortStory, formatOf, lengthId, lengthsOf, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded, styleOf } from './story';
+import { ART_STYLES, inFormat, maySend, isSatire, isShortStory, formatOf, isNews, lengthId, lengthsOf, MOODS, nameOf, needsAnswer, PANEL_COUNTS, picturesNeeded, styleOf } from './story';
 import { picturePrice } from './price';
 import type { Step, StoryLength } from './types';
 
@@ -32,6 +34,7 @@ const KINDS = [
     { id: 'story', name: 'Short story', about: 'Words to read, with pictures between them', art: '/studio/kinds/story.webp' },
     { id: 'picture-book', name: 'Picture book', about: 'A picture on every page, and a few words', art: '/studio/kinds/book.webp' },
     { id: 'comic', name: 'Comic', about: 'Drawn panels with speech bubbles', art: '/studio/kinds/comic.webp' },
+    { id: 'news', name: 'News short', about: 'Today’s news on four cards to post', art: '/studio/kinds/news.webp' },
 ] as const;
 
 interface Props {
@@ -64,10 +67,11 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
     const hasCast = story.cast.length > 0;
     const recent = (items || []).filter(i => i.id !== draft.id).slice(0, 4);
     const pictures = picturesNeeded(story), price = picturePrice(providers, story);
-    const missing = !story.premise.trim() && !photos.length ? 'Write a line or add a photo to start.'
+    const missing = isNews(story) ? (story.premise.trim().length < 3 ? 'Pick a story or type a topic to start.' : '') : !story.premise.trim() && !photos.length ? 'Write a line or add a photo to start.'
         : usePhotos && needsAnswer(story) ? 'Say whether anyone in the photos is under 18.' : '';
 
     const start = async () => {
+        if (news) { if (!account) return signIn(); begin('facts'); void lookUpFacts(draft); return; }
         // Ready-made ideas already know who and where, so nothing has to be asked of an AI service yet
         if (!usePhotos && hasCast && story.places.length) return begin('cast');
         if (!account) return signIn();
@@ -82,13 +86,15 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
     };
 
     const satire = isSatire(story), cartoon = story.cast.find(c => isCartoonOnly(c.figure))?.figure;
-    const prose = isShortStory(story);
+    const prose = isShortStory(story), news = isNews(story);
+    const { today, loading } = useToday(account, news);
+    const kinds = KINDS.filter(k => k.id !== 'news' || news || today?.on);
     const set = (change: Partial<typeof story>) => draft.update(s => ({ ...s, ...change }));
 
     const sizes = lengthsOf(story), size = sizes[lengthId(story)];
     return (
         <main ref={top} className="new-story">
-            <section className="stage" aria-label="New story">
+            {news ? <NewsStage session={draft} view={view} today={today} loading={loading} /> : <section className="stage" aria-label="New story">
                 <div className="stage-words">
                     <h1 className="display" id="what-happens">What happens?</h1>
                     <textarea aria-labelledby="what-happens" rows={4} dir="auto" maxLength={4000} value={story.premise} placeholder={SAMPLE.premise} onChange={e => set({ premise: e.target.value })} />
@@ -106,22 +112,23 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                         {!satire && <StyleStrip value={story.artStyle} onPick={artStyle => set({ artStyle })} />}
                     </div>
                 </div>
-            </section>
-            {satire && <SatireNote story={story} />}
-            {(story.photos.length > 0 || note) && <section className="stack your-photos" aria-label="Your photos">
+            </section>}
+            {satire && !news && <SatireNote story={story} />}
+            {!news && (story.photos.length > 0 || note) && <section className="stack your-photos" aria-label="Your photos">
                 <PhotoTray session={draft} story={story} />
                 {note && <p className="notice" role="status">{note}</p>}
                 {story.photos.length > 0 && <Under18 session={draft} story={story} />}
                 {mustDescribe && <p className="notice">Someone in every photo is under 18, so your photos stay on this device and the cast is made from your words.</p>}
             </section>}
-            <div className="kinds" role="group" aria-label="Tell it as">
-                {KINDS.map(k => (
+            <div className={`kinds ${kinds.length > 3 ? 'four' : ''}`} role="group" aria-label="Tell it as">
+                {kinds.map(k => (
                     <button key={k.id} type="button" aria-pressed={formatOf(story) === k.id} onClick={() => draft.update(s => inFormat(s, k.id))}>
                         <img src={k.art} alt="" width="360" height="440" /><span><strong className="display">{k.name}</strong><span>{k.about}</span></span>
                     </button>
                 ))}
             </div>
-            {more && <section ref={options} id="story-options" className="stack story-options" aria-label="Mood and language">
+            {news && <NewsOptions session={draft} view={view} />}
+            {more && !news && <section ref={options} id="story-options" className="stack story-options" aria-label="Mood and language">
                 <fieldset className="choice"><legend>Mood</legend>
                     <div className="chips">{MOODS.map(mood => <button key={mood} type="button" className="chip" aria-pressed={story.mood === mood} onClick={() => set({ mood: story.mood === mood ? '' : mood })}>{mood}</button>)}</div>
                 </fieldset>
@@ -131,18 +138,18 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                 </StoryOptions>
             </section>}
             <div className="start-bar">
-                <div className="how-long">
+                {news ? <p className="how-long"><strong>4 cards to swipe</strong></p> : <div className="how-long">
                     <div className="sizes" role="group" aria-label={prose ? 'Length' : 'Length, in panels'}>
                         {prose ? (Object.keys(sizes) as StoryLength[]).map(id => <button key={id} type="button" aria-pressed={lengthId(story) === id} onClick={() => set({ length: id })}>{sizes[id].name}</button>)
                             : PANEL_COUNTS.map(n => <button key={n} type="button" aria-label={`${n} panels`} aria-pressed={story.panelCount === n} onClick={() => set({ panelCount: n })}>{n}</button>)}
                     </div>
                     <p className="quiet">{!prose ? 'panels' : story.pictureBook ? `About ${size.words} words` : `${size.words.toLocaleString('en-US')} words, ${size.pictures} pictures`}</p>
                     <button type="button" className="btn" aria-expanded={more} aria-controls="story-options" onClick={() => setMore(!more)}>Mood and language</button>
-                </div>
+                </div>}
                 <div className="start">
                     <Problem error={errors.read} signIn={signIn} />
-                    <p><strong>{pictures * price} tokens</strong><span className="quiet" role="status">{missing || (account ? 'You approve the people first' : 'You’ll sign in first, and this draft stays here')}</span></p>
-                    <button type="button" className="btn main big" disabled={!!missing || reading} onClick={() => { void start(); }}>{reading ? 'Looking through your photos' : `Start the ${nameOf(story)}`}</button>
+                    <p><strong>{news ? PRICE.facts + PRICE.cards + price : pictures * price} tokens</strong><span className="quiet" role="status">{missing || (account ? news ? 'You check the facts first' : 'You approve the people first' : 'You’ll sign in first, and this draft stays here')}</span></p>
+                    <button type="button" className="btn main big" disabled={!!missing || reading} onClick={() => { void start(); }}>{reading ? 'Looking through your photos' : news ? 'Get the facts' : `Start the ${nameOf(story)}`}</button>
                 </div>
             </div>
             <div className="work">
@@ -152,8 +159,8 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                         <ul className="comics">{recent.map(c => <ComicCard key={c.id} comic={c} open={open} />)}</ul>
                     </section>
                 )}
-                <Characters session={draft} view={view} account={account} />
-                <section className="stack">
+                {!news && <Characters session={draft} view={view} account={account} />}
+                {!news && <section className="stack">
                     <div className="heading"><h2>Start from an idea</h2><p className="quiet">Each one fills in the story, the cast, the place and the style. Change anything.</p></div>
                     <div className="ideas">
                         {IDEAS.map(idea => (
@@ -163,7 +170,7 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
                             </button>
                         ))}
                     </div>
-                </section>
+                </section>}
             </div>
         </main>
     );

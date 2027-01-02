@@ -29,12 +29,13 @@ import { Problem, ScreenProps } from './parts';
 import { PublicPeople } from './PublicPeople';
 import { Plans } from './Plans';
 import { PhotosStep } from './PhotosStep';
+import { CardsStep, FactsStep, NewsShare, TopicStep } from './News';
 import { Sample } from './Sample';
 import { SaveState, Session, syncAll } from './session';
 import { ShareStep } from './ShareStep';
 import { StoryShare } from './StoryShare';
 import { WriteStep } from './WriteStep';
-import { ART_STYLES, formatOf, inFormat, isSatire, isShortStory, nameOf, progressOf, styleOf } from './story';
+import { ART_STYLES, formatOf, inFormat, isNews, isSatire, isShortStory, nameOf, progressOf, styleOf } from './story';
 import type { Step, Story } from './types';
 
 const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
@@ -45,11 +46,16 @@ const STEPS: { id: Step; name: string; screen: React.FC<ScreenProps> }[] = [
 const STORY_STEPS: typeof STEPS = [
     { id: 'photos', name: 'Photos', screen: PhotosStep }, { id: 'cast', name: 'People', screen: CastStep }, { id: 'write', name: 'Story', screen: WriteStep }, { id: 'share', name: 'Share', screen: StoryShare },
 ];
-const isStep = (page: Page): page is Step => [...STEPS, ...STORY_STEPS].some(s => s.id === page);
+const NEWS_STEPS: typeof STEPS = [
+    { id: 'topic', name: 'News', screen: TopicStep }, { id: 'facts', name: 'Facts', screen: FactsStep }, { id: 'cards', name: 'Cards', screen: CardsStep }, { id: 'share', name: 'Share', screen: NewsShare },
+];
+const stepsOf = (story: Story): typeof STEPS => isNews(story) ? NEWS_STEPS : isShortStory(story) ? STORY_STEPS : STEPS;
+const ALL_STEPS = [...STEPS, ...STORY_STEPS, ...NEWS_STEPS];
+const isStep = (page: Page): page is Step => ALL_STEPS.some(s => s.id === page);
 /** The step to show. The page this tab was on may belong to the other kind of story. */
 const stepOf = (story: Story, page: Page) => {
-    const steps = isShortStory(story) ? STORY_STEPS : STEPS;
-    return steps.find(s => s.id === page) || steps.find(s => s.id === (isShortStory(story) ? 'write' : 'board'))!;
+    const steps = stepsOf(story);
+    return steps.find(s => s.id === page) || steps.find(s => s.id === (isNews(story) ? progressOf(story).step : isShortStory(story) ? 'write' : 'board'))!;
 };
 type Hub = 'start' | 'mine' | 'people' | 'styles' | 'sample' | 'ai' | 'plans' | 'account';
 type Page = Step | Hub;
@@ -69,7 +75,7 @@ const CURRENT = 'story_menu_current_comic';
 const recall = (): { id?: string; step?: Step } => { try { return JSON.parse(localStorage.getItem(CURRENT) || '{}') || {}; } catch { return {}; } };
 /** The page this tab was on, so a reload or a sign-in comes back to it. A new visit starts on the dashboard. */
 const PAGE = 'story_menu_page';
-const lastPage = (): Page => { const saved = sessionStorage.getItem(PAGE); return [...HUBS, ...STEPS, ...STORY_STEPS].find(p => p.id === saved)?.id || 'start'; };
+const lastPage = (): Page => { const saved = sessionStorage.getItem(PAGE); return [...HUBS, ...ALL_STEPS].find(p => p.id === saved)?.id || 'start'; };
 const DRAFT = 'story_menu_draft';
 
 const SAVE_TEXT: Record<SaveState, string> = {
@@ -273,14 +279,14 @@ const Open: React.FC<Omit<ScreenProps, 'view'> & { page: Page; keepTab: (id: str
                 </Drop></h1>
                 <p className="save-state" role="status">{SAVE_TEXT[view.save]}</p>
                 <nav className="steps" aria-label="Story steps">
-                    {(isShortStory(story) ? STORY_STEPS : STEPS).map(s => <button key={s.id} type="button" aria-current={step === s.id ? 'step' : undefined} onClick={() => go(s.id)}>{s.name}</button>)}
+                    {stepsOf(story).map(s => <button key={s.id} type="button" aria-current={step === s.id ? 'step' : undefined} onClick={() => go(s.id)}>{s.name}</button>)}
                 </nav>
                 <div className="group">
                     <button type="button" className="tool" title="Undo" aria-label="Undo" disabled={!view.canUndo} onClick={session.undo}><Icon name="undo" /></button>
                     <button type="button" className="tool" title="Redo" aria-label="Redo" disabled={!view.canRedo} onClick={session.redo}><Icon name="redo" /></button>
                 </div>
-                {step !== 'share' && <button type="button" className="btn read-it" disabled={!drawn} onClick={() => go('share')}>Read it</button>}
-                <button type="button" className="btn" disabled={!drawn || busy.has('pdf')} onClick={() => { void downloadPdf(session, props.account); }}>{busy.has('pdf') ? 'Making the PDF' : 'Export PDF'}</button>
+                {step !== 'share' && !isNews(story) && <button type="button" className="btn read-it" disabled={!drawn} onClick={() => go('share')}>Read it</button>}
+                {!isNews(story) && <button type="button" className="btn" disabled={!drawn || busy.has('pdf')} onClick={() => { void downloadPdf(session, props.account); }}>{busy.has('pdf') ? 'Making the PDF' : 'Export PDF'}</button>}
                 <span className="next" ref={setBar} />
             </div>
             {step !== 'share' && view.errors.pdf && <div className="strip"><Problem error={view.errors.pdf} /></div>}

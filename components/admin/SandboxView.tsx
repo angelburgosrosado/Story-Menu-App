@@ -20,7 +20,7 @@ interface Made { model: string; seconds: number; cost: number; tokens: number }
 type Try = { service: Service; note?: string } & ({ at: 'busy' } | { at: 'failed'; error: string } | ({ at: 'done'; imageUrl: string } & Made));
 interface Run { id: number; about: string; changed: boolean; tries: Try[] }
 
-const FORMATS: Record<Format, string> = { story: 'Short story', 'picture-book': 'Picture book', comic: 'Comic' };
+const FORMATS: Partial<Record<Format, string>> = { story: 'Short story', 'picture-book': 'Picture book', comic: 'Comic' };
 const messageOf = (e: unknown) => e instanceof Error ? e.message : 'Something went wrong. Please try again.';
 
 /** Something to test with straight away */

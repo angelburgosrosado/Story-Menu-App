@@ -2,18 +2,18 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Server } from 'http';
 
-vi.hoisted(() => { Object.assign(process.env, { VERCEL: '1', DATABASE_URL: 'postgres://stand-in@db.example/app' }); });
+vi.hoisted(() => { Object.assign(process.env, { VERCEL: '1', DATABASE_URL: 'postgres://stand-in@db.example/app', ADMIN_EMAIL: 'boss@example.com' }); });
 vi.mock('pg', async () => (await import('./neon')).pgDriver);
 vi.mock('../middleware/rateLimit', async (original) => {
     const pass = (_req: any, _res: any, next: any) => next();
     return { ...(await original<any>()), generalLimiter: pass, aiGenerationLimiter: pass };
 });
 import { signIn, sql, startApp, stop } from './neon';
-import { doubtAbout, HOSTS, siteOf, startTicked, strayNumbers } from '../newsFacts';
+import { doubtAbout, enoughTicked, HOSTS, siteOf, sitesOf, startTicked, strayNumbers } from '../newsFacts';
 import { costOf } from '../pricingIntelligence';
 
 let server: Server, base = '', call: Awaited<ReturnType<typeof startApp>>['call'];
-let ana: Record<string, string>, ben: Record<string, string>;
+let ana: Record<string, string>, ben: Record<string, string>, boss: Record<string, string>;
 const realFetch = globalThis.fetch;
 /** What the writer was asked, and what it answers, one after the other */
 let asked: any[], answers: any[];
@@ -22,8 +22,8 @@ const SEEN = ['https://www.nasa.gov/perihelion', 'https://apnews.com/sun?utm_sou
 beforeAll(async () => {
     ({ server, call } = await startApp());
     base = `http://127.0.0.1:${(server.address() as any).port}`;
-    [ana, ben] = [await signIn('ana'), await signIn('ben')];
-    for (const who of [ana, ben]) await call('GET', '/api/user/profile?email=x', who);
+    [ana, ben, boss] = [await signIn('ana'), await signIn('ben'), await signIn('boss')];
+    for (const who of [ana, ben, boss]) await call('GET', '/api/user/profile?email=x', who);
 }, 60000);
 afterAll(() => stop(server));
 beforeEach(() => {
@@ -107,7 +107,9 @@ describe('the cards', () => {
         const prompt = asked[1].input[0].content[0].text;
         expect(prompt).toContain('147,099,000');
         expect(prompt).not.toContain('tilt');
-        expect((await sql('SELECT cards, ticked FROM news_pieces WHERE id = $1', [id])).rows[0]).toMatchObject({ cards: { big: '147,099,000 km' }, ticked: ['f1', 'f2'] });
+        const { approved } = (await sql('SELECT approved FROM news_pieces WHERE id = $1', [id])).rows[0];
+        expect(approved).toMatchObject({ cards: { big: '147,099,000 km' } });
+        expect(approved.facts).toHaveLength(2);
     });
 
     it('are written again when a number comes from nowhere', async () => {
@@ -128,15 +130,57 @@ describe('the cards', () => {
     });
 
     it('are checked again after the creator changes them', async () => {
-        const id = newId(), check = (cards: any) => call('POST', '/api/ai/news-check', ana, { id, ticked: ['f1', 'f2'], cards, caption: '' });
+        const id = newId(), check = (cards: any) => call('POST', '/api/ai/news-check', ana, { id, ticked: ['f1', 'f2'], confirmed: true, cards, caption: '' });
         await look(id);
         answers.push({ problems: [] });
         expect((await check({ ...CARDS, why: 'It is 5 km closer.' })).body.problems).toEqual([{ part: 'why', problem: '5 is not in the facts you ticked.' }]);
-        expect((await sql('SELECT cards FROM news_pieces WHERE id = $1', [id])).rows[0].cards).toBeNull();
+        expect((await sql('SELECT approved FROM news_pieces WHERE id = $1', [id])).rows[0].approved).toBeNull();
         answers.push({ problems: [] });
         expect((await check(CARDS)).body.problems).toEqual([]);
-        expect((await sql('SELECT cards FROM news_pieces WHERE id = $1', [id])).rows[0].cards.why).toBe(CARDS.why);
+        expect((await sql('SELECT approved FROM news_pieces WHERE id = $1', [id])).rows[0].approved.cards.why).toBe(CARDS.why);
         expect((await check({ ...CARDS, hook: '' })).status).toBe(400);
+    });
+});
+
+describe('the reading link', () => {
+    const shared = async () => {
+        const id = newId();
+        await look(id);
+        answers.push(CARDS, { problems: [] });
+        await write(id);
+        const story = { format: 'news', title: 'Typed in the browser', language: 'en', readIn: 'en', cast: [], places: [], panels: [], photos: [], translations: {}, news: { host: 'benjamin-franklin', ticked: [], caption: '', cards: { ...CARDS, hook: 'The moon is cheese' } } };
+        expect((await call('PUT', `/api/stories/${id}`, ana, { story, revision: 0 })).status).toBe(200);
+        return { id, token: (await call('PUT', `/api/stories/${id}/share`, ana, { on: true })).body.shareToken };
+    };
+    const admin = (path: string, body?: any) => call(body ? 'POST' : 'GET', `/api/admin/news${path}`, boss, body);
+
+    it('shows what passed the check on the server, not what the browser saved', async () => {
+        const { token } = await shared(), { body } = await call('GET', `/api/stories/shared/${token}`);
+        expect(body).toMatchObject({ title: CARDS.hook, news: { cards: { hook: CARDS.hook }, host: 'benjamin-franklin' } });
+        expect(body.news.facts).toHaveLength(2);
+        expect(JSON.stringify(body)).not.toMatch(/cheese|ana@/);
+    });
+
+    it('takes reports, and shows nothing once the piece is taken down', async () => {
+        const { id, token } = await shared();
+        expect((await call('POST', '/api/news/reports', {}, { token, message: 'The distance is wrong.' })).body).toEqual({ sent: true });
+        expect((await call('POST', '/api/news/reports', {}, { token: 'nope', message: 'The distance is wrong.' })).status).toBe(400);
+        expect((await call('GET', '/api/admin/news', ana)).status).toBe(403);
+        const mine = (list: any) => list.body.pieces.find((p: any) => p.id === id);
+        expect(mine(await admin(''))).toMatchObject({ headline: CARDS.hook, removed: false, reports: [{ message: 'The distance is wrong.' }] });
+        expect(mine(await admin(`/pieces/${id}/reports-done`, {})).reports).toEqual([]);
+        expect(mine(await admin(`/pieces/${id}`, { removed: true })).removed).toBe(true);
+        expect((await call('GET', `/api/stories/shared/${token}`)).status).toBe(404);
+        expect((await write(id)).status).toBe(422);
+        const { closed } = (await admin('/closed', { words: 'Crypto Coin' })).body, { id: topic } = closed.find((c: any) => c.words === 'crypto coin');
+        expect((await look(newId(), FACTS, 'A new crypto coin')).status).toBe(422);
+        expect((await admin(`/closed/${topic}/open`, {})).body.closed.some((c: any) => c.words === 'crypto coin')).toBe(false);
+    });
+
+    it('goes with the story when it is deleted', async () => {
+        const { id } = await shared();
+        await call('DELETE', `/api/stories/${id}`, ana);
+        expect((await sql('SELECT 1 FROM news_pieces WHERE id = $1', [id])).rows).toHaveLength(0);
     });
 });
 
@@ -173,6 +217,10 @@ describe('the shared rules', () => {
         const base = { id: 'f1', kind: 'what' as const, text: 'x', key: true };
         expect(doubtAbout({ ...base, sources: [{ url: 'https://www.bbc.co.uk/1', name: '' }, { url: 'https://feeds.bbc.co.uk/2', name: '' }] })).toBe('one-source');
         expect(doubtAbout({ ...base, key: false, sources: [{ url: 'https://www.bbc.co.uk/1', name: '' }] })).toBe('');
+        expect(doubtAbout({ ...base, sources: [{ url: 'https://ces.tech/dates', name: 'CES', official: true }] })).toBe('');
+        expect(sitesOf([{ url: 'https://apnews.com/a', name: 'AP' }, { url: 'https://local.com/b', name: 'Associated Press, in Local News' }])).toBe(1);
+        const facts = [{ ...base, sources: [] }, { ...base, id: 'f2', key: false, sources: [] }, { ...base, id: 'f3', key: false, sources: [] }];
+        expect([enoughTicked(facts, ['f1', 'f2']), enoughTicked(facts, ['f2', 'f3']), enoughTicked(facts, ['f1'])]).toEqual([true, false, false]);
     });
     it('reads 1,000 and 1000 as the same number', () => {
         expect(strayNumbers({ hook: '1000 steps', big: '3.5%', what: '', why: '', close: '12' }, ['1,000 steps', '3.5 percent'])).toEqual(['12']);

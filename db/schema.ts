@@ -647,12 +647,9 @@ CREATE TABLE IF NOT EXISTS news_pieces (
     headline VARCHAR(200) NOT NULL DEFAULT '',
     serious BOOLEAN NOT NULL DEFAULT FALSE,
     facts JSONB NOT NULL,
-    ticked JSONB,
-    cards JSONB,
-    caption TEXT NOT NULL DEFAULT '',
+    approved JSONB,
     removed BOOLEAN NOT NULL DEFAULT FALSE,
     checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    approved_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_news_pieces_owner ON news_pieces(owner_email);

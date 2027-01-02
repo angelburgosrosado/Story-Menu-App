@@ -71,6 +71,13 @@ export const pictureCheckLimiter = rateLimit({
     message: 'Too many drawings at once. Please wait a minute.'
 });
 
+/** For readers who report a mistake in a news short, without signing in */
+export const reportLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    message: 'You sent a few reports already. Please try again later.'
+});
+
 export const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,  // 15 minutes
     max: 10,                     // 10 login attempts per 15 min

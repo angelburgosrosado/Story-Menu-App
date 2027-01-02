@@ -67,7 +67,7 @@ import { GENRES, STYLE_KEYWORDS, ART_STYLES, StartingFormat, CreatorFlow, StoryG
 import { CastMemberBrief, describeCastMember, focusCharacter } from './storyCast';
 import { DEFAULT_CATEGORIES, DEFAULT_FORMATS, DEFAULT_FLOWS, DEFAULT_GOALS, DEFAULT_USAGE_MODES, DEFAULT_PERSONAS, DEFAULT_STYLES, DEFAULT_PROMPT_TEMPLATES, DEFAULT_LANGUAGES, DEFAULT_GLOSSARY, DEFAULT_WORKFLOWS, DEFAULT_VOICES, DEFAULT_SOUNDTRACKS, DEFAULT_NARRATION_WORKFLOWS } from './admin-constants';
 
-import { generalLimiter, aiGenerationLimiter, pictureCheckLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
+import { generalLimiter, aiGenerationLimiter, pictureCheckLimiter, reportLimiter, authLimiter, checkoutLimiter, enforceTokenBudget } from './middleware/rateLimit';
 import { securityHeaders, validate, validateImageUpload, geminiSuggestSchema } from './middleware/security';
 import { logger } from './middleware/logger';
 import { errorTracker } from './middleware/errorTracker';
@@ -1175,9 +1175,10 @@ Sitemap: https://storymenu.app/sitemap.xml`
 
     app.use('/api/ai', createSandboxRouter({ requireAdmin, limiter: aiGenerationLimiter, aiHandler, chargeFor, logged, aiContext }));
 
-    const newsShorts = createNewsRouters({ getPool: () => getDbPool(), requireUser, requireAdmin, limiter: aiGenerationLimiter, aiHandler, charge, logged, aiContext });
+    const newsShorts = createNewsRouters({ getPool: () => getDbPool(), requireUser, limiter: aiGenerationLimiter, reportLimiter, aiHandler, charge, logged, aiContext });
     app.use('/api/news', newsShorts.news);
     app.use('/api/ai', newsShorts.ai);
+    app.use('/api/admin', requireAdmin, newsShorts.admin);
 
     const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: (email, tokens) => refundTokens(email, tokens, '/api/ai/image') });
     app.use('/api/ai/drawings', keptDrawings.router(requireUser));

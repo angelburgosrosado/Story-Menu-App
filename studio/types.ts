@@ -1,5 +1,6 @@
 /** What a photo comic is made of. The same shape is kept in the browser and in the account. */
 
+import type { FoundFacts, NewsCards, Problem, PublicNews } from '../newsFacts';
 import type { Box, Heads, Held, Spot, Words } from './lettering';
 
 export type Shot = 'wide' | 'full' | 'medium' | 'close-up' | 'over-the-shoulder' | 'high-angle' | 'low-angle';
@@ -114,10 +115,26 @@ export type Profile = 'instagram' | 'tiktok' | 'youtube' | 'x' | 'website';
 export interface Credit { name: string; profiles: Partial<Record<Profile, string>> }
 export interface PublicCredit { name: string; profiles: { site: string; label: string; url: string }[] }
 
+/** A news short: the facts that were found, what the maker ticked, and the four cards. Its picture is the only one in `panels`, and the host the only one in `cast`. */
+export interface NewsShort {
+    /** Library id of who presents it */
+    host: string;
+    found?: FoundFacts;
+    ticked: string[];
+    /** The maker says they checked the ticked facts */
+    confirmed?: boolean;
+    cards?: NewsCards;
+    caption: string;
+    /** What the cards and the facts were when they last passed the check (stampOf in news.ts) */
+    passed?: string;
+    problems?: Problem[];
+}
+
 export interface Story {
     id: string;
-    /** Missing for comics. A short story keeps its pictures in `panels` and its words in `prose`. */
-    format?: 'comic' | 'story';
+    /** Missing for comics. A short story keeps its pictures in `panels` and its words in `prose`. The topic of a news short is its `premise`. */
+    format?: 'comic' | 'story' | 'news';
+    news?: NewsShort;
     prose?: Block[];
     /** A short story laid out as a picture book: every page is a picture with a few words under it */
     pictureBook?: boolean;
@@ -159,7 +176,7 @@ export interface Story {
     translations: Record<string, Translation>;
 }
 
-export type Step = 'photos' | 'cast' | 'board' | 'draw' | 'write' | 'share';
+export type Step = 'photos' | 'cast' | 'board' | 'draw' | 'write' | 'topic' | 'facts' | 'cards' | 'share';
 
 /** What a reading link shows */
 export interface PublicPanel {
@@ -179,4 +196,4 @@ export interface PublicCover { picture: string; description: string; line: strin
 export interface PublicBlock { id: string; kind: BlockKind; text: string; picture?: string; beside?: boolean }
 export interface PublicProse { blocks: PublicBlock[]; titleStyle: TitleStyle; realPeople: boolean; pictureBook?: boolean }
 /** `prose` is only there for short stories */
-export interface PublicStory { /** Its pictures carry the satire label */ satire?: true; prose?: PublicProse; /** Only in comics. Short stories say so beside their words. */ realPeople?: true; credit?: PublicCredit; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }
+export interface PublicStory { /** Its pictures carry the satire label */ satire?: true; prose?: PublicProse; /** Only in news shorts */ news?: PublicNews; /** Only in comics. Short stories say so beside their words. */ realPeople?: true; credit?: PublicCredit; title: string; language: string; panels: PublicPanel[]; choice: ReaderChoice | null; front: PublicCover | null; back: PublicCover | null }

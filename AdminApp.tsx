@@ -43,6 +43,7 @@ interface AdminDashboardProps {
 import { getAdminKey, onAccountChange, setAdminKey, signOut } from "./signIn";
 import { AdminSignIn } from "./components/admin/AdminSignIn";
 import { SandboxView } from "./components/admin/SandboxView";
+import { NewsView } from "./components/admin/NewsView";
 
 const TITLES: Record<string, string> = {
   overview: "Overview",
@@ -54,6 +55,7 @@ const TITLES: Record<string, string> = {
   categories: "Taxonomy",
   languages: "Languages and glossary",
   moderation: "Moderation queue",
+  news: "News shorts",
   global_characters: "Global characters",
   logs: "Webhook and errors",
   integrations: "Payment APIs",
@@ -2533,6 +2535,8 @@ export const AdminApp: React.FC = () => {
                   )}
                 </div>
               )}
+
+              {activeTab === "news" && <NewsView />}
 
               {/* AI Sandbox Panel */}
               {activeTab === "ai_sandbox" && (

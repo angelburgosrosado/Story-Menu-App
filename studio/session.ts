@@ -82,9 +82,9 @@ export class Session {
     /** Work goes to the account only while its owner is the one signed in */
     private get canSync() { return !this.removed && !!currentUser && this.record.owner === currentUser; }
 
-    /** A change made by the app or an AI service. A new plan or cast cannot be mixed with older edits, so those can no longer be undone. */
+    /** A change made by the app or an AI service. A new plan, a new cast or new facts cannot be mixed with older edits, so those can no longer be undone. */
     update(change: (story: Story) => Story) {
-        const parts = (s: Story) => [...s.cast, ...s.places, ...s.panels].map(x => x.id).join();
+        const parts = (s: Story) => [...s.cast, ...s.places, ...s.panels].map(x => x.id).join() + (s.news?.found?.checkedAt || '');
         const before = parts(this.story);
         this.replace(change(this.story));
         if (parts(this.story) !== before) this.forget();

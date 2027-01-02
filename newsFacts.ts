@@ -3,7 +3,12 @@
  */
 import { PEOPLE, PublicPerson } from './publicPeople';
 
-export interface NewsSource { url: string; name: string }
+export interface NewsSource {
+    url: string;
+    name: string;
+    /** The office, company or organizer that the fact is about, telling it itself */
+    official?: true;
+}
 export interface NewsFact {
     id: string;
     kind: 'what' | 'number' | 'when' | 'where' | 'who' | 'why' | 'next';
@@ -14,7 +19,6 @@ export interface NewsFact {
     /** What another source says instead */
     differs?: string;
 }
-export type CardPart = 'hook' | 'what' | 'why' | 'close';
 export interface NewsCards {
     hook: string;
     /** The one number or date that stands large on the second card. Empty when there is none. */
@@ -26,6 +30,13 @@ export interface NewsCards {
 export const CARD_PARTS: (keyof NewsCards)[] = ['hook', 'big', 'what', 'why', 'close'];
 /** How many letters fit on a card */
 export const CARD_ROOM: Record<keyof NewsCards, number> = { hook: 80, big: 16, what: 190, why: 230, close: 130 };
+
+/** What the creator and the server see of a story that was looked up */
+export interface FoundFacts { topic: string; headline: string; serious: boolean; facts: NewsFact[]; checkedAt: string }
+export interface Problem { part: string; problem: string }
+/** What readers see: the cards that passed the check, with the facts behind them */
+export interface PublicNews { cards: NewsCards; facts: Pick<NewsFact, 'text' | 'sources'>[]; checkedAt: string; host: string }
+export const publicFacts = (facts: NewsFact[]): PublicNews['facts'] => facts.map(f => ({ text: f.text, sources: f.sources }));
 
 export interface NewsItem { title: string; about: string; serious: boolean; sources: NewsSource[] }
 
@@ -41,10 +52,14 @@ export const siteOf = (url: string): string => {
         return parts.slice(TWO_PART.test(parts.slice(-2).join('.')) ? -3 : -2).join('.');
     } catch { return ''; }
 };
-export const sitesOf = (sources: NewsSource[]): number => new Set(sources.map(s => siteOf(s.url)).filter(Boolean)).size;
+/** News agencies. Their reports are printed by many papers, and those copies prove nothing new. */
+const AGENCIES: [RegExp, string][] = [[/\bassociated press\b|\bAP\b/i, 'apnews.com'], [/\breuters\b/i, 'reuters.com'], [/\bAFP\b|agence france/i, 'afp.com']];
+const roomOf = ({ url, name }: NewsSource): string => AGENCIES.find(([said]) => said.test(name))?.[1] || siteOf(url);
+/** How many newsrooms stand behind something */
+export const sitesOf = (sources: NewsSource[]): number => new Set(sources.map(roomOf).filter(Boolean)).size;
 
 /** Why a fact starts unticked. Empty when it is sound. */
-export const doubtAbout = (fact: NewsFact): '' | 'differs' | 'one-source' => fact.differs ? 'differs' : fact.key && sitesOf(fact.sources) < 2 ? 'one-source' : '';
+export const doubtAbout = (fact: NewsFact): '' | 'differs' | 'one-source' => fact.differs ? 'differs' : fact.key && sitesOf(fact.sources) < 2 && !fact.sources.some(s => s.official) ? 'one-source' : '';
 export const startTicked = (facts: NewsFact[]): string[] => facts.filter(f => !doubtAbout(f)).map(f => f.id);
 
 /** Numbers as they are read: 1,000 and 1000 are the same */
@@ -58,3 +73,10 @@ export const strayNumbers = (cards: NewsCards, facts: string[]): string[] => {
 /** People from long ago can present the news: nobody can take it for something they said. People who died recently are left out. */
 export const canHost = (p: PublicPerson | undefined): boolean => p?.group === 'Long ago';
 export const HOSTS: PublicPerson[] = PEOPLE.filter(canHost);
+
+/** Facts that carry a card: at least two are ticked, and one of them is what the story is about */
+export const enoughTicked = (facts: NewsFact[], ticked: string[]): boolean => {
+    const on = facts.filter(f => ticked.includes(f.id));
+    return on.length >= 2 && (on.some(f => f.key) || !facts.some(f => f.key));
+};
+export const TICK_MORE = 'Tick at least two facts, and one of the main ones.';

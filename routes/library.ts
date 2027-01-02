@@ -81,7 +81,7 @@ export function createLibraryRouter({ requireUser, requireAccount, defaultPerson
             mine(`SELECT ${PROJECT} FROM projects WHERE user_id = $1`), mine(`SELECT ${CHARACTER} FROM character_vault WHERE user_id = $1`),
             mine(`SELECT ${DRAFT} FROM drafts WHERE user_id = $1`), mine('SELECT * FROM personas WHERE owner_id = $1'),
             mine('SELECT id, title, story, created_at, updated_at FROM comics WHERE owner_email = LOWER($1)', req.user.email),
-            mine('SELECT id, topic, headline, facts, cards, caption, created_at FROM news_pieces WHERE owner_email = LOWER($1)', req.user.email),
+            mine('SELECT id, topic, headline, facts, approved, created_at FROM news_pieces WHERE owner_email = LOWER($1)', req.user.email),
             mine('SELECT operation, model, tokens_in, tokens_out, created_at FROM ai_usage_logs WHERE LOWER(user_email) = LOWER($1)', req.user.email),
             mine('SELECT what, tokens, created_at FROM token_log WHERE user_id = $1 ORDER BY id'),
         ]);

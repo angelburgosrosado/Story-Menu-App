@@ -4,9 +4,9 @@
  */
 import { RequestHandler, Router } from 'express';
 import { AiError, CallContext, chooseProvider, Usage, writeJson } from '../ai';
-import { cardsRequest, checkRequest, factsRequest, Problem, readTopic, tidyCards, tidyCheck, tidyFacts, tidyScene, tidyToday, todayRequest } from '../ai/news';
+import { cardsRequest, checkRequest, factsRequest, readTopic, tidyCards, tidyCheck, tidyFacts, tidyScene, tidyToday, todayRequest } from '../ai/news';
 import { bad, words } from '../ai/story';
-import { CARD_PARTS, CARD_ROOM, canHost, isFresh, NewsCards, NewsFact, NewsItem } from '../newsFacts';
+import { CARD_PARTS, CARD_ROOM, canHost, enoughTicked, FoundFacts, isFresh, NewsCards, NewsFact, NewsItem, Problem, publicFacts, TICK_MORE } from '../newsFacts';
 import { peopleNamedIn, personById, plainly } from '../publicPeople';
 import type { Queryable } from './stories';
 
@@ -22,19 +22,19 @@ const canSearch = (ctx: CallContext): boolean => { try { return !!chooseProvider
 interface Tools {
     getPool: () => Queryable | null;
     requireUser: RequestHandler;
-    requireAdmin: RequestHandler;
     limiter: RequestHandler;
+    reportLimiter: RequestHandler;
     aiHandler: (name: string, run: (req: any, res: any) => Promise<any>) => RequestHandler;
     charge: (req: any, tokens: number) => Promise<void>;
     logged: <T extends { model: string; usage: Usage }>(req: any, result: T) => T;
     aiContext: (req: any) => CallContext;
 }
-export interface Piece { id: string; topic: string; headline: string; serious: boolean; facts: NewsFact[]; checkedAt: string; removed: boolean }
+interface Piece extends FoundFacts { id: string }
 
 const owner = (req: any) => String(req.verifiedEmail).toLowerCase();
-const toPiece = (row: any): Piece => ({ id: row.id, topic: row.topic, headline: row.headline, serious: row.serious, facts: row.facts, checkedAt: new Date(row.checked_at).toISOString(), removed: row.removed });
+const toPiece = (row: any): Piece => ({ id: row.id, topic: row.topic, headline: row.headline, serious: row.serious, facts: row.facts, checkedAt: new Date(row.checked_at).toISOString() });
 
-export const createNewsRouters = ({ getPool, requireUser, requireAdmin, limiter, aiHandler, charge, logged, aiContext }: Tools): { news: Router; ai: Router; admin: Router } => {
+export const createNewsRouters = ({ getPool, requireUser, limiter, reportLimiter, aiHandler, charge, logged, aiContext }: Tools): { news: Router; ai: Router; admin: Router } => {
     const [news, ai, admin] = [Router(), Router(), Router()];
     const store = (): Queryable => {
         const db = getPool();
@@ -65,9 +65,10 @@ export const createNewsRouters = ({ getPool, requireUser, requireAdmin, limiter,
         if (isBlocked(await blockedWords(db), text)) throw new AiError('blocked', 'This topic is closed for news shorts right now. Pick another story.');
     };
     /** The facts the creator ticked, straight from what was found */
-    const tickedOf = (piece: Piece, ticked: unknown): NewsFact[] => {
+    const tickedOf = (piece: Piece, { ticked, confirmed }: any): NewsFact[] => {
         const facts = piece.facts.filter(f => Array.isArray(ticked) && ticked.includes(f.id));
-        if (facts.length < 2) throw bad('Tick at least two facts.');
+        if (!enoughTicked(piece.facts, facts.map(f => f.id))) throw bad(TICK_MORE);
+        if (confirmed !== true) throw bad('Confirm that you checked the facts.');
         if (!isFresh(piece.checkedAt)) throw bad('These facts are more than 24 hours old. Look them up again first.');
         return facts;
     };
@@ -109,7 +110,7 @@ export const createNewsRouters = ({ getPool, requireUser, requireAdmin, limiter,
         const found = tidyFacts(value, seen);
         await refuseBlocked(db, [found.headline, ...found.facts.map(f => f.text)].join(' '));
         const { rows: [row] } = await db.query(`INSERT INTO news_pieces (id, owner_email, topic, headline, serious, facts) VALUES ($1, $2, $3, $4, $5, $6)
-            ON CONFLICT (id) DO UPDATE SET topic = $3, headline = $4, serious = $5, facts = $6, cards = NULL, caption = '', ticked = NULL, checked_at = NOW()
+            ON CONFLICT (id) DO UPDATE SET topic = $3, headline = $4, serious = $5, facts = $6, checked_at = NOW()
             WHERE news_pieces.owner_email = $2 AND NOT news_pieces.removed RETURNING *`, [id, owner(req), topic, found.headline, found.serious, JSON.stringify(found.facts)]);
         if (!row) throw bad('Start the news short again.');
         return res.json(toPiece(row));
@@ -126,13 +127,12 @@ export const createNewsRouters = ({ getPool, requireUser, requireAdmin, limiter,
     };
     const findProblems = async (req: any, cards: NewsCards, caption: string, facts: NewsFact[]): Promise<Problem[]> =>
         tidyCheck(logged(req, await writeJson<any>(checkRequest(cards, caption, facts), {}, aiContext(req))).value, cards, facts);
-    /** Only words that passed the check are kept for the reading page */
-    const approve = (db: Queryable, id: string, cards: NewsCards, caption: string, facts: NewsFact[]) =>
-        db.query('UPDATE news_pieces SET cards = $2, caption = $3, ticked = $4, approved_at = NOW() WHERE id = $1', [id, JSON.stringify(cards), caption, JSON.stringify(facts.map(f => f.id))]);
+    /** Only words that passed the check are kept for the reading page, which goes on showing these until others pass */
+    const approve = (db: Queryable, { id, checkedAt }: Piece, cards: NewsCards, facts: NewsFact[]) =>
+        db.query('UPDATE news_pieces SET approved = $2 WHERE id = $1', [id, JSON.stringify({ cards, facts: publicFacts(facts), checkedAt })]);
 
     ai.post('/news-short', requireUser, whenOn, limiter, aiHandler('Writing the cards', async (req, res) => {
-        const db = store(), piece = await findPiece(db, req, pieceId(req.body.id)), facts = tickedOf(piece, req.body.ticked), host = personById(req.body.host);
-        if (req.body.confirmed !== true) throw bad('Confirm that you checked the facts.');
+        const db = store(), piece = await findPiece(db, req, pieceId(req.body.id)), facts = tickedOf(piece, req.body), host = personById(req.body.host);
         if (!host || !canHost(host)) throw bad('Choose someone from long ago to present the news.');
         await charge(req, NEWS_TOKENS.cards);
         const request = cardsRequest({ facts, host, language: words(req.body.language, 12) || 'en', serious: piece.serious });
@@ -146,21 +146,57 @@ export const createNewsRouters = ({ getPool, requireUser, requireAdmin, limiter,
             problems = await findProblems(req, cards, extra.caption, facts);
             if (!problems.length) break;
         }
-        if (!problems.length) await approve(db, piece.id, cards, extra.caption, facts);
+        if (!problems.length) await approve(db, piece, cards, facts);
         // The artist only ever draws the host, whatever the writer put in the scene
         if (peopleNamedIn(extra.scene).some(p => p.id !== host.id)) extra.scene = `${host.name} holds up a newspaper without any words on it and points at it with a smile`;
         return res.json({ cards, ...extra, problems });
     }));
 
     ai.post('/news-check', requireUser, whenOn, limiter, aiHandler('Checking the cards', async (req, res) => {
-        const db = store(), piece = await findPiece(db, req, pieceId(req.body.id)), facts = tickedOf(piece, req.body.ticked);
+        const db = store(), piece = await findPiece(db, req, pieceId(req.body.id)), facts = tickedOf(piece, req.body);
         const cards = readCards(req.body.cards), caption = words(req.body.caption, 400);
         await refuseBlocked(db, [...Object.values(cards), caption].join(' '));
         await charge(req, NEWS_TOKENS.check);
         const problems = await findProblems(req, cards, caption, facts);
-        if (!problems.length) await approve(db, piece.id, cards, caption, facts);
+        if (!problems.length) await approve(db, piece, cards, facts);
         return res.json({ problems });
     }));
+
+    // ── Mistakes readers report ─────────────────────────────────────────────
+
+    news.post('/reports', reportLimiter, plain(async (req, res) => {
+        const db = store(), message = words(req.body?.message, 1000), token = String(req.body?.token || '');
+        if (message.length < 5) throw bad('Say in a few words what is wrong.');
+        const { rowCount } = await db.query(`INSERT INTO news_reports (piece_id, message)
+            SELECT p.id, $2 FROM news_pieces p JOIN comics c ON c.id = p.id WHERE c.share_token = $1 AND NOT p.removed
+            AND (SELECT COUNT(*) FROM news_reports r WHERE r.piece_id = p.id AND NOT r.done) < 50`, [token, message]);
+        if (!rowCount) throw bad('This news short can’t be reported right now.');
+        return res.json({ sent: true });
+    }));
+
+    // ── For the owner of the site ───────────────────────────────────────────
+
+    const all = async (db: Queryable) => {
+        const pieces = await db.query(`SELECT p.id, p.owner_email, p.headline, p.approved, p.removed, p.created_at, c.share_token,
+            COALESCE((SELECT json_agg(json_build_object('id', r.id, 'message', r.message, 'at', r.created_at) ORDER BY r.id) FROM news_reports r WHERE r.piece_id = p.id AND NOT r.done), '[]') AS reports
+            FROM news_pieces p LEFT JOIN comics c ON c.id = p.id ORDER BY EXISTS (SELECT 1 FROM news_reports r WHERE r.piece_id = p.id AND NOT r.done) DESC, p.created_at DESC LIMIT 200`);
+        const closed = await db.query('SELECT id, words FROM news_blocked ORDER BY words');
+        return {
+            on: newsIsOn(), closed: closed.rows,
+            pieces: pieces.rows.map(p => ({ id: p.id, owner: p.owner_email, headline: p.approved?.cards?.hook || p.headline, facts: p.approved?.facts || [], removed: p.removed, createdAt: p.created_at, shareToken: p.share_token, reports: p.reports })),
+        };
+    };
+    const change = (path: string, run: (db: Queryable, req: any) => Promise<unknown>) =>
+        admin.post(path, plain(async (req, res) => { const db = store(); await run(db, req); return res.json(await all(db)); }));
+    admin.get('/news', plain(async (_req, res) => res.json(await all(store()))));
+    change('/news/pieces/:id', (db, req) => db.query('UPDATE news_pieces SET removed = $2 WHERE id = $1', [pieceId(req.params.id), req.body?.removed === true]));
+    change('/news/pieces/:id/reports-done', (db, req) => db.query('UPDATE news_reports SET done = TRUE WHERE piece_id = $1', [pieceId(req.params.id)]));
+    change('/news/closed', async (db, req) => {
+        const topic = plainly(words(req.body?.words, 120));
+        if (topic.length < 3) throw bad('Type a topic of at least three letters.');
+        await db.query('INSERT INTO news_blocked (words) VALUES ($1) ON CONFLICT DO NOTHING', [topic]);
+    });
+    change('/news/closed/:id/open', (db, req) => db.query('DELETE FROM news_blocked WHERE id = $1', [Number(req.params.id) || 0]));
 
     return { news, ai, admin };
 };

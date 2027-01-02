@@ -47,6 +47,7 @@ import { asDrawnPeople, checkPeopleRules, realPeopleIn, sceneCheck, withPeopleRu
 import { calculateTokenCost, costOf } from './pricingIntelligence';
 import apiV1Router from './routes/v1/index';
 import { createStoriesRouter } from './routes/stories';
+import { createNewsRouters } from './routes/news';
 import { createReadingPage } from './routes/readingPage';
 import { createKeptDrawings } from './routes/drawings';
 import { createSandboxRouter } from './routes/admin-sandbox';
@@ -1061,9 +1062,10 @@ Sitemap: https://storymenu.app/sitemap.xml`
      * Every feature goes through the ./ai connection layer. The /api/gemini addresses are older names for the same routes.
      */
 
-    const logAiUsage = async (email: string, operation: string, modelId: string, { tokensIn, tokensOut }: Usage) => {
+    const logAiUsage = async (email: string, operation: string, modelId: string, usage: Usage) => {
+        const { tokensIn, tokensOut } = usage;
         try {
-            const costUsd = costOf(modelId, { tokensIn, tokensOut });
+            const costUsd = costOf(modelId, usage);
             const pool = getDbPool();
             if (pool) {
                 await pool.query(
@@ -1172,6 +1174,10 @@ Sitemap: https://storymenu.app/sitemap.xml`
     });
 
     app.use('/api/ai', createSandboxRouter({ requireAdmin, limiter: aiGenerationLimiter, aiHandler, chargeFor, logged, aiContext }));
+
+    const newsShorts = createNewsRouters({ getPool: () => getDbPool(), requireUser, requireAdmin, limiter: aiGenerationLimiter, aiHandler, charge, logged, aiContext });
+    app.use('/api/news', newsShorts.news);
+    app.use('/api/ai', newsShorts.ai);
 
     const keptDrawings = createKeptDrawings({ getPool: () => getDbPool(), refund: (email, tokens) => refundTokens(email, tokens, '/api/ai/image') });
     app.use('/api/ai/drawings', keptDrawings.router(requireUser));

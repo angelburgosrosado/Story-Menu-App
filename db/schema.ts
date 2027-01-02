@@ -633,6 +633,42 @@ CREATE TABLE IF NOT EXISTS kept_drawings (
 );
 CREATE INDEX IF NOT EXISTS idx_kept_drawings_created ON kept_drawings(created_at);
 
+-- NEWS SHORTS (routes/news.ts): the list everyone sees, the facts behind each piece, what readers reported, closed topics
+CREATE TABLE IF NOT EXISTS news_today (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    items JSONB NOT NULL DEFAULT '[]',
+    made_at TIMESTAMPTZ,
+    asked_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS news_pieces (
+    id UUID PRIMARY KEY,
+    owner_email VARCHAR(255) NOT NULL,
+    topic VARCHAR(500) NOT NULL,
+    headline VARCHAR(200) NOT NULL DEFAULT '',
+    serious BOOLEAN NOT NULL DEFAULT FALSE,
+    facts JSONB NOT NULL,
+    ticked JSONB,
+    cards JSONB,
+    caption TEXT NOT NULL DEFAULT '',
+    removed BOOLEAN NOT NULL DEFAULT FALSE,
+    checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    approved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_news_pieces_owner ON news_pieces(owner_email);
+CREATE TABLE IF NOT EXISTS news_reports (
+    id SERIAL PRIMARY KEY,
+    piece_id UUID NOT NULL REFERENCES news_pieces(id) ON DELETE CASCADE,
+    message TEXT NOT NULL,
+    done BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS news_blocked (
+    id SERIAL PRIMARY KEY,
+    words VARCHAR(120) NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- AI USAGE AND COST
 CREATE TABLE IF NOT EXISTS ai_usage_logs (
     id SERIAL PRIMARY KEY,

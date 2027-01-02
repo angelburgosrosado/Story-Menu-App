@@ -36,8 +36,8 @@ const call = async (service: string, url: string, init: RequestInit, timeoutMs =
     throw failure(service, response.status, typeof error?.message === 'string' ? error.message.slice(0, 200) : '');
 };
 
-const postJson = (service: string, url: string, headers: Record<string, string>, body: unknown) =>
-    call(service, url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const postJson = (service: string, url: string, headers: Record<string, string>, body: unknown, timeoutMs?: number) =>
+    call(service, url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }, timeoutMs);
 
 /** For services that take pictures as a plain list, the prompt has to say which picture is which. */
 const withPictureList = (prompt: string, references: Reference[] = []) =>
@@ -97,13 +97,14 @@ const openai: AiProvider = {
     name: 'OpenAI',
     keyNames: ['OPENAI_API_KEY'],
     minors: { canApprove: true, note: 'Needs zero data retention switched on by OpenAI before photos of under-13s are sent.' },
+    searches: true,
     model: capability => {
         if (capability === 'image') return env('OPENAI_IMAGE_MODEL') || 'gpt-image-2.6-flare';
         // OpenAI's own text-to-speech models shut down on January 6, 2027, so its audio chat model reads instead
         if (capability === 'speech') return env('OPENAI_SPEECH_MODEL') || 'gpt-audio-1.5';
         return env('OPENAI_TEXT_MODEL') || 'gpt-6-luna';
     },
-    async write({ prompt, pictures = [], schema }) {
+    async write({ prompt, pictures = [], schema, search }) {
         const response = await postJson('OpenAI', 'https://api.openai.com/v1/responses', { Authorization: `Bearer ${env('OPENAI_API_KEY')}` }, {
             model: openai.model('text', {}),
             store: false,
@@ -116,13 +117,22 @@ const openai: AiProvider = {
                 ],
             }],
             ...(schema && { text: { format: { type: 'json_schema', name: 'answer', strict: true, schema } } }),
-        });
+            ...(search && { tools: [{ type: 'web_search' }], tool_choice: 'required', max_tool_calls: search, include: ['web_search_call.action.sources'] }),
+        }, search ? 240000 : undefined);
         const data: any = await response.json();
+        const lookups = (data.output || []).filter((item: any) => item.type === 'web_search_call');
         const parts = (data.output || []).flatMap((item: any) => item.content || []);
         if (parts.some((part: any) => part.type === 'refusal')) throw new AiError('blocked', 'OpenAI would not write this. Try describing it differently.');
         const text = parts.filter((part: any) => part.type === 'output_text').map((part: any) => part.text).join('');
         if (!text || data.status === 'incomplete') throw new AiError('failed', 'OpenAI did not finish writing. Please try again.');
-        return { text, usage: { tokensIn: data.usage?.input_tokens || 0, tokensOut: data.usage?.output_tokens || 0 } };
+        const usage = { tokensIn: data.usage?.input_tokens || 0, tokensOut: data.usage?.output_tokens || 0 };
+        if (!search) return { text, usage };
+        const seen = [
+            ...lookups.flatMap((item: any) => [item.action?.url, ...(item.action?.sources || []).map((s: any) => s?.url)]),
+            ...parts.flatMap((part: any) => (part.annotations || []).map((a: any) => a?.url)),
+        ].filter((url: any) => typeof url === 'string');
+        // Only searches have a price of their own. Opening a page it found does not.
+        return { text, seen: [...new Set<string>(seen)], usage: { ...usage, searches: lookups.filter((item: any) => !item.action || item.action.type === 'search').length } };
     },
     async draw({ prompt, references = [], aspectRatio = '3:4', draft }) {
         checkReferenceCount('OpenAI', references, 16);

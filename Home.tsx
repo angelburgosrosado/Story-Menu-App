@@ -6,6 +6,7 @@ import { FREE_TOKENS } from './checkoutPrices';
 import { Compare } from './home/Compare';
 import { Formats } from './home/Formats';
 import { News, NEWS_SHORT_TOKENS } from './home/News';
+import { NewsStage } from './home/NewsStage';
 import { Side, Stage } from './home/Stage';
 import { WORLDS } from './home/worlds';
 import { HomeIdea, keepIdea } from './homeIdea';
@@ -15,6 +16,7 @@ const CARDS = [
     'The cover, with the title The One Lemon', 'How it starts: the first picture above the first lines',
     'The big line: The lemon left a bright circle in his palm.', 'An invitation to read it: The One Lemon, a short story, 3 minutes',
 ];
+const SIDES: [Side, string][] = [['story', 'Tell a story'], ['news', 'Explain the news']];
 /** Where the same woman turns up again */
 const AGAIN = [
     { art: '/site/ferry-phone.webp', alt: 'Elena at the rail of a ferry at night, under a red moon', text: 'A mystery at sea' },
@@ -30,11 +32,17 @@ export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => v
     const open = () => onNavigate(signedIn ? 'studio' : 'signup');
     const start = (idea: HomeIdea) => { keepIdea(idea); open(); };
 
+    const sides = (
+        <div className="sides" role="group" aria-label="What to make">
+            {SIDES.map(([id, label]) => <button key={id} type="button" aria-pressed={id === side} onClick={() => setSide(id)}>{label}</button>)}
+        </div>
+    );
     const news = <News onStart={() => start({ format: 'news' })} />;
 
     return (
         <main className="home" data-world={side === 'news' ? 'news' : world.id}>
-            <Stage side={side} onSide={setSide} world={world} onWorld={setWorld} signedIn={signedIn} onStart={premise => start(side === 'news' ? { premise, format: 'news' } : { premise, format: 'story', artStyle: 'Modern editorial' })} />
+            {side === 'news' ? <NewsStage sides={sides} signedIn={signedIn} onStart={premise => start({ premise, format: 'news' })} />
+                : <Stage sides={sides} world={world} onWorld={setWorld} signedIn={signedIn} onStart={premise => start({ premise, format: 'story', artStyle: 'Modern editorial' })} />}
             {side === 'news' && news}
 
             <section className="cast-you-know">
@@ -81,7 +89,7 @@ export const Home: React.FC<{ signedIn: boolean; onNavigate: (view: string) => v
                     <p>You get {FREE_TOKENS} tokens when you confirm your email. That is enough for two or three short stories, a picture book and a comic, or {Math.floor(FREE_TOKENS / NEWS_SHORT_TOKENS)} news shorts. Changing the words yourself costs nothing.</p>
                     <div className="buttons"><button type="button" className="btn main big" onClick={open}>{signedIn ? 'Open the Studio' : 'Create a free account'}</button><button type="button" className="btn big" onClick={() => onNavigate('pricing')}>See the prices</button></div>
                 </div>
-                {side === 'news' ? <img className="host" src="/site/host-franklin.webp" width="768" height="1024" loading="lazy" alt="" />
+                {side === 'news' ? <img className="host" src="/site/host-amara.webp" width="768" height="1024" loading="lazy" alt="" />
                     : <img src={`/site/${world.id}-phone.webp`} width="764" height="900" loading="lazy" alt="" />}
             </section>
         </main>

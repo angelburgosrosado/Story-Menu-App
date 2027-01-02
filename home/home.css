@@ -5,10 +5,30 @@
 }
 .studio.site > main.home[data-world=ferry] { --sky: #112053; --a: #142557; --b: #F2705F; --name: #FF705E; }
 .studio.site > main.home[data-world=moon] { --sky: #E24A3E; --a: #C23529; --b: #B9CDF2; --name: #FFFFFF; }
-/* The news side: yellow paper, and the host in front of dark letters */
-.studio.site > main.home[data-world=news] { --sky: #FFC72C; --a: #1F51A6; --b: #F2705F; --name: #101A3C; }
-.studio.site.at-home:has(.home[data-world=news]) .masthead-bar { color: var(--ink); }
-.studio.site.at-home:has(.home[data-world=news]) .masthead-bar .btn.main { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+/* The news side, set like a broadcast: red screen, white letters, dark straps */
+.studio.site > main.home[data-world=news] { --sky: #D21F2B; --a: #1F51A6; --b: #B9CDF2; --name: #FFFFFF; }
+.studio.site .on-air .poster { --tallest: 25vw; height: clamp(470px, 44vw, 70svh); }
+.studio.site .on-air .rings { position: absolute; left: 50%; top: 46%; width: 170vmax; height: 170vmax; transform: translate(-50%, -50%); border-radius: 50%; background: repeating-radial-gradient(circle, #E23541 0 5.4vmax, #D21F2B 5.5vmax 10.8vmax); }
+.studio.site .on-air .clock { position: absolute; top: clamp(70px, 6vw, 100px); right: var(--gap); display: flex; align-items: baseline; gap: 12px; color: #FFFFFF; font-size: 17px; font-weight: 600; }
+.studio.site .on-air .clock strong { font: 800 clamp(20px, 2vw, 32px)/1 var(--head); font-stretch: 112%; font-variant-numeric: tabular-nums; }
+.studio.site .strap { position: absolute; z-index: 2; left: 0; bottom: clamp(18px, 2.4vw, 36px); width: min(780px, 62vw); color: #FFFFFF; }
+.studio.site .strap span { display: inline-block; margin-left: var(--gap); padding: 6px 14px; background: var(--yellow); color: #101A3C; font-weight: 800; font-size: 16px; line-height: 1.3; }
+.studio.site .strap p { padding: 14px 24px 16px var(--gap); background: #101A3C; font: 800 clamp(20px, 2.1vw, 34px)/1.1 var(--head); font-stretch: 112%; letter-spacing: -.02em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; }
+.studio.site .ticker { position: relative; z-index: 2; display: flex; align-items: stretch; height: 52px; background: #101A3C; color: #FFFFFF; --blue: #FFFFFF; }
+.studio.site .ticker > strong { flex: none; display: flex; align-items: center; padding: 0 20px 0 var(--gap); background: var(--yellow); color: #101A3C; font: 800 18px/1 var(--head); font-stretch: 112%; }
+.studio.site .ticker .run { flex: 1; min-width: 0; display: flex; overflow: hidden; }
+.studio.site .ticker ul { flex: none; display: flex; align-items: center; margin: 0; padding: 0; list-style: none; }
+.studio.site .ticker li { padding: 0 28px; white-space: nowrap; font-size: 17px; font-weight: 600; border-right: 2px solid #FFFFFF59; line-height: 1.1; }
+.studio.site .ticker button { flex: none; width: 52px; display: grid; place-items: center; border: 0; background: #101A3C; color: inherit; cursor: pointer; }
+.studio.site .ticker button:focus-visible { outline-offset: -4px; }
+@media (prefers-reduced-motion: no-preference) {
+    .studio.site .ticker ul { animation: ticker 38s linear infinite; }
+    .studio.site .ticker:is(.is-still, :hover) ul { animation-play-state: paused; }
+    @keyframes ticker { to { transform: translateX(-100%); } }
+    .studio.site .strap { animation: strap-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes strap-in { from { transform: translateX(-100%); } }
+}
+@media (prefers-reduced-motion: reduce) { .studio.site .ticker button { display: none; } }
 .studio.site.at-home .masthead-bar { position: absolute; z-index: 5; left: 0; right: 0; color: #FFFFFF; }
 .studio.site.at-home .masthead-bar button:focus-visible { outline-color: #FFFFFF; }
 .studio.site .home > section { padding: clamp(64px, 8vw, 128px) var(--gap); transition: background-color .5s ease; }
@@ -25,8 +45,7 @@
 .studio.site .poster .name { position: absolute; top: clamp(66px, 5.6vw, 96px); left: var(--gap); right: var(--gap); color: var(--name); white-space: nowrap; }
 .studio.site .poster .name p { font: 700 clamp(17px, 2vw, 34px)/1.1 var(--head); font-stretch: 112%; color: #FFFFFF; }
 .studio.site .poster .name span { display: inline-block; font-family: var(--head); font-weight: 900; font-stretch: 100%; line-height: .8; letter-spacing: -.035em; text-transform: uppercase; padding-top: .09em; margin-left: -.07em; }
-.studio.site .home[data-world=news] .poster .name p { color: var(--ink); }
-.studio.site .poster > .host { --tall: max(54vw, 470px); }
+.studio.site .poster > .host { --tall: max(56vw, 560px); }
 .studio.site .sides { grid-column: 1 / -1; display: flex; gap: clamp(18px, 3.4vw, 48px); border-bottom: 2px solid var(--ink); }
 .studio.site .sides button { min-height: 44px; margin-bottom: -2px; padding: 0 0 8px; border: 0; border-bottom: 8px solid transparent; background: none; color: var(--muted); font: 800 clamp(19px, 2vw, 28px)/1.1 var(--head); font-stretch: 112%; letter-spacing: -.02em; cursor: pointer; }
 .studio.site .sides button:hover { color: var(--ink); }
@@ -101,12 +120,16 @@
 .studio.site .news-steps h3 { margin: 0 0 8px; font: 800 clamp(22px, 2vw, 30px)/1.1 var(--head); font-stretch: 112%; letter-spacing: -.02em; }
 .studio.site .news-section .go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .studio.site .console form.topic { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.studio.site .topic .hint { font-size: 16px; color: var(--muted); margin-bottom: 6px; }
-.studio.site .worlds img.host { background: var(--yellow); object-position: 50% 12%; }
-.studio.site .home[data-world=news] > .last { color: var(--ink); --blue: var(--ink); }
-.studio.site .home[data-world=news] > .last .btn.main { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
-.studio.site .home[data-world=news] > .last .btn:not(.main) { border-color: var(--ink); color: var(--ink); }
-.studio.site .home[data-world=news] > .last .btn:not(.main):hover { background: var(--ink); color: #FFFFFF; }
+.studio.site .front-page { margin: 0; padding: 0; border: 0; }
+.studio.site .topic .front-page legend { padding: 0 0 6px; font: 800 20px/1.2 var(--head); font-stretch: 112%; }
+.studio.site .topic .front-page button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 20px; width: 100%; padding: 12px 12px 12px 0; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--ink); text-align: left; font: 400 16px/1.3 var(--plain); cursor: pointer; }
+.studio.site .topic .front-page strong { font-size: 18px; font-weight: 700; }
+.studio.site .topic .front-page span { color: var(--muted); }
+.studio.site .topic .front-page button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.studio.site .topic .front-page button[aria-pressed=true] { padding-left: 12px; background: #D21F2B; border-color: #D21F2B; color: #FFFFFF; }
+.studio.site .topic .front-page button[aria-pressed=true] span { color: #FFFFFF; }
+.studio.site .console .your-own input { min-height: 48px; font: 400 18px/1.3 var(--plain); }
+.studio.site .worlds img.host { background: #D21F2B; object-position: 50% 8%; }
 
 /* The same woman in other stories */
 .studio.site .reuse { display: grid; grid-template-columns: 2.7fr 1fr 1fr 1fr; gap: clamp(8px, 1.2vw, 20px); }
@@ -172,7 +195,13 @@
     .studio.site .reuse figcaption { font-size: 15px; line-height: 1.25; padding: 8px 0 10px; }
     /* The cards go past the edge, as they do in a post */
     .studio.site .news-steps { grid-template-columns: minmax(0, 1fr); }
-    .studio.site .poster > .host { --tall: 450px; top: 78px; }
+    .studio.site .on-air .poster { --tallest: 34vw; height: 480px; }
+    .studio.site .poster > .host { --tall: 520px; top: 104px; }
+    .studio.site .on-air .clock { top: 68px; }
+    .studio.site .on-air .clock span { display: none; }
+    .studio.site .strap { width: 100%; bottom: 0; }
+    .studio.site .ticker > strong { padding-right: 14px; }
+    .studio.site .topic .front-page button { grid-template-columns: minmax(0, 1fr); }
     .studio.site :is(.posts ul, .short-cards) { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * var(--gap)); padding: 0 var(--gap); scroll-padding: 0 var(--gap); }
     .studio.site :is(.posts, .short-cards) li { flex: 0 0 74%; scroll-snap-align: start; }
     .studio.site .looks .gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }

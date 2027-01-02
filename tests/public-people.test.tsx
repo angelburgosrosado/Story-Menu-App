@@ -5,10 +5,10 @@ import { existsSync } from 'fs';
 import React, { useSyncExternalStore } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SATIRE_LOOK, SATIRE_STYLE, findPeople, GROUPS, isCartoonOnly, PEOPLE, peopleNamedIn, personById, personNamed, portraitOf } from '../publicPeople';
+import { SATIRE_LOOK, SATIRE_STYLE, editorialPortraitOf, findPeople, GROUPS, isCartoonOnly, PEOPLE, peopleNamedIn, personById, personNamed, portraitOf } from '../publicPeople';
 import { PublicPeople } from '../studio/PublicPeople';
 import { RealPeople } from '../studio/RealPeople';
-import { drawPanel, suggestCast } from '../studio/make';
+import { castPerson, drawPanel, suggestCast } from '../studio/make';
 import { StoryOptions } from '../studio/Options';
 import { labelBox } from '../studio/paint';
 import { picturePrice } from '../studio/price';
@@ -25,7 +25,7 @@ describe('the list', () => {
         expect(new Set(PEOPLE.map(p => p.id)).size).toBe(PEOPLE.length);
         for (const p of PEOPLE) {
             expect([p.id, /^[a-z0-9-]+$/.test(p.id), !!p.role, p.look.length > 60 && p.look.length <= 600, GROUPS.includes(p.group), (p.group === 'Today') === !p.years]).toEqual([p.id, true, true, true, true, true]);
-            expect([p.id, existsSync(`public${portraitOf(p.id)}`)]).toEqual([p.id, true]);
+            expect([p.id, existsSync(`public${portraitOf(p.id)}`), existsSync(`public${editorialPortraitOf(p.id)}`)]).toEqual([p.id, true, !isCartoonOnly(p.id)]);
         }
     });
     it('finds people by part of a name, without accents, and by what they did', () => {
@@ -41,6 +41,8 @@ describe('the list', () => {
     it('knows who is meant, and who is only a namesake', () => {
         expect(peopleNamedIn('A letter to simon bolivar, and JFK’s answer.').map(p => p.id)).toEqual(['simon-bolivar', 'john-f-kennedy']);
         expect(peopleNamedIn('Queen Elizabeth II smiled').map(p => p.id)).toEqual(['elizabeth-ii']);
+        expect(peopleNamedIn('Indira Gandhi met Erdogan').map(p => p.id)).toEqual(['indira-gandhi', 'recep-tayyip-erdogan']);
+        expect(peopleNamedIn('Gandhi wrote to Indira Gandhi').map(p => p.id).sort()).toEqual(['indira-gandhi', 'mahatma-gandhi']);
         expect(personNamed('Cleopatra')).toBeUndefined(); // may be a cat
         expect(personNamed('Lincoln')).toBeUndefined();
     });
@@ -53,6 +55,16 @@ describe('in a story', () => {
         expect(S.addPerson(story, lincoln, 'again')).toBe(story);
         expect([S.needsDrawing(story, member), S.needsDrawing({ ...story, artStyle: 'Pixel art' }, member)]).toEqual([false, true]);
         expect(S.collectCharacters([S.castSource(story, 1)])).toEqual([]);
+    });
+    it('starts from the portrait that suits the story, so nobody is redrawn without need', async () => {
+        const asked: string[] = [];
+        vi.stubGlobal('fetch', async (url: string) => { asked.push(url); return new Response(new Blob(['x']), { headers: { 'content-type': 'image/webp' } }); });
+        const [plain, satire] = [Session.create('story'), Session.create('story')];
+        await castPerson(plain, lincoln);
+        await castPerson(satire, personById('joe-biden')!);
+        await castPerson(satire, lincoln);
+        expect(asked).toEqual(['/studio/people/editorial/abraham-lincoln.webp', '/studio/people/joe-biden.webp', '/studio/people/abraham-lincoln.webp']);
+        for (const { story } of [plain, satire]) expect(story.cast.map(c => S.needsDrawing(story, c))).toEqual(story.cast.map(() => false));
     });
     it('puts the satire label back where a picture is cropped', () => {
         const cast = (id: string) => S.publicStory(S.addPerson(S.newStory('story'), personById(id)!, 'file'));

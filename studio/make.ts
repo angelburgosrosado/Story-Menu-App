@@ -1,5 +1,5 @@
 /** The steps that call an AI service. Each one saves its result into the session it started from. */
-import { portraitOf, PublicPerson } from '../publicPeople';
+import type { PublicPerson } from '../publicPeople';
 import * as api from './api';
 import { comicFile } from './comics';
 import { cutOut, fromDataUrl, shrink, sizeOf, toDataUrl, toWav } from './pictures';
@@ -8,7 +8,7 @@ import type { Awaited } from './localStore';
 import type { Session } from './session';
 import {
     addCharacter, addPerson, applyReading, applyStoryboard, applySuggestion, applyTranslation, artDirection, audienceFor, bestFaces, changePanel, Character, childNote, facesFor, figuresIn, findPanel, fromChildPhoto, isCover, isSatire, isShortStory, lengthId, linesToTranslate, MAX_PHOTOS, maySend, missingForPlan, needsAnswer, needsDrawing, newId, newPicture, newSheet, numberLines,
-    planOf, portray, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, unportrayed, withRoom,
+    planOf, portraitIn, portray, ratioOf, readNumberedLines, referencesFor, replaceIn, spokenWords, unportrayed, withRoom,
 } from './story';
 import type { Area, CastMember, MadeFrom, Panel, Place, Story } from './types';
 
@@ -110,16 +110,17 @@ export const reuseCharacter = (session: Session, character: Character) => sessio
     session.update(s => addCharacter(s, character, file));
 });
 
-const copyPortrait = async (session: Session, person: PublicPerson): Promise<string> => {
-    const answer = await fetch(portraitOf(person.id)).catch(() => null);
+const copyPortrait = async (session: Session, person: PublicPerson): Promise<{ file: string; artStyle: string }> => {
+    const { url, artStyle } = portraitIn(session.story, person);
+    const answer = await fetch(url).catch(() => null);
     const picture = answer?.ok ? await answer.blob() : null;
     if (!picture?.type.startsWith('image/')) throw new api.ApiError(`The portrait of ${person.name} didn’t load. Check your connection and try again.`, 0, 'offline');
-    return session.addFile(picture);
+    return { file: await session.addFile(picture), artStyle };
 };
 /** Puts someone from the library of public people in the story */
 export const castPerson = (session: Session, person: PublicPerson) => session.run('reuse', async () => {
-    const file = await copyPortrait(session, person);
-    session.update(s => addPerson(s, person, file));
+    const { file, artStyle } = await copyPortrait(session, person);
+    session.update(s => addPerson(s, person, file, artStyle));
 });
 
 type Kind = 'cast' | 'places';
@@ -166,8 +167,8 @@ export const suggestCast = (session: Session, providers: api.Providers | null = 
     session.update(s => applySuggestion(s, suggestion, known));
     // Somebody from the library looks the way they do there. Without the portrait they can still be drawn from the words.
     for (const { id, person } of unportrayed(session.story, api.drawsCartoons(providers))) {
-        const file = await copyPortrait(session, person).catch(() => null);
-        if (file) session.update(s => portray(s, id, person, file));
+        const copy = await copyPortrait(session, person).catch(() => null);
+        if (copy) session.update(s => portray(s, id, person, copy.file, copy.artStyle));
     }
 });
 

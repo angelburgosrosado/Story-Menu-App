@@ -33,6 +33,8 @@ export const PEOPLE: PublicPerson[] = [
     past('cleopatra', 'Cleopatra', '69–30 BC', 'Queen of Egypt', 'A woman of 32 with olive skin, a strong curved nose, dark eyes lined with kohl and dark curled hair held in a bun by a royal band. Long white linen dress, wide gold and lapis collar.', ['Cleopatra VII', 'Queen Cleopatra']),
     past('julius-caesar', 'Julius Caesar', '100–44 BC', 'Roman general and ruler', 'A lean man of 52 with a thin, lined face, high cheekbones, keen dark eyes and short receding gray hair under a laurel wreath. White toga with a broad purple border.'),
     past('genghis-khan', 'Genghis Khan', 'about 1162–1227', 'Founder of the Mongol Empire', 'A powerful Mongol man of 50 with a broad weathered face, narrow watchful eyes, a long thin gray beard and mustache. Fur-trimmed hat and a heavy deep red robe with a leather belt.', ['Chinggis Khan']),
+    past('mansa-musa', 'Mansa Musa', 'about 1280–1337', 'Emperor of Mali', 'A stately Black man of 45 with dark brown skin, a full face, a short black beard and calm, wise eyes. White turban under a tall gold crown, flowing white robe with wide gold borders and a gold necklace.', ['Musa I of Mali', 'Kanga Musa']),
+    past('saladin', 'Saladin', '1137–1193', 'Sultan of Egypt and Syria', 'A slim Kurdish man of 50 with light olive skin, a thoughtful face, dark eyes and a neat dark beard touched with gray. White turban, long dark green robe with gold trim and a wide sash.', ['Saladin', 'Salah ad-Din al-Ayyubi']),
     past('joan-of-arc', 'Joan of Arc', 'about 1412–1431', 'French heroine and saint', 'A young adult woman of 19 with short dark hair cut in a bob, a clear open face and a determined gaze. Full suit of polished steel armor over a red tunic.', ['Jeanne d’Arc', 'Juana de Arco']),
     past('elizabeth-i', 'Elizabeth I', '1533–1603', 'Queen of England', 'A slim woman of 45 with very pale skin, a high forehead, thin curved nose and tightly curled red hair set with pearls. Black and gold gown with huge sleeves and a wide white lace ruff.', ['Queen Elizabeth I', 'Elizabeth the First']),
     past('catherine-the-great', 'Catherine the Great', '1729–1796', 'Empress of Russia', 'A stately woman of 50 with a round face, rosy cheeks, blue eyes and powdered gray hair piled high under a small diamond crown. Silver silk gown with a blue sash and an ermine cape.'),
@@ -40,6 +42,14 @@ export const PEOPLE: PublicPerson[] = [
     past('queen-victoria', 'Queen Victoria', '1819–1901', 'Queen of the United Kingdom', 'A short, round woman of 65 with a full face, heavy-lidded blue eyes and gray hair parted in the middle. Black silk dress, white lace veil, small diamond crown and a blue sash.'),
 
     century('mahatma-gandhi', 'Mahatma Gandhi', '1869–1948', 'Led India to independence', 'A thin Indian man of 62 with brown skin, a shaved head, large ears, a gray mustache, round wire glasses and a warm smile. Plain white homespun cloth wrapped as a dhoti with a white shawl over his shoulders.', ['Mohandas Gandhi', 'Gandhi']),
+    century('indira-gandhi', 'Indira Gandhi', '1917–1984', 'Prime minister of India', 'A slender Indian woman of 60 with light brown skin, a long curved nose, dark eyes and short wavy black hair with one broad white streak swept back from the forehead. Deep red silk sari with a gold border and a plain watch.'),
+    century('ataturk', 'Mustafa Kemal Atatürk', '1881–1938', 'Founder and first president of Turkey', 'A trim man of 50 with fair skin, piercing light blue eyes, strong slanted eyebrows, high cheekbones and thin blond hair combed straight back. Black tailcoat, white waistcoat, white shirt with a wing collar and a white bow tie.', ['Atatürk', 'Kemal Atatürk']),
+    century('haile-selassie', 'Haile Selassie', '1892–1975', 'Emperor of Ethiopia', 'A small, slight Ethiopian man of 55 with brown skin, a narrow fine-boned face, large solemn dark eyes, a curved nose, wavy dark hair and a full dark beard. Khaki dress uniform with rows of ribbons, a leather belt and a short dark cape.', ['Emperor Haile Selassie', 'Ras Tafari Makonnen']),
+    century('mao-zedong', 'Mao Zedong', '1893–1976', 'Founder of the People’s Republic of China', 'A tall, heavy Chinese man of 60 with a broad round face, a high forehead, black hair receding and combed back, and a mole on his chin below the lower lip. Plain gray buttoned tunic suit with four pockets and a turned-down collar.', ['Mao Tse-tung', 'Chairman Mao']),
+    century('charles-de-gaulle', 'Charles de Gaulle', '1890–1970', 'French general and president', 'A very tall, upright man of 68 with a long face, a large long nose, big ears, heavy-lidded eyes, a small gray mustache and a small chin. Khaki French general’s uniform and a round flat-topped cap with gold braid.', ['General de Gaulle', 'De Gaulle']),
+    century('kwame-nkrumah', 'Kwame Nkrumah', '1909–1972', 'First president of Ghana', 'A Black man of 48 with dark brown skin, a high broad forehead, receding short black hair, bright wide-set eyes and a clean-shaven face. Large toga-like cloth of kente in gold, green and red over one shoulder, white undershirt.'),
+    century('anwar-sadat', 'Anwar Sadat', '1918–1981', 'President of Egypt', 'A tall, slim Egyptian man of 59 with dark brown skin, a bald head with short dark hair at the sides, a trim gray-black mustache and warm dark eyes. Well-cut light gray suit, white shirt and dark striped tie.', ['Anwar el-Sadat']),
+    century('che-guevara', 'Che Guevara', '1928–1967', 'Argentine revolutionary', 'A lean man of 32 with fair olive skin, long wavy dark brown hair, a thin scruffy mustache and beard and intense brown eyes. Black beret with a small star and an olive green zipped jacket.', ['Ernesto Guevara', 'Ernesto Che Guevara']),
     century('franklin-d-roosevelt', 'Franklin D. Roosevelt', '1882–1945', '32nd US president', 'A broad-shouldered man of 55 with a strong chin, thinning gray hair combed back, rimless pince-nez glasses and a confident smile. Dark blue double-breasted suit with a bow tie, seated.', ['Franklin Roosevelt', 'Franklin Delano Roosevelt', 'FDR']),
     century('eleanor-roosevelt', 'Eleanor Roosevelt', '1884–1962', 'Diplomat and US first lady', 'A tall woman of 60 with soft waved gray hair pinned up, kind blue eyes, a wide smile with prominent teeth. Navy dress, pearl necklace and a fur-collared coat.'),
     century('winston-churchill', 'Winston Churchill', '1874–1965', 'British prime minister', 'A stout man of 66 with a round, heavy face, a bulldog frown and very little white hair. Black three-piece suit, white shirt, navy bow tie with white dots, a watch chain and a black homburg hat.'),
@@ -73,24 +83,45 @@ export const PEOPLE: PublicPerson[] = [
     today('javier-milei', 'Javier Milei', '', 'President of Argentina since 2023', 'A man of 53 with a thick, tousled mop of dark brown hair, long wide sideburns, light blue eyes and a broad face. Black leather jacket over a dark shirt.', ['Milei']),
     today('nayib-bukele', 'Nayib Bukele', '', 'President of El Salvador since 2019', 'A man of 43 with slicked-back black hair, a neatly trimmed dark beard, olive skin and brown eyes. Dark navy high-collared jacket with gold embroidery on the collar.', ['Bukele']),
     today('narendra-modi', 'Narendra Modi', '', 'Prime minister of India since 2014', 'A sturdy Indian man of 73 with white hair combed back, a trimmed white beard, and rimless glasses. Cream kurta with an orange sleeveless Nehru jacket.', ['Modi']),
+    today('vladimir-putin', 'Vladimir Putin', '', 'President of Russia, 2000 to 2008 and since 2012', 'A compact man of 74 with thin, fine light gray-blond hair, a smooth pale face, a high forehead, narrow pale blue eyes and thin lips. Dark navy suit, white shirt and dark red tie.', ['Putin']),
+    today('xi-jinping', 'Xi Jinping', '', 'President of China since 2013', 'A tall, solid Chinese man of 73 with a broad, full face, thick black hair combed back from a side part, small dark eyes and a slight, calm smile. Dark navy suit, white shirt and plain burgundy tie.'),
+    today('kim-jong-un', 'Kim Jong Un', '', 'Leader of North Korea since 2011', 'A heavyset Korean man of 42 with a round face, full cheeks, black hair swept up and back and shaved high at the sides, short thin eyebrows and dark-rimmed glasses. Black buttoned tunic suit with a closed collar and wide trousers.'),
+    today('recep-tayyip-erdogan', 'Recep Tayyip Erdoğan', '', 'President of Turkey since 2014', 'A tall man of 72 with a long face, thin short gray hair, heavy-lidded brown eyes with bags beneath them and a clipped gray mustache. Navy checked suit jacket, white shirt and blue patterned tie.', ['Erdoğan', 'Tayyip Erdoğan']),
+    today('mohammed-bin-salman', 'Mohammed bin Salman', '', 'Crown prince of Saudi Arabia since 2017', 'A tall, broad man of 41 with olive skin, dark eyes, a strong nose and a full, neatly shaped black beard. Red and white checked headdress with a black cord, white robe and a dark brown cloak with gold edging.', ['Mohammad bin Salman', 'Muhammad bin Salman']),
+    today('mark-carney', 'Mark Carney', '', 'Prime minister of Canada since 2025', 'A fit man of 61 with short, neat silver-gray hair parted at the side, a tanned oval face, blue-gray eyes, dark eyebrows and a composed half smile. Well-cut dark navy suit, white shirt and dark tie.'),
+    today('andy-burnham', 'Andy Burnham', '', 'British prime minister since 2026', 'A slim man of 56 with thick, dark brown hair graying at the sides and brushed forward, dark heavy eyebrows, large brown eyes and a boyish face. Dark casual jacket over a plain black T-shirt.'),
+    today('friedrich-merz', 'Friedrich Merz', '', 'Chancellor of Germany since 2025', 'A very tall, thin man of 71 with a long narrow face, a high bald forehead with a small tuft of gray hair, rimless glasses and thin lips. Dark gray suit, white shirt and blue tie.', ['Chancellor Merz']),
+    today('pedro-sanchez', 'Pedro Sánchez', '', 'Prime minister of Spain since 2018', 'A tall, athletic man of 54 with short, thick dark hair graying at the temples, a long lean face, a strong square jaw, dark eyebrows and brown eyes. Slim navy suit, white shirt and narrow burgundy tie.'),
+    today('sanae-takaichi', 'Sanae Takaichi', '', 'Prime minister of Japan since 2025', 'A slim Japanese woman of 65 with short, layered dark brown hair, arched eyebrows, dark eyes and a bright determined smile. Royal blue jacket, white top and a pearl necklace.', ['Takaichi Sanae']),
+    today('abelardo-de-la-espriella', 'Abelardo de la Espriella', '', 'President of Colombia since 2026', 'A stocky man of 48 with olive skin, dark hair combed back with plenty of shine, a full, carefully trimmed dark beard with some gray and brown eyes. Elegant three-piece navy suit, white shirt, silk tie and a pocket handkerchief.', ['De la Espriella']),
+    today('jose-antonio-kast', 'José Antonio Kast', '', 'President of Chile since 2026', 'A tall, slim man of 60 with fair skin, neatly combed short gray-blond hair parted at the side, blue eyes, a long face and a polite smile. Navy suit, light blue shirt and plain blue tie.'),
+    today('miguel-diaz-canel', 'Miguel Díaz-Canel', '', 'President of Cuba since 2018', 'A tall, broad man of 66 with thick silver-gray hair combed back, a square fleshy face, dark eyebrows and brown eyes. White guayabera shirt with pleats and dark trousers.', ['Díaz-Canel']),
+    today('benjamin-netanyahu', 'Benjamin Netanyahu', '', 'Prime minister of Israel, 1996 to 1999, 2009 to 2021 and 2022 to 2026', 'A heavyset man of 77 with silver-white hair swept across his head, a broad jowly face, gray-blue eyes, dark eyebrows and a firm mouth. Dark navy suit, white shirt and light blue tie.', ['Netanyahu']),
     today('charles-iii', 'King Charles III', '', 'King of the United Kingdom since 2022', 'A man of 75 with neatly parted silver hair, large ears, a long ruddy face and blue eyes. Gray double-breasted suit, blue shirt, patterned tie and a pocket handkerchief.', ['Charles III', 'Prince Charles']),
     today('leo-xiv', 'Pope Leo XIV', '', 'Pope since 2025', 'A man of 69 with short, neat dark gray hair parted at the side, a long oval face, dark eyebrows, deep smile lines, brown eyes and a mild, reserved smile. White cassock, red shoulder cape, white skullcap and a gold cross on a cord.', ['Leo XIV', 'Robert Prevost']),
 ];
 
-/** The picture style every portrait is drawn in */
-export const PORTRAIT_STYLE = 'Modern editorial';
+/** What the library shows: everyone as a cartoon, in one look */
 export const portraitOf = (id: string): string => `/studio/people/${id}.webp`;
-/** FLUX will not draw these people (checked 2027-01-01). Google does, and the app only has it draw them as satire cartoons with a label on every picture. */
+/** The style of the other portrait, which everyone who can be in a story of any style has too. It has natural proportions, so stories start from it. */
+export const PORTRAIT_STYLE = 'Modern editorial';
+export const editorialPortraitOf = (id: string): string => `/studio/people/editorial/${id}.webp`;
+/** Living politicians. The app only has Google draw them, as satire cartoons with a label on every picture. FLUX refused the first 15 (checked 2027-01-01) and was not asked for the rest. */
 const CARTOON_ONLY = [
     'barack-obama', 'bill-clinton', 'claudia-sheinbaum', 'donald-trump', 'emmanuel-macron',
     'george-w-bush', 'giorgia-meloni', 'hillary-clinton', 'javier-milei', 'joe-biden',
     'kamala-harris', 'lula-da-silva', 'narendra-modi', 'nayib-bukele', 'volodymyr-zelenskyy',
+    'abelardo-de-la-espriella', 'andy-burnham', 'benjamin-netanyahu', 'friedrich-merz', 'jose-antonio-kast',
+    'kim-jong-un', 'mark-carney', 'miguel-diaz-canel', 'mohammed-bin-salman', 'pedro-sanchez',
+    'recep-tayyip-erdogan', 'sanae-takaichi', 'vladimir-putin', 'xi-jinping',
 ];
 export const isCartoonOnly = (id: string | undefined): boolean => !!id && CARTOON_ONLY.includes(id);
 /** The one style they are drawn in, and what the artist is told for it. It can never pass for a photograph. */
 export const SATIRE_STYLE = 'Satire cartoon';
 export const SATIRE_LOOK = 'obvious hand-drawn newspaper cartoon, bold ink outlines, flat watercolor washes, a large head on a small body, warm cream paper, never like a photograph';
-export const portraitStyleOf = (id: string): string => isCartoonOnly(id) ? SATIRE_STYLE : PORTRAIT_STYLE;
+/** The portrait someone goes into a story with, and the style it is in. `cartoon` is for a story that is a satire cartoon already. */
+export const portraitFor = (id: string, cartoon = false): { url: string; artStyle: string } =>
+    cartoon || isCartoonOnly(id) ? { url: portraitOf(id), artStyle: SATIRE_STYLE } : { url: editorialPortraitOf(id), artStyle: PORTRAIT_STYLE };
 /** Everyone who can be picked. The people who are only drawn as cartoons are there when Google is set up. */
 export const libraryWith = (cartoons: boolean): PublicPerson[] => PEOPLE.filter(p => cartoons || !isCartoonOnly(p.id));
 
@@ -104,10 +135,16 @@ export const personNamed = (name: string): PublicPerson | undefined => {
     const plain = plainly(name);
     return NAMES.find(({ names }) => names.includes(plain))?.person;
 };
-/** Everyone in the library who is named in a text */
+const LONGEST_FIRST = NAMES.flatMap(({ person, names }) => names.map(name => ({ person, name }))).sort((a, b) => b.name.length - a.name.length);
+/** Everyone in the library who is named in a text. Longer names count first, so Indira Gandhi is not also Mahatma Gandhi. */
 export const peopleNamedIn = (text: string): PublicPerson[] => {
-    const plain = ` ${plainly(text)} `;
-    return NAMES.filter(({ names }) => names.some(name => plain.includes(` ${name} `))).map(({ person }) => person);
+    let plain = ` ${plainly(text)} `;
+    const found = new Set<PublicPerson>();
+    for (const { person, name } of LONGEST_FIRST) if (plain.includes(` ${name} `)) {
+        found.add(person);
+        plain = plain.replaceAll(` ${name} `, ' | ');
+    }
+    return PEOPLE.filter(p => found.has(p));
 };
 export const findPeople = (search: string, group?: Group, cartoons = false): PublicPerson[] => {
     const wanted = plainly(search);

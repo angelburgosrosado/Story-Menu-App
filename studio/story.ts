@@ -1,5 +1,5 @@
 /** The rules of a story, with no screen, storage or network in them. */
-import { isCartoonOnly, libraryWith, personById, personNamed, portraitStyleOf, PublicPerson, SATIRE_LOOK, SATIRE_STYLE } from '../publicPeople';
+import { isCartoonOnly, libraryWith, personById, personNamed, portraitFor, PublicPerson, SATIRE_LOOK, SATIRE_STYLE } from '../publicPeople';
 import { publicCredit } from './credit';
 import type { Heads, Spot, Words } from './lettering';
 import type { Area, Block, CastMember, CoverKind, Covers, Head, MadeFrom, Panel, Path, Photo, Place, PublicBlock, PublicCover, PublicPanel, PublicProse, PublicStory, ReaderChoice, SetAside, Shot, Side, Sighting, Step, Story, StoryLength, Time, TitleStyle } from './types';
@@ -275,20 +275,22 @@ export const addCharacter = (s: Story, { key, title, artStyle, minors, member }:
 
 const figureKey = (person: PublicPerson) => `public-${person.id}`;
 export const hasPerson = (s: Story, person: PublicPerson): boolean => hasCharacter(s, figureKey(person));
-const asPerson = (member: CastMember, person: PublicPerson, file: string): CastMember => ({
+/** The library portrait that suits the story best, so it is redrawn only when it has to be */
+export const portraitIn = (s: Story, person: PublicPerson) => portraitFor(person.id, isSatire(s));
+const asPerson = (member: CastMember, person: PublicPerson, file: string, artStyle: string): CastMember => ({
     ...member, name: person.name, description: person.look, under18: false, figure: person.id, sheet: file, fromPhoto: false, madeFrom: undefined,
-    reused: { id: figureKey(person), title: '', file, artStyle: portraitStyleOf(person.id), fromPhoto: false },
+    reused: { id: figureKey(person), title: '', file, artStyle, fromPhoto: false },
 });
 /** Puts someone from the library in the story, with their portrait already copied into it as `file` */
-export const addPerson = (s: Story, person: PublicPerson, file: string): Story =>
-    hasPerson(s, person) ? s : { ...s, cast: [...s.cast, asPerson(newMember(), person, file)] };
+export const addPerson = (s: Story, person: PublicPerson, file: string, artStyle = portraitIn(s, person).artStyle): Story =>
+    hasPerson(s, person) ? s : { ...s, cast: [...s.cast, asPerson(newMember(), person, file, artStyle)] };
 /** Who in the cast is in the library but was only described in words so far */
 export const unportrayed = (s: Story, cartoons = false): { id: string; person: PublicPerson }[] => s.cast.flatMap(c => {
     const person = !c.figure && !c.sheet && !c.photos.length && !c.under18 && personNamed(c.name);
     return person && libraryWith(cartoons).includes(person) && !hasPerson(s, person) ? [{ id: c.id, person }] : [];
 });
-export const portray = (s: Story, id: string, person: PublicPerson, file: string): Story =>
-    hasPerson(s, person) ? s : { ...s, cast: s.cast.map(c => c.id === id ? asPerson(c, person, file) : c) };
+export const portray = (s: Story, id: string, person: PublicPerson, file: string, artStyle = portraitIn(s, person).artStyle): Story =>
+    hasPerson(s, person) ? s : { ...s, cast: s.cast.map(c => c.id === id ? asPerson(c, person, file, artStyle) : c) };
 /** Library ids of the public people among these, also of those whose name was typed by hand */
 export const figuresIn = (cast: CastMember[]): string[] => [...new Set(list(cast).flatMap((c: CastMember) => (personById(c?.figure) || personNamed(String(c?.name || '')))?.id || []))];
 /** Readers are always told that it is fiction when someone from the library is in it */

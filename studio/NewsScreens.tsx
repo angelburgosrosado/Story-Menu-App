@@ -5,13 +5,14 @@ import { CARD_ROOM, doubtAbout, enoughTicked, HOSTS, NewsCards, NewsFact, siteOf
 import { editorialPortraitOf } from '../publicPeople';
 import type { Account } from './account';
 import { CreditFields } from './CreditFields';
-import { pictureOf, saveCards } from './download';
+import { pictureOf, saveCards, sharesPictures } from './download';
 import { changeCard, changeNews, factsAreFresh, newsOf, passes, publicNews } from './news';
 import type { CardShape } from './newsCards';
 import { checkCards, drawHost, getToday, lookUpFacts, refreshToday, setHost, Today, writeCards } from './newsJobs';
 import { Choice, Confirm, Languages, Problem, ScreenProps } from './parts';
 import { picturePrice } from './price';
 import type { Session, SessionView } from './session';
+import { SocialLinks } from './ShareLink';
 import { planChanged } from './story';
 
 /** In tokens, as the server charges them (NEWS_TOKENS in routes/news.ts) */
@@ -250,6 +251,9 @@ export const NewsShare: React.FC<ScreenProps> = ({ session, view, account, go, s
     );
     const link = shareToken ? `${window.location.origin}/read/${shareToken}` : '';
     const copy = (what: string, text: string) => navigator.clipboard.writeText(text).then(() => setCopied(what), () => setCopied('no'));
+    const phone = sharesPictures(), words = link ? `${caption.trim()}\n\n${link}` : caption;
+    // The caption is copied first and not waited for: a browser opens the share menu only straight after a tap
+    const shareCards = () => { if (phone) void copy('shared', words); void saveCards(session, strip.blobs); };
     const copyLink = () => session.run('share', async () => { await copy('link', await session.readingLink()); });
     return (
         <main>
@@ -262,15 +266,17 @@ export const NewsShare: React.FC<ScreenProps> = ({ session, view, account, go, s
                 <aside className="stack">
                     <Choice label="Shape" options={SHAPES} value={shape} columns={2} onPick={id => setShape(id as CardShape)} />
                     <div className="stack tight wide-buttons">
-                        <button type="button" className="btn main" disabled={!strip.ready || !fresh || busy.has('cards')} onClick={() => { void saveCards(session, strip.blobs); }}>{strip.ready || strip.failed ? 'Save the cards' : 'Making the cards'}</button>
-                        <button type="button" className="btn" onClick={() => { void copy('caption', link ? `${caption.trim()}\n\n${link}` : caption); }}>{copied === 'caption' ? 'Caption copied' : 'Copy the caption'}</button>
+                        <button type="button" className="btn main" disabled={!strip.ready || !fresh || busy.has('cards')} onClick={shareCards}>{!strip.ready && !strip.failed ? 'Making the cards' : phone ? 'Share' : 'Save the cards'}</button>
+                        <button type="button" className="btn" onClick={() => { void copy('caption', words); }}>{copied === 'caption' ? 'Caption copied' : 'Copy the caption'}</button>
                         <button type="button" className="btn" disabled={busy.has('share') || (!fresh && !shareToken)} onClick={() => account ? void copyLink() : signIn()}>{busy.has('share') ? 'Saving the cards' : copied === 'link' ? 'Link copied' : 'Copy reading link'}</button>
                     </div>
+                    {phone && <p className="quiet" role="status">{copied === 'shared' ? 'The caption is copied. Paste it into your post.' : 'Share opens your phone’s menu with the four cards, and copies the caption to paste into your post.'}</p>}
                     {copied === 'no' && <p className="notice">This browser blocked copying. Select the text and copy it yourself.</p>}
                     <p className="quiet" dir="auto">{caption}</p>
                     <Problem error={errors.cards || errors.share} signIn={signIn} />
                     {link && <label className="field">Reading link<input readOnly value={link} onFocus={e => e.target.select()} /></label>}
-                    <p className="quiet">The reading link shows the cards with every source to open. {link ? 'The caption brings it along when you copy it.' : 'Copy it first, and the caption brings it along.'}</p>
+                    {link && fresh && <nav className="link-buttons" aria-label="Share the reading link on"><SocialLinks title={cards.hook} url={link} className="btn" /></nav>}
+                    <p className="quiet">The reading link shows the cards with every source to open. {link ? 'The caption brings it along when you copy it.' : 'Copy it first. Then the caption brings it along, and you can send it by WhatsApp, Facebook, X or email from here.'}</p>
                     <CreditFields session={session} view={view} account={account} />
                     {shareToken && <Confirm label="Turn the link off" question="The link stops working for everyone who has it." confirm="Turn it off" onConfirm={() => { setCopied(''); void session.run('share', async () => { await session.share(false); }); }} />}
                 </aside>

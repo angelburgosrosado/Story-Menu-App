@@ -193,6 +193,8 @@
 .studio .buttons { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .studio .buttons.end { margin-top: auto; }
 .studio .wide-buttons .btn { width: 100%; }
+.studio .link-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.studio .link-buttons .btn { text-decoration: none; }
 .studio .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 24px; }
 .studio .card.flush { padding: 0; overflow: hidden; }
 .studio .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 28px 40px; align-items: start; }

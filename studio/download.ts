@@ -32,12 +32,17 @@ export const downloadEpub = (session: Session) => session.run('epub', async () =
     save(await makeEpub(session.id, story, pictureOf(session)), story.title || 'story', 'epub');
 });
 
+const asFiles = (cards: Blob[], name: string) => cards.map((card, i) => new File([card], `${name} ${i + 1}.jpg`, { type: 'image/jpeg' }));
+
+/** Whether this is a phone or tablet whose share menu takes pictures */
+export const sharesPictures = (): boolean => window.matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: asFiles([new Blob(['1'])], 'card') });
+
 /** On a phone the cards go to its share menu, where they can be saved to the photos or posted at once. Elsewhere they come as one file. */
 export const saveCards = (session: Session, cards: Blob[]) => session.run('cards', async () => {
     const title = publicStory(session.story).title || 'story';
     const name = title.replace(/[\\/:*?"<>|]+/g, ' ').trim();
-    const files = cards.map((card, i) => new File([card], `${name} ${i + 1}.jpg`, { type: 'image/jpeg' }));
-    if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+    const files = asFiles(cards, name);
+    if (sharesPictures()) {
         try { await navigator.share({ files }); return; } catch (e) {
             // Closing the menu is not a problem
             if (e instanceof Error && e.name === 'AbortError') return;

@@ -88,6 +88,9 @@ export const Home: React.FC<Props> = ({ draft, account, providers, begin, open, 
     const satire = isSatire(story), cartoon = story.cast.find(c => isCartoonOnly(c.figure))?.figure;
     const prose = isShortStory(story), news = isNews(story);
     const { today, loading } = useToday(account, news);
+    // Someone can arrive here from a news short while the site has them switched off
+    const off = news && today?.on === false;
+    useEffect(() => { if (off) draft.update(s => inFormat(s, 'story')); }, [off, draft]);
     const kinds = KINDS.filter(k => k.id !== 'news' || news || today?.on);
     const set = (change: Partial<typeof story>) => draft.update(s => ({ ...s, ...change }));
 

@@ -28,5 +28,7 @@
 .news-page :is(form, .share-story) button { min-height: 48px; padding: 0 20px; border: 2px solid var(--ink); border-radius: 4px; background: #FFC72C; color: var(--ink); font: inherit; font-weight: 750; cursor: pointer; }
 .news-page footer { padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 18px; }
 .news-page footer :is(nav, ul) { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0; list-style: none; }
+.news-page .make-yours { padding-top: 24px; border-top: 1px solid #C9CEDC; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.news-page .make-yours > a { min-height: 52px; padding: 0 24px; border-radius: 4px; background: var(--ink); color: #FFFFFF; font-weight: 750; text-decoration: none; }
 .news-page :is(a, button, textarea):focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 @media (max-width: 480px) { .news-card, .news-card h1, .news-sources, .news-page footer { padding-inline: 20px; } .news-card.first { padding: 0; } }

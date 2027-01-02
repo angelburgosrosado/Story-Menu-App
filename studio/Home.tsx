@@ -7,7 +7,7 @@ import { Characters } from './Characters';
 import { ComicCard, useComics } from './comics';
 import { applyIdea, Idea, IDEAS, SAMPLE } from './ideas';
 import { findCast, minorsAllowed, suggestCast } from './make';
-import { NewsOptions, NewsStage, PRICE, useToday } from './News';
+import { NewsOptions, NewsStage, PRICE, useToday } from './NewsScreens';
 import { lookUpFacts } from './newsJobs';
 import { SatireNote, styleArt, StoryOptions, StyleStrip } from './Options';
 import { Problem } from './parts';

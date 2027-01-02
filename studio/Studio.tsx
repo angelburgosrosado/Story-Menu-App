@@ -29,7 +29,7 @@ import { Problem, ScreenProps } from './parts';
 import { PublicPeople } from './PublicPeople';
 import { Plans } from './Plans';
 import { PhotosStep } from './PhotosStep';
-import { CardsStep, FactsStep, NewsShare, TopicStep } from './News';
+import { CardsStep, FactsStep, NewsShare, TopicStep } from './NewsScreens';
 import { Sample } from './Sample';
 import { SaveState, Session, syncAll } from './session';
 import { ShareStep } from './ShareStep';

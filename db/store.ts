@@ -58,9 +58,9 @@ export class DailyLimitReached extends Error {
     constructor() { super('Today’s free drawing time is used up for everyone. Your tokens are safe: try again tomorrow, or get a token pack to go on now.'); }
 }
 
-/** The account, and whether any payment of theirs still stands */
+/** The account, and whether any payment of theirs still stands. Tokens an admin gave count as paid for. */
 const findAccount = async (pool: DbPool, email: string) => (await pool.query(
-    `SELECT u.id, u.tokens, u.free_tokens_at, EXISTS (SELECT 1 FROM redeemed_payments p WHERE LOWER(p.email) = LOWER(u.email) AND p.reversed_at IS NULL) AS paid
+    `SELECT u.id, u.tokens, u.free_tokens_at, u.given_at IS NOT NULL OR EXISTS (SELECT 1 FROM redeemed_payments p WHERE LOWER(p.email) = LOWER(u.email) AND p.reversed_at IS NULL) AS paid
      FROM users u WHERE LOWER(u.email) = LOWER($1)`, [email])).rows[0];
 const uncountFree = (pool: DbPool, tokens: number) =>
     pool.query(`UPDATE daily_counts SET total = GREATEST(0, total - $2) WHERE day = ${TODAY} AND what = $1`, [FREE_TOKENS_SPENT, tokens]);

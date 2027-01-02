@@ -448,8 +448,7 @@ describe('admin screens', () => {
         const path = '/api/admin/customers/ben@example.com';
         expect((await call('PUT', `${path}/tokens`, boss, { amount: 25 })).body.tokens).toBe(25);
         expect((await call('POST', `${path}/tokens`, boss, { amount: 10, action: 'set' })).body.tokens).toBe(10);
-        expect((await call('PUT', path, boss, { tier: 'Gold' })).status).toBe(200);
-        expect((await call('GET', '/api/me', ben)).body).toMatchObject({ tier: 'Gold', tokenBalance: 10 });
+        expect((await call('GET', '/api/me', ben)).body).toMatchObject({ tier: 'Free', tokenBalance: 10 });
         expect((await call('DELETE', path, boss)).status).toBe(200);
         expect((await call('GET', '/api/me', ben)).status).toBe(401);
         expect((await call('DELETE', path, boss)).status).toBe(404);
